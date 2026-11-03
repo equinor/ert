@@ -49,6 +49,7 @@ from ert.gui.model.real_list import RealListModel
 from ert.gui.model.snapshot import (
     FM_STEP_COLUMNS,
     FileRole,
+    FMStepIndexRole,
     IterNum,
     RealIens,
     SnapshotModel,
@@ -168,7 +169,7 @@ class FMStepOverview(QTableView):
             FileDialog(
                 selected_file,
                 fm_step_name,
-                index.row(),
+                index.data(FMStepIndexRole),
                 index.data(RealIens),
                 index.data(IterNum),
                 self,

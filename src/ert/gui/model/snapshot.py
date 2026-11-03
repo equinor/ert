@@ -35,6 +35,7 @@ RealIens = UserRole + 7
 IterNum = UserRole + 12
 MemoryUsageRole = UserRole + 13
 CallbackStatusMessageRole = UserRole + 14
+FMStepIndexRole = UserRole + 15
 
 # Indicates what type the underlying data is
 IsEnsembleRole = UserRole + 8
@@ -462,6 +463,9 @@ class SnapshotModel(QAbstractItemModel):
 
         if role == RealIens:
             return node.parent.id_ if node.parent else None
+
+        if role == FMStepIndexRole:
+            return node.data.get("index")
 
         if role == IterNum:
             return (
