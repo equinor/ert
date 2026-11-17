@@ -15,6 +15,7 @@ from ert.ensemble_evaluator import (
     EnsembleSnapshot,
     FullSnapshotEvent,
     SnapshotUpdateEvent,
+    WarningEvent,
 )
 from ert.ensemble_evaluator import identifiers as ids
 from ert.ensemble_evaluator.state import (
@@ -102,6 +103,8 @@ class Monitor:
                         self._colorize(msg, color=COLOR_WARNING),
                         file=self._out,
                     )
+                case WarningEvent(msg=msg):
+                    print(msg, file=self._out)
                 case (
                     WorkflowEvent(
                         status=WorkflowJobStatus.FAILED, stopped_workflow=False

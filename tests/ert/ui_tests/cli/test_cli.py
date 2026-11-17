@@ -1,28 +1,38 @@
 import asyncio
+import contextlib
 import fileinput
 import json
 import logging
 import os
+import signal
 import stat
 import sys
-import threading
+import time
 import warnings
 from pathlib import Path
+from queue import SimpleQueue
 from textwrap import dedent
-from unittest.mock import Mock, call, patch
+from unittest.mock import Mock, patch
 
+import httpx
 import numpy as np
 import polars as pl
 import pytest
 import xtgeo
-import zmq
-from psutil import NoSuchProcess, Popen, Process, ZombieProcess
+from psutil import (
+    STATUS_ZOMBIE,
+    NoSuchProcess,
+    Popen,
+    Process,
+    ZombieProcess,
+    wait_procs,
+)
 
 import _ert.threading
-import ert.shared
-from _ert.forward_model_runner.client import Client
 from ert.cli.main import ErtCliError
+from ert.cli.monitor import Monitor
 from ert.config import ConfigValidationError, ConfigWarning, ErtConfig
+from ert.ensemble_evaluator import ConnectionLostEvent, EndEvent, WarningEvent
 from ert.mode_definitions import (
     ENIF_MODE,
     ENSEMBLE_EXPERIMENT_MODE,
@@ -31,11 +41,11 @@ from ert.mode_definitions import (
 )
 from ert.run_models.event import WorkflowEvent
 from ert.sample_prior import sample_prior
-from ert.scheduler.driver import Driver
-from ert.scheduler.job import Job
+from ert.services import ErtClient, ErtServerController
+from ert.services.ert_server_controller import ErtServerContext
 from ert.storage import open_storage
 
-from .run_cli import run_cli
+from .run_cli import read_server_log, run_cli
 
 
 def test_test_run_on_lsf_configuration_works_with_no_errors(tmp_path):
@@ -99,6 +109,142 @@ def test_that_the_cli_raises_exceptions_when_no_weight_provided_for_es_mda():
             "--weights",
             "0",
         )
+
+
+@pytest.mark.usefixtures("copy_poly_case")
+def test_that_es_mda_arguments_are_forwarded_to_the_ert_server():
+    run_cli(
+        ES_MDA_MODE,
+        "--disable-monitoring",
+        "--realizations",
+        "1,2,4,8,16",
+        "--weights",
+        "1",
+        "--target-ensemble",
+        "served-%d",
+        "--experiment-name",
+        "served-es-mda",
+        "poly.ert",
+    )
+
+    with open_storage("storage", "r") as storage:
+        experiment = storage.get_experiment_by_name("served-es-mda")
+        ensembles = sorted(
+            experiment.ensembles, key=lambda ensemble: ensemble.iteration
+        )
+        assert [ensemble.name for ensemble in ensembles] == ["served-0", "served-1"]
+        for ensemble in ensembles:
+            assert np.flatnonzero(
+                ensemble.get_realization_mask_with_responses()
+            ).tolist() == [1, 2, 4, 8, 16]
+
+
+@pytest.mark.usefixtures("copy_poly_case")
+@pytest.mark.parametrize("interrupt", [KeyboardInterrupt, SystemExit, OSError])
+def test_that_interrupting_the_cli_cancels_the_experiment_on_the_server(
+    monkeypatch,
+    interrupt: type[BaseException],
+):
+    interrupted_monitor = Mock(side_effect=interrupt)
+    monkeypatch.setattr(Monitor, "monitor", interrupted_monitor)
+
+    run_cli(ENSEMBLE_EXPERIMENT_MODE, "poly.ert")
+
+    event_queue = interrupted_monitor.call_args.args[0]
+    events = []
+    while not event_queue.empty():
+        events.append(event_queue.get_nowait())
+    assert isinstance(events[-1], EndEvent)
+    assert events[-1].failed
+    assert "cancelled" in events[-1].msg
+
+
+def test_that_sigint_to_cli_process_group_cancels_the_forward_model(tmp_path: Path):
+    (tmp_path / "JOB").write_text("EXECUTABLE long_running.py\n", encoding="utf-8")
+    script = tmp_path / "long_running.py"
+    script.write_text(
+        f"#!{sys.executable}\n"
+        "import os\n"
+        "import time\n"
+        "from pathlib import Path\n"
+        "Path('ready.tmp').write_text(str(os.getpid()))\n"
+        "Path('ready.tmp').rename('ready')\n"
+        "time.sleep(120)\n",
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+    (tmp_path / "test.ert").write_text(
+        "QUEUE_SYSTEM LOCAL\n"
+        "NUM_REALIZATIONS 1\n"
+        "RUNPATH run/realization-<IENS>/iter-<ITER>\n"
+        "INSTALL_JOB LONG_RUNNING JOB\n"
+        "FORWARD_MODEL LONG_RUNNING\n",
+        encoding="utf-8",
+    )
+    ready = tmp_path / "run/realization-0/iter-0/ready"
+    output = tmp_path / "cli-output.txt"
+    processes: list[Process] = []
+    with output.open("w+", encoding="utf-8") as log:
+        cli = Popen(
+            ["ert", TEST_RUN_MODE, "test.ert"],
+            cwd=tmp_path,
+            stdout=log,
+            stderr=log,
+            start_new_session=True,
+        )
+        try:
+            deadline = time.monotonic() + 60
+            while (
+                not ready.exists()
+                and cli.poll() is None
+                and time.monotonic() < deadline
+            ):
+                time.sleep(0.1)
+            log.flush()
+            assert ready.exists(), output.read_text(encoding="utf-8")
+            processes = cli.children(recursive=True)
+            server = next(
+                process
+                for process in processes
+                if any("_ert_server_main.py" in arg for arg in process.cmdline())
+            )
+            forward_model = Process(int(ready.read_text(encoding="utf-8")))
+            assert forward_model in processes
+            assert os.getpgid(cli.pid) == cli.pid == os.getpgid(server.pid)
+            assert os.getpgid(forward_model.pid) != cli.pid
+
+            os.killpg(cli.pid, signal.SIGINT)
+            cli.wait(timeout=45)
+            deadline = time.monotonic() + 10
+            alive = [server, forward_model]
+            while time.monotonic() < deadline:
+                alive = []
+                for process in (server, forward_model):
+                    with contextlib.suppress(NoSuchProcess):
+                        if process.is_running() and process.status() != STATUS_ZOMBIE:
+                            alive.append(process)
+                if not alive:
+                    break
+                time.sleep(0.1)
+            log.flush()
+            cli_output = output.read_text(encoding="utf-8")
+            assert not alive, f"Processes still running: {alive}\n{cli_output}"
+            assert cli.returncode == 0, cli_output
+            assert "Killing simulations..." in cli_output
+        finally:
+            with contextlib.suppress(NoSuchProcess):
+                processes.extend(cli.children(recursive=True))
+            killed = []
+            for process in reversed(processes):
+                with contextlib.suppress(NoSuchProcess):
+                    if process.is_running() and process.status() != STATUS_ZOMBIE:
+                        process.kill()
+                        killed.append(process)
+            with contextlib.suppress(NoSuchProcess):
+                if cli.is_running():
+                    cli.kill()
+            cli.wait(timeout=10)
+            wait_procs(killed, timeout=10)
 
 
 @pytest.mark.usefixtures("copy_snake_oil_field")
@@ -559,19 +705,6 @@ def test_that_workflow_output_is_written_to_experiment_in_storage():
     assert event.stderr == "problem from the workflow\n"
 
 
-@pytest.fixture(name="mock_cli_run")
-def fixture_mock_cli_run(monkeypatch):
-    end_event = Mock()
-    end_event.failed = False
-    mocked_monitor = Mock(return_value=end_event)
-    mocked_thread_start = Mock()
-    mocked_thread_join = Mock()
-    monkeypatch.setattr(threading.Thread, "start", mocked_thread_start)
-    monkeypatch.setattr(threading.Thread, "join", mocked_thread_join)
-    monkeypatch.setattr(ert.cli.monitor.Monitor, "monitor", mocked_monitor)
-    return mocked_monitor, mocked_thread_join, mocked_thread_start
-
-
 @pytest.mark.usefixtures("copy_poly_case")
 def test_that_es_mda_on_poly_case_matches_snapshot(snapshot):
     with fileinput.input("poly.ert", inplace=True) as fin:
@@ -682,13 +815,313 @@ def test_cli_runs_without_observations_for_non_update_modes(mode):
 
 
 @pytest.mark.usefixtures("copy_poly_case")
-def test_cli_test_run(mock_cli_run):
-    run_cli(TEST_RUN_MODE, "--disable-monitoring", "poly.ert")
+def test_that_test_run_starts_the_registered_experiment_and_monitors_its_events(
+    monkeypatch,
+):
+    server = Mock(spec=ErtServerController)
+    client = Mock(spec=ErtClient)
+    client.register_ert_experiment.return_value = "registered-config"
+    client.get_runmodel_data.return_value = {
+        "number_of_existing_runpaths": 0,
+        "number_of_active_realizations": 1,
+    }
+    client.runpath_exists.return_value = False
+    event_queue = SimpleQueue()
+    event_thread = Mock()
+    event_thread.is_alive.return_value = False
+    client.setup_event_queue_from_ws_endpoint.return_value = event_queue, event_thread
+    monitor = Mock(return_value=EndEvent(failed=False, msg=""))
+    monkeypatch.setattr(Monitor, "monitor", monitor)
 
-    monitor_mock, thread_join_mock, thread_start_mock = mock_cli_run
-    monitor_mock.assert_called_once()
-    thread_join_mock.assert_called_once()
-    thread_start_mock.assert_has_calls([[call(), call()]])
+    with (
+        patch.object(
+            ErtServerController, "init_service", return_value=ErtServerContext(server)
+        ),
+        patch.object(ErtClient, "get_client", return_value=client),
+    ):
+        run_cli(TEST_RUN_MODE, "--disable-monitoring", "poly.ert")
+
+    client.register_ert_experiment.assert_called_once()
+    assert client.register_ert_experiment.call_args.args[1] == {
+        "mode": TEST_RUN_MODE,
+        "current_ensemble": "default",
+    }
+    client.start_experiment_ert.assert_called_once_with("registered-config")
+    client.discard_registration.assert_not_called()
+    client.setup_event_queue_from_ws_endpoint.assert_called_once_with(
+        "registered-config"
+    )
+    event_thread.start.assert_called_once_with()
+    monitor.assert_called_once()
+    assert monitor.call_args.args[0] is event_queue
+    event_thread.join.assert_called_once_with()
+    server.shutdown.assert_called_once_with()
+
+
+@pytest.mark.usefixtures("copy_poly_case")
+@pytest.mark.parametrize("disable_monitoring", [False, True])
+def test_that_cli_prints_run_warnings_only_when_monitoring_is_enabled(
+    capsys, disable_monitoring: bool
+):
+    server = Mock(spec=ErtServerController)
+    client = Mock(spec=ErtClient)
+    client.register_ert_experiment.return_value = "registered-config"
+    client.get_runmodel_data.return_value = {
+        "number_of_existing_runpaths": 0,
+        "number_of_active_realizations": 1,
+    }
+    client.runpath_exists.return_value = False
+    event_queue = SimpleQueue()
+    event_queue.put(WarningEvent(msg="NUM_CPU overspending"))
+    event_queue.put(WarningEvent(msg="REALIZATION_MEMORY overspending"))
+    event_queue.put(EndEvent(failed=False, msg=""))
+    event_thread = Mock()
+    event_thread.is_alive.return_value = False
+    client.setup_event_queue_from_ws_endpoint.return_value = event_queue, event_thread
+    args = [TEST_RUN_MODE]
+    if disable_monitoring:
+        args.append("--disable-monitoring")
+    args.append("poly.ert")
+
+    with (
+        patch.object(
+            ErtServerController, "init_service", return_value=ErtServerContext(server)
+        ),
+        patch.object(ErtClient, "get_client", return_value=client),
+    ):
+        run_cli(*args)
+
+    output = capsys.readouterr()
+    assert ("NUM_CPU overspending" in output.err) is not disable_monitoring
+    assert ("REALIZATION_MEMORY overspending" in output.err) is not disable_monitoring
+    assert "overspending" not in output.out
+
+
+@pytest.mark.usefixtures("copy_poly_case")
+def test_that_server_startup_permission_error_is_reported_as_cli_error():
+    with (
+        patch.object(
+            ErtServerController,
+            "init_service",
+            side_effect=PermissionError("Permission denied for the lock file"),
+        ),
+        pytest.raises(
+            ErtCliError,
+            match="Failed to start the ERT server: Permission denied for the lock file",
+        ) as exc_info,
+    ):
+        run_cli(TEST_RUN_MODE, "--disable-monitoring", "poly.ert")
+
+    assert isinstance(exc_info.value.__cause__, PermissionError)
+
+
+@pytest.mark.usefixtures("copy_poly_case")
+@pytest.mark.parametrize("interrupt_at", ["setup", "thread_start"])
+def test_that_interrupted_event_stream_setup_discards_the_unstarted_experiment(
+    interrupt_at: str,
+):
+    server = Mock(spec=ErtServerController)
+    client = Mock(spec=ErtClient)
+    client.register_ert_experiment.return_value = "registered-config"
+    client.get_runmodel_data.return_value = {
+        "number_of_existing_runpaths": 0,
+        "number_of_active_realizations": 1,
+    }
+    client.runpath_exists.return_value = False
+    event_thread = Mock()
+    event_thread.is_alive.return_value = False
+    if interrupt_at == "setup":
+        client.setup_event_queue_from_ws_endpoint.side_effect = KeyboardInterrupt
+    else:
+        event_thread.start.side_effect = KeyboardInterrupt
+        client.setup_event_queue_from_ws_endpoint.return_value = (
+            SimpleQueue(),
+            event_thread,
+        )
+
+    with (
+        patch.object(
+            ErtServerController, "init_service", return_value=ErtServerContext(server)
+        ),
+        patch.object(ErtClient, "get_client", return_value=client),
+        pytest.raises(KeyboardInterrupt),
+    ):
+        run_cli(TEST_RUN_MODE, "--disable-monitoring", "poly.ert")
+
+    client.start_experiment_ert.assert_not_called()
+    client.stop_server.assert_not_called()
+    client.discard_registration.assert_called_once_with("registered-config")
+    server.shutdown.assert_called_once_with()
+
+
+@pytest.mark.usefixtures("copy_poly_case")
+@pytest.mark.parametrize("accepted", [False, True])
+@pytest.mark.parametrize(
+    "start_error", [KeyboardInterrupt(), httpx.ConnectError("start disconnected")]
+)
+def test_that_interrupted_start_cancels_or_discards_before_server_shutdown(
+    accepted, start_error: BaseException
+):
+    server = Mock(spec=ErtServerController)
+    client = Mock(spec=ErtClient)
+    client.register_ert_experiment.return_value = "registered-config"
+    client.get_runmodel_data.return_value = {
+        "number_of_existing_runpaths": 0,
+        "number_of_active_realizations": 1,
+    }
+    client.runpath_exists.return_value = False
+    client.start_experiment_ert.side_effect = start_error
+    client.stop_server.return_value = True
+    client.discard_registration_if_unstarted.return_value = not accepted
+    event_queue = SimpleQueue()
+    if accepted:
+        event_queue.put(EndEvent(failed=True, msg="Experiment cancelled"))
+    event_thread = Mock()
+    event_thread.is_alive.return_value = False
+    client.setup_event_queue_from_ws_endpoint.return_value = event_queue, event_thread
+
+    def wait_for_cancellation():
+        client.stop_server.assert_called_once_with()
+        server.shutdown.assert_not_called()
+
+    event_thread.join.side_effect = wait_for_cancellation
+    with (
+        patch.object(
+            ErtServerController, "init_service", return_value=ErtServerContext(server)
+        ),
+        patch.object(ErtClient, "get_client", return_value=client),
+        pytest.raises(
+            ErtCliError
+            if isinstance(start_error, httpx.RequestError)
+            else KeyboardInterrupt
+        ),
+    ):
+        run_cli(TEST_RUN_MODE, "--disable-monitoring", "poly.ert")
+
+    client.stop_server.assert_called_once_with()
+    client.discard_registration_if_unstarted.assert_called_once_with(
+        "registered-config"
+    )
+    assert event_thread.join.call_count == int(accepted)
+    server.shutdown.assert_called_once_with()
+
+
+@pytest.mark.usefixtures("copy_poly_case")
+def test_that_interrupted_start_reports_lost_connection_before_cancellation():
+    server = Mock(spec=ErtServerController)
+    client = Mock(spec=ErtClient)
+    client.register_ert_experiment.return_value = "registered-config"
+    client.get_runmodel_data.return_value = {
+        "number_of_existing_runpaths": 0,
+        "number_of_active_realizations": 1,
+    }
+    client.runpath_exists.return_value = False
+    client.start_experiment_ert.side_effect = KeyboardInterrupt
+    client.stop_server.return_value = True
+    client.discard_registration_if_unstarted.return_value = False
+    event_queue = SimpleQueue()
+    event_queue.put(ConnectionLostEvent(failed=True, msg="Connection lost"))
+    event_thread = Mock()
+    event_thread.is_alive.return_value = False
+    client.setup_event_queue_from_ws_endpoint.return_value = event_queue, event_thread
+
+    with (
+        patch.object(
+            ErtServerController, "init_service", return_value=ErtServerContext(server)
+        ),
+        patch.object(ErtClient, "get_client", return_value=client),
+        pytest.raises(ErtCliError, match="Lost connection before the cancelled"),
+    ):
+        run_cli(TEST_RUN_MODE, "--disable-monitoring", "poly.ert")
+
+    server.shutdown.assert_called_once_with()
+
+
+@pytest.mark.usefixtures("copy_poly_case")
+def test_that_interrupted_accepted_start_waits_for_real_server_cancellation(
+    monkeypatch,
+):
+    original_start = ErtClient.start_experiment_ert
+    original_events = ErtClient.iter_events
+    events = []
+
+    def interrupt_after_start(client, config_id):
+        original_start(client, config_id)
+        raise KeyboardInterrupt
+
+    def record_events(client, *args, **kwargs):
+        for event in original_events(client, *args, **kwargs):
+            events.append(event)
+            yield event
+
+    monkeypatch.setattr(ErtClient, "start_experiment_ert", interrupt_after_start)
+    monkeypatch.setattr(ErtClient, "iter_events", record_events)
+    with pytest.raises(KeyboardInterrupt):
+        run_cli(TEST_RUN_MODE, "--disable-monitoring", "poly.ert")
+
+    assert isinstance(events[-1], EndEvent)
+    assert events[-1].failed
+    assert "cancelled" in events[-1].msg.lower()
+    assert ErtServerController._instance is None
+
+
+@pytest.mark.usefixtures("copy_poly_case")
+@pytest.mark.parametrize(
+    "stop_result", [False, httpx.ConnectError("server unavailable")]
+)
+@pytest.mark.parametrize("thread_remains_alive", [False, True])
+def test_that_rejected_cancellation_shuts_down_server_before_bounded_event_thread_join(
+    monkeypatch,
+    caplog,
+    stop_result: bool | httpx.RequestError,
+    thread_remains_alive: bool,
+):
+    server = Mock(spec=ErtServerController)
+    client = Mock(spec=ErtClient)
+    client.register_ert_experiment.return_value = "registered-config"
+    client.get_runmodel_data.return_value = {
+        "number_of_existing_runpaths": 0,
+        "number_of_active_realizations": 1,
+    }
+    client.runpath_exists.return_value = False
+    if isinstance(stop_result, Exception):
+        client.stop_server.side_effect = stop_result
+    else:
+        client.stop_server.return_value = stop_result
+    event_thread = Mock()
+    event_thread.is_alive.side_effect = [True, thread_remains_alive]
+    client.setup_event_queue_from_ws_endpoint.return_value = SimpleQueue(), event_thread
+    monkeypatch.setattr(Monitor, "monitor", Mock(side_effect=KeyboardInterrupt))
+
+    def join_after_shutdown(*args, **kwargs):
+        server.shutdown.assert_called_once_with()
+        assert 0 < kwargs["timeout"] <= 5
+
+    event_thread.join.side_effect = join_after_shutdown
+    with (
+        patch.object(
+            ErtServerController, "init_service", return_value=ErtServerContext(server)
+        ),
+        patch.object(ErtClient, "get_client", return_value=client),
+        pytest.raises(ErtCliError, match="Failed to stop the experiment"),
+    ):
+        run_cli(TEST_RUN_MODE, "--disable-monitoring", "poly.ert")
+
+    event_thread.join.assert_called_once()
+    assert ("event thread did not stop after shutdown" in caplog.text) == (
+        thread_remains_alive
+    )
+
+
+@pytest.mark.usefixtures("copy_poly_case")
+def test_that_rejected_cancellation_shuts_down_the_real_server(monkeypatch):
+    monkeypatch.setattr(Monitor, "monitor", Mock(side_effect=KeyboardInterrupt))
+    monkeypatch.setattr(ErtClient, "stop_server", Mock(return_value=False))
+
+    with pytest.raises(ErtCliError, match="Failed to stop the experiment"):
+        run_cli(TEST_RUN_MODE, "--disable-monitoring", "poly.ert")
+
+    assert ErtServerController._instance is None
 
 
 @pytest.mark.usefixtures("copy_poly_case")
@@ -706,7 +1139,6 @@ def test_cli_test_run(mock_cli_run):
 def test_that_prior_is_not_overwritten_in_ensemble_experiment(
     prior_mask,
     reals_rerun_option,
-    caplog,
 ):
     ert_config = ErtConfig.from_file("poly.ert")
     num_realizations = ert_config.runpath_config.num_realizations
@@ -728,22 +1160,21 @@ def test_that_prior_is_not_overwritten_in_ensemble_experiment(
         prior_values = experiment.get_ensemble_by_name(
             ensemble.name
         ).load_parameters_numpy("COEFFS", np.arange(num_realizations))
-    with caplog.at_level(logging.INFO):
-        run_cli(
-            ENSEMBLE_EXPERIMENT_MODE,
-            "--disable-monitoring",
-            "poly.ert",
-            "--current-ensemble=iter-0",
-            "--realizations",
-            reals_rerun_option,
-        )
+    run_cli(
+        ENSEMBLE_EXPERIMENT_MODE,
+        "--disable-monitoring",
+        "poly.ert",
+        "--current-ensemble=iter-0",
+        "--realizations",
+        reals_rerun_option,
+    )
 
     with open_storage(ert_config.ens_path, mode="r") as storage:
         parameter_values = storage.get_ensemble(ensemble.id).load_parameters_numpy(
             "COEFFS", np.arange(num_realizations)
         )
         np.testing.assert_array_equal(parameter_values, prior_values)
-    assert len([msg for msg in caplog.messages if "RANDOM_SEED" in msg]) == 1
+    assert read_server_log().count("RANDOM_SEED") == 1
 
 
 @pytest.mark.usefixtures("copy_poly_case")
@@ -804,11 +1235,21 @@ def test_exclude_parameter_from_update():
 
 @pytest.mark.timeout(15)
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_driver__init__exceptions_are_propagated(monkeypatch, capsys):
-    def mocked__init__(*args, **kwargs) -> None:
-        raise ValueError("Foobar error")
+def test_that_driver__init__exceptions_are_propagated(install_plugin, capsys):
+    install_plugin(
+        "failing_driver_init",
+        """
+        from ert.scheduler.driver import Driver
 
-    monkeypatch.setattr(Driver, "__init__", mocked__init__)
+
+        def failing_init(*args, **kwargs):
+            raise ValueError("Foobar error")
+
+
+        Driver.__init__ = failing_init
+        """,
+        server_only=True,
+    )
     with pytest.raises(
         ErtCliError,
     ):
@@ -898,7 +1339,7 @@ def test_that_a_custom_eclrun_can_be_activated_through_setenv():
 @pytest.mark.filterwarnings(
     "ignore:Config contains a SUMMARY key but no forward model steps"
 )
-def test_that_missing_summary_files_fails_gracefully(caplog):
+def test_that_missing_summary_files_fails_gracefully():
     (config_file := Path("config.ert")).write_text(
         """
         NUM_REALIZATIONS 2
@@ -909,6 +1350,7 @@ def test_that_missing_summary_files_fails_gracefully(caplog):
     )
     with pytest.raises(ErtCliError):
         run_cli(TEST_RUN_MODE, "--disable-monitoring", str(config_file))
+    server_log = read_server_log()
     assert (
         f"Realization: 0 failed after reaching max submit (1):\n\t\n"
         "status from done callback: "
@@ -916,36 +1358,44 @@ def test_that_missing_summary_files_fails_gracefully(caplog):
         f"summary files matching "
         f"{Path().absolute()}/simulations/realization-0/"
         "iter-0/ECLIPSE_CASE"
-    ) in caplog.messages
+    ) in server_log
 
     case = f"{Path().absolute()}/simulations/realization-0/iter-0/ECLIPSE_CASE"
     assert (
         f"Expected file {case}.UNSMRY not created by forward model!\nExpected "
         f"file {case}.SMSPEC not created by forward model!"
-    ) in caplog.messages
+    ) in server_log
 
 
-@pytest.mark.timeout(10)
+@pytest.mark.timeout(120)
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_connection_errors_do_not_effect_final_result(
-    monkeypatch: pytest.MonkeyPatch,
-):
-    monkeypatch.setattr(Client, "DEFAULT_MAX_RETRIES", 1)
-    monkeypatch.setattr(Client, "DEFAULT_ACK_TIMEOUT", 1)
-    monkeypatch.setattr(Job, "DEFAULT_FILE_VERIFICATION_TIMEOUT", 0)
+def test_that_connection_errors_do_not_affect_final_result(install_plugin):
+    install_plugin(
+        "inject_evaluator_connection_error",
+        """
+        import zmq
 
-    def raise_connection_error(*args, **kwargs):
-        raise zmq.error.ZMQError(None, None)
+        from ert.ensemble_evaluator import evaluator
+        from ert.scheduler.job import Job
 
-    with patch(
-        "ert.ensemble_evaluator.evaluator.dispatcher_event_from_json",
-        raise_connection_error,
-    ):
-        run_cli(
-            TEST_RUN_MODE,
-            "--disable-monitoring",
-            "poly.ert",
-        )
+        Job.DEFAULT_FILE_VERIFICATION_TIMEOUT = 0
+
+        def raise_connection_error(*args, **kwargs):
+            raise zmq.ZMQError("injected evaluator connection error")
+
+        evaluator.dispatcher_event_from_json = raise_connection_error
+        """,
+        server_only=True,
+    )
+    run_cli(
+        TEST_RUN_MODE,
+        "--disable-monitoring",
+        "poly.ert",
+    )
+    assert (
+        "Unexpected error when listening to messages: "
+        "injected evaluator connection error"
+    ) in read_server_log()
 
 
 @pytest.mark.usefixtures("copy_poly_case")

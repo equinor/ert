@@ -68,6 +68,37 @@ class RecordingClient:
         return {"userdata": {"name": "ensemble"}}
 
 
+@pytest.mark.parametrize(
+    ("status_code", "detail", "discarded"),
+    [(200, None, True), (409, "ERT experiment already started", False)],
+)
+def test_that_discard_if_unstarted_distinguishes_started_experiments(
+    status_code, detail, discarded
+):
+    transport = MagicMock(spec=SharedClient)
+    transport.conn_info.auth_token = "token"
+    transport.request.return_value = httpx.Response(
+        status_code,
+        json={"detail": detail},
+        request=httpx.Request("DELETE", "https://localhost/experiment_runs/register"),
+    )
+
+    assert ErtClient(transport).discard_registration_if_unstarted("config") is discarded
+
+
+def test_that_discard_if_unstarted_reports_other_conflicts():
+    transport = MagicMock(spec=SharedClient)
+    transport.conn_info.auth_token = "token"
+    transport.request.return_value = httpx.Response(
+        409,
+        json={"detail": "ERT experiment is being started"},
+        request=httpx.Request("DELETE", "https://localhost/experiment_runs/register"),
+    )
+
+    with pytest.raises(httpx.RequestError, match="being started"):
+        ErtClient(transport).discard_registration_if_unstarted("config")
+
+
 @pytest.fixture
 def client() -> RecordingClient:
     return RecordingClient()
@@ -113,6 +144,32 @@ def test_that_registration_serializes_parameter_configs_in_arguments():
     )
     config.model_dump.assert_called_once_with(mode="json")
     transport.request.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("status_code", "reason"),
+    [
+        (403, "Permission denied for storage"),
+        (409, "Experiment already running"),
+        (422, "Invalid weights: 0"),
+        (423, "Storage is locked"),
+    ],
+)
+def test_that_registration_rejected_by_the_server_raises_the_reason_as_the_message(
+    status_code: int, reason: str
+):
+    config = MagicMock(spec=ErtConfig)
+    config.model_dump.return_value = {}
+    transport = MagicMock(spec=SharedClient)
+    transport.conn_info.auth_token = "token"
+    transport.request.return_value = httpx.Response(
+        status_code,
+        json={"detail": reason},
+        request=httpx.Request("POST", "https://localhost/experiment_runs/register"),
+    )
+
+    with pytest.raises(httpx.RequestError, match=f"^{reason}$"):
+        ErtClient(transport).register_ert_experiment(config, {"mode": "es_mda"})
 
 
 @pytest.mark.parametrize(
