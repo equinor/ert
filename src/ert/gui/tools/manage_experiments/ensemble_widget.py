@@ -1,6 +1,7 @@
 import contextlib
 import io
 from enum import IntEnum
+from uuid import UUID
 
 import polars as pl
 import seaborn as sns
@@ -102,6 +103,7 @@ class EnsembleWidget(QWidget):
     def __init__(self) -> None:
         QWidget.__init__(self)
         self._ensemble: Ensemble | None = None
+        self._experiment_id_of_observation_tree: UUID | None = None
 
         info_frame = QFrame()
         self._name_label = QLabel()
@@ -348,12 +350,20 @@ class EnsembleWidget(QWidget):
             self._state_text_edit.setHtml(html)
 
         elif index == _EnsembleWidgetTabs.OBSERVATIONS_TAB:
+            assert self._ensemble is not None
+            exp = self._ensemble.experiment
+            selected = self._observations_tree_widget.currentItem()
+            if exp.id == self._experiment_id_of_observation_tree and isinstance(
+                selected, _ObservationTreeWidgetItem
+            ):
+                # Observations are fixed per experiment, so only the plot is redrawn
+                self._currentItemChanged(selected, selected)
+                return
+
+            self._experiment_id_of_observation_tree = exp.id
             self._observations_tree_widget.clear()
             self._figure.clear()
             self._canvas.draw()
-
-            assert self._ensemble is not None
-            exp = self._ensemble.experiment
 
             for response_type, obs_ds_for_type in exp.observations.items():
                 configs = exp.response_configuration

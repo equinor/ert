@@ -3,6 +3,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+import polars as pl
 import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
@@ -547,6 +548,99 @@ def test_ensemble_observations_view_on_empty_ensemble(qtbot):
 
     # Expect only one figure, the one for the observation
     assert len(ensemble_widget._figure.get_axes()) == 1
+
+
+@pytest.fixture
+def observations_of_ensemble_without_responses(
+    qtbot, copy_poly_case
+) -> ManageExperimentsPanel:
+    config = ErtConfig.from_file("poly.ert")
+    notifier = ErtNotifier()
+    notifier.set_storage(config.ens_path)
+
+    with notifier.write_storage() as storage:
+        storage.create_experiment(
+            experiment_config={
+                "response_configuration": [
+                    rc.model_dump(mode="json")
+                    for rc in config.ensemble_config.response_configuration
+                ],
+                "observations": [
+                    od.model_dump(mode="json") for od in config.observation_declarations
+                ],
+            }
+        ).create_ensemble(name="default", ensemble_size=1)
+
+    tool = ManageExperimentsPanel(config, notifier, 1)
+    qtbot.addWidget(tool)
+    storage_widget = tool.findChild(StorageWidget)
+    storage_widget._tree_view.expandAll()
+    model = storage_widget._tree_view.model()
+    storage_widget._tree_view.setCurrentIndex(model.index(0, 0, model.index(0, 0)))
+    tool.findChild(EnsembleWidget)._tab_widget.setCurrentIndex(
+        _EnsembleWidgetTabs.OBSERVATIONS_TAB
+    )
+    return tool
+
+
+def save_response_in_only_ensemble(notifier: ErtNotifier) -> None:
+    with notifier.write_storage() as storage:
+        (ensemble,) = storage.ensembles
+        ensemble.save_response(
+            "gen_data",
+            pl.DataFrame(
+                {
+                    "response_key": "POLY_RES",
+                    "report_step": pl.Series([0] * 10, dtype=pl.UInt16),
+                    "index": pl.Series(range(10), dtype=pl.UInt16),
+                    "values": pl.Series(range(10), dtype=pl.Float32),
+                }
+            ),
+            0,
+        )
+
+
+def plotted_categories(tool: ManageExperimentsPanel) -> list[str]:
+    (axes,) = tool.findChild(EnsembleWidget)._figure.get_axes()
+    return [label.get_text() for label in axes.get_xticklabels()]
+
+
+def test_that_observation_plot_shows_responses_saved_after_ensemble_was_selected(
+    observations_of_ensemble_without_responses,
+):
+    tool = observations_of_ensemble_without_responses
+    tool.show()
+    assert plotted_categories(tool) == ["Observation"]
+
+    save_response_in_only_ensemble(tool.notifier)
+
+    assert plotted_categories(tool) == ["Observation", "Responses"]
+
+
+def test_that_hidden_observation_plot_shows_saved_responses_when_shown(
+    observations_of_ensemble_without_responses,
+):
+    tool = observations_of_ensemble_without_responses
+
+    save_response_in_only_ensemble(tool.notifier)
+
+    assert plotted_categories(tool) == ["Observation"]
+    tool.show()
+    assert plotted_categories(tool) == ["Observation", "Responses"]
+
+
+def test_that_selected_observation_stays_selected_when_storage_changes(
+    observations_of_ensemble_without_responses,
+):
+    tool = observations_of_ensemble_without_responses
+    tool.show()
+    observations = tool.findChild(EnsembleWidget)._observations_tree_widget
+    observations.setCurrentItem(observations.topLevelItem(0).child(2))
+    selected = observations.currentItem().text(0)
+
+    save_response_in_only_ensemble(tool.notifier)
+
+    assert observations.currentItem().text(0) == selected
 
 
 def test_realization_view(
