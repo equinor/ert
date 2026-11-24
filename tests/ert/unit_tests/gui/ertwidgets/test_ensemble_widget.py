@@ -668,6 +668,36 @@ def test_that_both_observations_with_same_data_are_displayed(qtbot, storage):
 
 
 @pytest.mark.filterwarnings("ignore:.*contains a SUMMARY key but no forward model step")
+def test_that_selecting_an_ensemble_of_another_experiment_shows_its_observations(
+    qtbot, storage
+):
+    def ensemble_observing(summary_key):
+        config = ErtConfig.from_dict(
+            {
+                "NUM_REALIZATIONS": 1,
+                "ECLBASE": "BASE",
+                "SUMMARY": ["*"],
+                "OBS_CONFIG": (
+                    "obs_config",
+                    [create_summary_observation_dict(key=summary_key)],
+                ),
+            }
+        )
+        experiment = create_experiment_from_config(config, storage)
+        return experiment.create_ensemble(name="default", ensemble_size=1)
+
+    ensemble_widget = EnsembleWidget()
+    qtbot.addWidget(ensemble_widget)
+    ensemble_widget.setEnsemble(ensemble_observing("FOPR"))
+    ensemble_widget._tab_widget.setCurrentIndex(_EnsembleWidgetTabs.OBSERVATIONS_TAB)
+
+    ensemble_widget.setEnsemble(ensemble_observing("FWPR"))
+
+    observations = ensemble_widget.findChild(QTreeWidget)
+    assert observations.topLevelItem(0).text(0) == "FWPR"
+
+
+@pytest.mark.filterwarnings("ignore:.*contains a SUMMARY key but no forward model step")
 @pytest.mark.slow
 def test_that_observations_in_the_tree_are_constrained_by_response_key(qtbot, storage):
     name = "obs"
