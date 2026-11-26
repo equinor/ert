@@ -1559,3 +1559,71 @@ def test_that_negative_max_memory_fails(max_memory):
         ValidationError, match=f"Negative memory does not make sense in {max_memory}"
     ):
         everest_config_with_defaults(simulator={"max_memory": max_memory})
+
+
+@pytest.mark.usefixtures("change_to_tmpdir")
+@pytest.mark.parametrize(
+    "simulation_folder_below_read_only_dir",
+    [Path(), Path("sub") / "sim"],
+    ids=["read_only_folder_itself", "missing_folder_under_read_only_dir"],
+)
+def test_that_simulation_folder_in_or_under_read_only_directory_fails_validation(
+    simulation_folder_below_read_only_dir,
+):
+    read_only_dir = Path("read_only").resolve()
+    read_only_dir.mkdir()
+    read_only_dir.chmod(0o555)
+
+    with pytest.raises(
+        ValidationError,
+        match=f"'{re.escape(str(read_only_dir))}' is not writeable or executable",
+    ):
+        everest_config_with_defaults(
+            config_path=Path(),
+            environment={
+                "simulation_folder": str(
+                    read_only_dir / simulation_folder_below_read_only_dir
+                )
+            },
+        )
+
+
+@pytest.mark.usefixtures("change_to_tmpdir")
+@pytest.mark.parametrize(
+    "simulation_folder", ["dangling_link", "dangling_link/sub", "a_file"]
+)
+def test_that_simulation_folder_at_dangling_symlink_or_file_fails_validation(
+    simulation_folder,
+):
+    Path("dangling_link").symlink_to(Path("missing_target").resolve())
+    Path("a_file").touch()
+
+    with pytest.raises(ValidationError, match="is not a directory"):
+        everest_config_with_defaults(
+            config_path=Path(),
+            environment={"simulation_folder": str(Path(simulation_folder).absolute())},
+        )
+
+
+@pytest.mark.usefixtures("change_to_tmpdir")
+def test_that_simulation_folder_at_symlink_to_writeable_directory_passes_validation():
+    Path("target").mkdir()
+    Path("link").symlink_to(Path("target").resolve())
+
+    everest_config_with_defaults(
+        config_path=Path(),
+        environment={"simulation_folder": str(Path("link").absolute() / "sim")},
+    )
+
+
+@pytest.mark.usefixtures("change_to_tmpdir")
+def test_that_simulation_folder_under_inaccessible_directory_fails_validation():
+    inaccessible_dir = Path("inaccessible").absolute()
+    inaccessible_dir.mkdir()
+    inaccessible_dir.chmod(0o600)
+
+    with pytest.raises(ValidationError, match="Cannot create simulation folder"):
+        everest_config_with_defaults(
+            config_path=Path(),
+            environment={"simulation_folder": str(inaccessible_dir / "sim")},
+        )
