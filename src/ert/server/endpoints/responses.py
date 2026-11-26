@@ -8,7 +8,7 @@ from uuid import UUID
 import numpy as np
 import pandas as pd
 import polars as pl
-from fastapi import APIRouter, Body, Depends, Header, Query, status
+from fastapi import APIRouter, Depends, Header, Query, status
 from fastapi.responses import Response
 from polars.exceptions import ColumnNotFoundError
 
@@ -26,7 +26,6 @@ logger = logging.getLogger(__name__)
 
 
 DEFAULT_STORAGE = Depends(get_storage)
-DEFAULT_BODY = Body(...)
 
 
 class RejectionReason(StrEnum):

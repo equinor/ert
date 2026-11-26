@@ -1,14 +1,11 @@
 import logging
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter
 
-from ert.server.common import get_storage, get_storage_api_version
+from ert.server.common import get_storage_api_version
 
 router = APIRouter(tags=["version"])
 logger = logging.getLogger(__name__)
-
-DEFAULT_STORAGE = Depends(get_storage)
-DEFAULT_BODY = Body(...)
 
 
 @router.get("/version")

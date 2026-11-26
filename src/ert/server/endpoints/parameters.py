@@ -7,7 +7,7 @@ from uuid import UUID
 import numpy as np
 import pandas as pd
 import xarray as xr
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from fastapi.responses import Response
 
 from ert.config.field import Field, field_transform
@@ -21,7 +21,6 @@ from ert.storage import Ensemble, Storage
 router = APIRouter(tags=["ensemble"])
 
 DEFAULT_STORAGE = Depends(get_storage)
-DEFAULT_BODY = Body(...)
 
 router = APIRouter(tags=["parameters"])
 logger = logging.getLogger(__name__)

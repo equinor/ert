@@ -115,10 +115,6 @@ class StartErtExperimentRequest(BaseModel):
     args: RunArgs
 
 
-class ConfigIdRequest(BaseModel):
-    config_id: str
-
-
 def _get_ert_experiment(config_id: str) -> ErtExperimentRunnerState:
     state = _experiments.get(config_id)
     if not isinstance(state, ErtExperimentRunnerState):
