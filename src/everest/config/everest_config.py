@@ -969,6 +969,33 @@ to read summary data from forward model, do:
             raise ValueError(f"'{path.parent!s}' is not writeable or executable")
         return config_path
 
+    @model_validator(mode="after")
+    def validate_simulation_folder_is_writeable(self) -> Self:
+        simulation_folder = Path(self.simulation_dir)
+        try:
+            nearest_existing = next(
+                path
+                for path in (simulation_folder, *simulation_folder.parents)
+                if Path(path).exists(follow_symlinks=False)
+            )
+        except PermissionError as err:
+            raise ValueError(
+                f"Cannot create simulation folder '{simulation_folder}': "
+                "a parent directory is not accessible"
+            ) from err
+
+        if not Path(nearest_existing).is_dir():
+            raise ValueError(
+                f"Cannot create simulation folder '{simulation_folder}': "
+                f"'{nearest_existing}' is not a directory"
+            )
+        if not os.access(nearest_existing, os.W_OK | os.X_OK):
+            raise ValueError(
+                f"Cannot create simulation folder '{simulation_folder}': "
+                f"'{nearest_existing}' is not writeable or executable"
+            )
+        return self
+
     def copy(self) -> "EverestConfig":  # type: ignore
         return EverestConfig.model_validate(self.model_dump(exclude_none=True))
 
