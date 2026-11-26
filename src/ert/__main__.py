@@ -13,8 +13,9 @@ import sys
 import warnings
 from argparse import ArgumentParser, ArgumentTypeError
 from collections.abc import Sequence
+from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 import yaml
@@ -156,6 +157,27 @@ def run_gui_wrapper(args: Namespace, runtime_plugins: ErtRuntimePlugins) -> None
 
 def run_lint_wrapper(args: Namespace, _: ErtRuntimePlugins) -> None:
     lint_file(args.config)
+
+
+def run_auth_command(
+    command: Literal["login", "logout"],
+    _: Namespace,
+    runtime_plugins: ErtRuntimePlugins,
+) -> None:
+    provider_class = runtime_plugins.auth_provider
+    if provider_class is None:
+        raise ErtCliError("No auth provider is installed")
+    provider_name = provider_class.__name__
+    action = command.capitalize()
+    logger.info(f"{action} with {provider_name}")
+    try:
+        getattr(provider_class(), command)()
+    except KeyboardInterrupt as err:
+        raise ErtCliError(f"{action} cancelled") from err
+    except Exception as err:
+        logger.exception(f"{action} with {provider_name} failed")
+        reason = str(err) or type(err).__name__
+        raise ErtCliError(f"{action} with {provider_name} failed: {reason}") from err
 
 
 class DeprecatedAction(argparse.Action):
@@ -459,6 +481,24 @@ def get_ert_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
     convert_obs_parser.add_argument(
         "--verbose", action="store_true", help="Show verbose output.", default=False
     )
+    auth_parser = subparsers.add_parser(
+        "auth", help="Authenticate using the installed auth provider."
+    )
+    auth_subparsers = auth_parser.add_subparsers(
+        title="Auth commands", dest="auth_command", required=True
+    )
+    auth_commands: list[tuple[Literal["login", "logout"], str]] = [
+        ("login", "Log in with the installed auth provider."),
+        ("logout", "Log out with the installed auth provider."),
+    ]
+    for name, help_text in auth_commands:
+        auth_command_parser = auth_subparsers.add_parser(
+            name, help=help_text, description=help_text
+        )
+        auth_command_parser.set_defaults(func=partial(run_auth_command, name))
+        auth_command_parser.add_argument(
+            "--verbose", action="store_true", help="Show verbose output.", default=False
+        )
 
     # Common arguments/defaults for all non-gui modes
     for cli_parser in [
@@ -548,11 +588,15 @@ def main() -> None:
     os.environ["ERT_LOG_DIR"] = str(log_dir)
 
     config_dict = yaml.safe_load(Path(LOGGING_CONFIG).read_text(encoding="utf-8"))
+    config_file = getattr(args, "config", None)
     for handler_name, handler_config in config_dict["handlers"].items():
         if handler_name == "file":
             handler_config["filename"] = "ert-log.txt"
-        if "ert.logging.TimestampedFileHandler" in handler_config.values():
-            handler_config["config_filename"] = args.config
+        if (
+            "ert.logging.TimestampedFileHandler" in handler_config.values()
+            and config_file is not None
+        ):
+            handler_config["config_filename"] = config_file
     try:
         logging.config.dictConfig(config_dict)
     except ValueError as err:
