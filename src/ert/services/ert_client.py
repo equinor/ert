@@ -262,9 +262,6 @@ class ErtClient:
     def ensemble_blobs(self, ensemble_id: str) -> list[dict[str, Any]]:
         return list(self._get(f"/ensembles/{ensemble_id}/blobs").json())
 
-    def ensemble_blob(self, ensemble_id: str, uri: str) -> bytes:
-        return self._get(f"/ensembles/{ensemble_id}/blobs/{_escape(uri)}").content
-
     def parameter(self, ensemble_id: str, parameter_key: str) -> pd.DataFrame:
         return self._parameter(ensemble_id, parameter_key)
 
@@ -381,13 +378,6 @@ class ErtClient:
         return self._experiment_runs_get(
             f"{EverEndpoints.CONFIG_PATH}/{experiment_id}"
         ).json()
-
-    def experiment_start_time(self, experiment_id: str) -> int:
-        return int(
-            self._experiment_runs_get(
-                f"{EverEndpoints.START_TIME}/{experiment_id}"
-            ).text
-        )
 
     def start_experiment(self, config: dict[str, Any]) -> str:
         """Starts an Everest experiment, returns the experiment ID."""

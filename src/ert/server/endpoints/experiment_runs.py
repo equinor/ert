@@ -328,18 +328,6 @@ async def config_path(
     )
 
 
-@router.get(
-    f"/{EverEndpoints.START_TIME}/{{experiment_id}}", dependencies=authenticated
-)
-async def start_time(
-    experiment: Annotated[ExperimentRunnerState, Depends(_get_experiment)],
-) -> Response:
-    if experiment.status.status == ExperimentState.pending:
-        return Response("No experiment started", status_code=404)
-
-    return Response(str(experiment.start_time_unix), status_code=200)
-
-
 @router.websocket(f"/{EverEndpoints.EVENTS}/{{experiment_id}}")
 async def websocket_endpoint(websocket: WebSocket, experiment_id: str) -> None:
     await websocket.accept()
