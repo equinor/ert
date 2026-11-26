@@ -12,11 +12,6 @@ class _Ensemble(BaseModel, extra="forbid"):
     active_realizations: list[int] = []
 
 
-class EnsembleIn(_Ensemble):
-    update_id: UUID | None = None
-    userdata: Mapping[str, Any] = {}
-
-
 class EnsembleOut(_Ensemble):
     id: UUID
     experiment_id: UUID | None = None

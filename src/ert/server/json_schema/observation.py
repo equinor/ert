@@ -14,11 +14,6 @@ class _ObservationTransformation:
     observation_id: UUID
 
 
-@dataclass
-class ObservationTransformationIn(_ObservationTransformation):
-    pass
-
-
 @dataclass(config=ConfigDict(from_attributes=True))
 class ObservationTransformationOut(_ObservationTransformation):
     id: UUID
@@ -34,11 +29,6 @@ class _Observation:
     north: list[float | None] | None = None
     radius: list[float | None] | None = None
     records: list[UUID] | None = None
-
-
-@dataclass
-class ObservationIn(_Observation):
-    pass
 
 
 @dataclass(config=ConfigDict(from_attributes=True))
