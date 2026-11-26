@@ -146,6 +146,9 @@ class LocalStorage(BaseMode):
             self._ensembles: dict[UUID, LocalEnsemble] = {}
             self._index: _Index = _Index()
 
+            if mode.can_write:
+                self._cleanup_swap_path()
+
             try:
                 self.version = _storage_version(self.path)
             except FileNotFoundError as err:
@@ -413,6 +416,31 @@ class LocalStorage(BaseMode):
     def _swap_path(self) -> Path:
         return self.path / self.SWAP_PATH
 
+    def _cleanup_swap_path(self) -> None:
+        try:
+            for entry in self._swap_path.iterdir():
+                self._remove_swap_entry(entry)
+        except FileNotFoundError:
+            return
+        except OSError:
+            logger.warning(
+                "Failed to inspect storage swap directory '%s'",
+                self._swap_path,
+                exc_info=True,
+            )
+
+    @staticmethod
+    def _remove_swap_entry(path: Path) -> None:
+        try:
+            if path.is_symlink() or not path.is_dir():
+                path.unlink()
+            else:
+                shutil.rmtree(path)
+        except OSError:
+            logger.warning(
+                "Failed to remove storage swap entry '%s'", path, exc_info=True
+            )
+
     def __enter__(self) -> Self:
         return self
 
@@ -594,6 +622,83 @@ class LocalStorage(BaseMode):
 
         self._ensembles[ens.id] = ens
         return ens
+
+    @require_write
+    def _copy_ensemble(
+        self,
+        experiment: LocalExperiment,
+        source: LocalEnsemble,
+    ) -> LocalEnsemble:
+        """
+        Copies an ensemble into a registered experiment in this storage.
+
+        All files of the source ensemble are copied verbatim. The copy gets a
+        new id and belongs to the given experiment.
+
+        Parameters
+        ----------
+        experiment : LocalExperiment
+            The experiment that the copy belongs to.
+        source : LocalEnsemble
+            The ensemble to copy.
+
+        Returns
+        -------
+        local_ensemble : LocalEnsemble
+            The copied ensemble.
+
+        Raises
+        ------
+        ValueError
+            If the target experiment does not belong to this storage, or if the
+            source ensemble has a prior ensemble.
+        """
+
+        if self._experiments.get(experiment.id) is not experiment:
+            raise ValueError("Target experiment does not belong to this storage")
+        if source.parent is not None:
+            raise ValueError(
+                f"Cannot copy ensemble '{source.name}' because it has a prior ensemble"
+            )
+
+        uuid = uuid4()
+        ens = source._copy_to(
+            self, self._ensemble_path(uuid), uuid, experiment_id=experiment.id
+        )
+
+        self._ensembles[ens.id] = ens
+        return ens
+
+    @require_write
+    def delete_ensemble(self, ensemble_id: UUID) -> None:
+        """
+        Deletes an ensemble, including all of its data, from the storage.
+
+        Parameters
+        ----------
+        ensemble_id : UUID
+            The ID of the ensemble to delete.
+
+        Raises
+        ------
+        KeyError
+            If the ensemble ID is not in this storage.
+        ValueError
+            If the ensemble is the prior of another ensemble.
+        """
+
+        ensemble = self.get_ensemble(ensemble_id)
+        if any(other.parent == ensemble_id for other in self.ensembles):
+            raise ValueError(
+                f"Cannot delete ensemble '{ensemble.name}' because it is the "
+                "prior of another ensemble"
+            )
+
+        staging_path = self._swap_path / str(ensemble_id)
+        self._swap_path.mkdir(parents=True, exist_ok=True)
+        ensemble.mount_point.rename(staging_path)
+        del self._ensembles[ensemble_id]
+        self._remove_swap_entry(staging_path)
 
     @require_write
     def _add_migration_information(

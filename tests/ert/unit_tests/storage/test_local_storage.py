@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from textwrap import dedent
 from unittest.mock import MagicMock, PropertyMock, patch
+from uuid import uuid4
 
 import hypothesis.strategies as st
 import numpy as np
@@ -16,6 +17,7 @@ from hypothesis import given
 
 from ert.config import (
     BreakthroughConfig,
+    GenKwConfig,
     SummaryConfig,
 )
 from ert.config._observations import (
@@ -27,6 +29,7 @@ from ert.server.common import ErtStoragePermissionError
 from ert.storage import (
     ErtStorageException,
     LocalEnsemble,
+    LocalExperiment,
     RealizationStorageState,
     open_storage,
 )
@@ -92,6 +95,76 @@ def test_open_empty_write(tmp_path):
 
     # Storage creates the directory
     assert (tmp_path / "empty").is_dir()
+
+
+def test_that_writable_open_removes_swap_leftovers(tmp_path):
+    storage_path = tmp_path / "storage"
+    with open_storage(storage_path, mode="w"):
+        pass
+
+    swap_path = storage_path / "swp"
+    leftover_directory = swap_path / "staging"
+    leftover_directory.mkdir(parents=True)
+    (leftover_directory / "data").write_text("staged", encoding="utf-8")
+    leftover_file = swap_path / "transaction"
+    leftover_file.write_text("temporary", encoding="utf-8")
+
+    with open_storage(storage_path, mode="w"):
+        pass
+
+    assert not leftover_directory.exists()
+    assert not leftover_file.exists()
+
+
+def test_that_read_only_open_leaves_swap_leftovers(tmp_path):
+    storage_path = tmp_path / "storage"
+    with open_storage(storage_path, mode="w"):
+        pass
+
+    swap_path = storage_path / "swp"
+    leftover_directory = swap_path / "staging"
+    leftover_directory.mkdir(parents=True)
+    (leftover_directory / "data").write_text("staged", encoding="utf-8")
+    leftover_file = swap_path / "transaction"
+    leftover_file.write_text("temporary", encoding="utf-8")
+
+    with open_storage(storage_path, mode="r"):
+        pass
+
+    assert (leftover_directory / "data").read_text(encoding="utf-8") == "staged"
+    assert leftover_file.read_text(encoding="utf-8") == "temporary"
+
+
+def test_that_writable_open_logs_swap_cleanup_failure(tmp_path, caplog):
+    storage_path = tmp_path / "storage"
+    with open_storage(storage_path, mode="w"):
+        pass
+
+    swap_path = storage_path / "swp"
+    leftover_directory = swap_path / "staging"
+    leftover_directory.mkdir(parents=True)
+    (leftover_directory / "data").write_text("staged", encoding="utf-8")
+    leftover_directory.chmod(0o555)
+
+    original_rmtree = shutil.rmtree
+
+    def fail_for_leftover(path, *args, **kwargs):
+        if Path(path) == leftover_directory:
+            raise PermissionError("cannot remove staged directory")
+        original_rmtree(path, *args, **kwargs)
+
+    with (
+        patch("ert.storage.local_storage.shutil.rmtree", side_effect=fail_for_leftover),
+        caplog.at_level(logging.WARNING),
+        open_storage(storage_path, mode="w"),
+    ):
+        pass
+
+    assert leftover_directory.exists()
+    assert stat.S_IMODE(leftover_directory.stat().st_mode) == 0o555
+    assert "Failed to remove storage swap entry" in caplog.text
+    leftover_directory.chmod(0o755)
+    original_rmtree(leftover_directory)
 
 
 def test_open_with_no_permissions(tmp_path):
@@ -728,6 +801,477 @@ def test_that_saving_invalid_everest_realization_info_raises_error(
 
         with pytest.raises(ValueError, match="Bad everest realization info"):
             ensemble.save_everest_realization_info(bad_realization_info)
+
+
+def _summary_experiment_config():
+    return {
+        "response_configuration": [
+            SummaryConfig(keys=["*"], input_files=["not_relevant"]).model_dump(
+                mode="json"
+            )
+        ]
+    }
+
+
+def _create_source_batch(path):
+    with open_storage(path, mode="w") as storage:
+        experiment = storage.create_experiment(
+            experiment_config=_summary_experiment_config(), name="source"
+        )
+        ensemble = experiment.create_ensemble(ensemble_size=2, name="batch_0")
+        ensemble.save_response("summary", summary_response(), 0)
+        ensemble.set_failure(1, RealizationStorageState.FAILURE_IN_CURRENT, "fail")
+        ensemble.save_everest_realization_info(
+            {
+                0: {"model_realization": 0, "perturbation": -1},
+                1: {"model_realization": 1, "perturbation": -1},
+            }
+        )
+        ensemble.save_everest_batch_success(True)
+
+
+def test_that_copy_ensemble_copies_data_with_new_ids(tmp_path):
+    _create_source_batch(tmp_path / "source")
+    source_index = (
+        next((tmp_path / "source" / "ensembles").iterdir()) / "index.json"
+    ).read_text(encoding="utf-8")
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source_storage,
+        open_storage(tmp_path / "target", mode="w") as target_storage,
+    ):
+        source = source_storage.get_experiment_by_name("source").get_ensemble_by_name(
+            "batch_0"
+        )
+        experiment = target_storage.create_experiment(
+            experiment_config=_summary_experiment_config(), name="target"
+        )
+        copy = experiment.copy_ensemble(source)
+        assert copy.id != source.id
+        assert copy.experiment_id == experiment.id
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source_storage,
+        open_storage(tmp_path / "target", mode="r") as target_storage,
+    ):
+        source = source_storage.get_experiment_by_name("source").get_ensemble_by_name(
+            "batch_0"
+        )
+        copy = target_storage.get_experiment_by_name("target").get_ensemble_by_name(
+            "batch_0"
+        )
+        assert copy.load_responses("FOPR", (0,)).equals(
+            source.load_responses("FOPR", (0,))
+        )
+        assert copy.get_ensemble_state() == source.get_ensemble_state()
+        assert copy.get_failure(1) == source.get_failure(1)
+        assert copy.everest_realization_info == source.everest_realization_info
+        assert copy.everest_batch_success is True
+
+    assert (
+        next((tmp_path / "source" / "ensembles").iterdir()) / "index.json"
+    ).read_text(encoding="utf-8") == source_index
+
+
+def test_that_interrupted_copy_ensemble_leaves_no_ensemble_behind(tmp_path):
+    _create_source_batch(tmp_path / "source")
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source_storage,
+        open_storage(tmp_path / "target", mode="w") as target_storage,
+    ):
+        source = source_storage.get_experiment_by_name("source").get_ensemble_by_name(
+            "batch_0"
+        )
+        experiment = target_storage.create_experiment(
+            experiment_config=_summary_experiment_config(), name="target"
+        )
+        with (
+            patch(
+                "ert.storage.local_storage.NamedTemporaryFile",
+                RaisingWriteNamedTemporaryFile,
+            ),
+            pytest.raises(RuntimeError),
+        ):
+            experiment.copy_ensemble(source)
+
+    with open_storage(tmp_path / "target", mode="r") as target_storage:
+        assert not list(target_storage.ensembles)
+    assert not any(path.is_dir() for path in (tmp_path / "target" / "swp").iterdir())
+
+
+def test_that_copy_ensemble_rejects_different_finalized_response_keys(tmp_path):
+    _create_source_batch(tmp_path / "source")
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source_storage,
+        open_storage(tmp_path / "target", mode="w") as target_storage,
+    ):
+        source = source_storage.get_experiment_by_name("source").get_ensemble_by_name(
+            "batch_0"
+        )
+        experiment = target_storage.create_experiment(
+            experiment_config=_summary_experiment_config(), name="target"
+        )
+        target_batch = experiment.create_ensemble(
+            ensemble_size=1, iteration=0, name="batch_0"
+        )
+        target_batch.save_response("summary", summary_response(key="FOPT"), 0)
+
+        with pytest.raises(ValueError, match="finalized response keys differ"):
+            experiment.copy_ensemble(source)
+
+        assert [ensemble.name for ensemble in experiment.ensembles] == ["batch_0"]
+
+
+def test_that_copy_ensemble_rejects_different_parameter_configuration(tmp_path):
+    source_parameter = GenKwConfig(
+        name="PARAM",
+        distribution={"name": "normal", "mean": 0, "std": 1},
+    ).model_dump(mode="json")
+    target_parameter = GenKwConfig(
+        name="PARAM",
+        distribution={"name": "normal", "mean": 1, "std": 1},
+    ).model_dump(mode="json")
+
+    with open_storage(tmp_path / "source", mode="w") as storage:
+        source_experiment = storage.create_experiment(
+            experiment_config={"parameter_configuration": [source_parameter]},
+            name="source",
+        )
+        source_experiment.create_ensemble(ensemble_size=1, name="batch_0")
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source_storage,
+        open_storage(tmp_path / "target", mode="w") as target_storage,
+    ):
+        source = source_storage.get_experiment_by_name("source").get_ensemble_by_name(
+            "batch_0"
+        )
+        experiment = target_storage.create_experiment(
+            experiment_config={"parameter_configuration": [target_parameter]},
+            name="target",
+        )
+
+        with pytest.raises(ValueError, match="parameter configurations differ"):
+            experiment.copy_ensemble(source)
+
+        assert not list(experiment.ensembles)
+
+
+def test_that_storage_copy_rejects_experiment_from_another_storage(tmp_path):
+    with open_storage(tmp_path / "source", mode="w") as storage:
+        source_experiment = storage.create_experiment(name="source")
+        source_experiment.create_ensemble(ensemble_size=1, name="batch_0")
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source_storage,
+        open_storage(tmp_path / "target", mode="w") as target_storage,
+    ):
+        source_experiment = source_storage.get_experiment_by_name("source")
+        source = source_experiment.get_ensemble_by_name("batch_0")
+        target_storage.create_experiment(name="target")
+
+        with pytest.raises(ValueError, match="does not belong to this storage"):
+            target_storage._copy_ensemble(source_experiment, source)
+
+        assert not list(target_storage.ensembles)
+
+
+def test_that_copy_ensemble_makes_read_only_source_directories_writable(tmp_path):
+    _create_source_batch(tmp_path / "source")
+    source_path = next((tmp_path / "source" / "ensembles").iterdir())
+    source_directories = [
+        path for path in [source_path, *source_path.rglob("*")] if path.is_dir()
+    ]
+    original_modes = {path: path.stat().st_mode for path in source_directories}
+    for path in source_directories:
+        path.chmod(path.stat().st_mode & ~stat.S_IWUSR)
+
+    try:
+        with (
+            open_storage(tmp_path / "source", mode="r") as source_storage,
+            open_storage(tmp_path / "target", mode="w") as target_storage,
+        ):
+            source = source_storage.get_experiment_by_name(
+                "source"
+            ).get_ensemble_by_name("batch_0")
+            experiment = target_storage.create_experiment(
+                experiment_config=_summary_experiment_config(), name="target"
+            )
+            copy = experiment.copy_ensemble(source)
+
+            for directory in (copy.mount_point, *copy.mount_point.rglob("*")):
+                if directory.is_dir():
+                    assert directory.stat().st_mode & stat.S_IWUSR
+            copy.save_response("summary", summary_response(), 1)
+    finally:
+        for path, mode in original_modes.items():
+            path.chmod(mode)
+
+
+def test_that_copy_ensemble_leaves_existing_staging_directory_untouched(tmp_path):
+    _create_source_batch(tmp_path / "source")
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source_storage,
+        open_storage(tmp_path / "target", mode="w") as target_storage,
+    ):
+        source = source_storage.get_experiment_by_name("source").get_ensemble_by_name(
+            "batch_0"
+        )
+        experiment = target_storage.create_experiment(
+            experiment_config=_summary_experiment_config(), name="target"
+        )
+        copy_id = uuid4()
+        staging_path = target_storage._swap_path / str(copy_id)
+        staging_path.mkdir()
+        marker = staging_path / "marker"
+        marker.write_text("existing", encoding="utf-8")
+        staging_path.chmod(0o555)
+
+        try:
+            with patch("ert.storage.local_storage.uuid4", return_value=copy_id):
+                copy = experiment.copy_ensemble(source)
+
+            assert copy.id == copy_id
+            assert copy.mount_point == target_storage.path / "ensembles" / str(copy_id)
+            assert list(target_storage._swap_path.iterdir()) == [staging_path]
+            assert marker.read_text(encoding="utf-8") == "existing"
+            assert stat.S_IMODE(staging_path.stat().st_mode) == 0o555
+        finally:
+            if staging_path.exists():
+                staging_path.chmod(0o755)
+
+
+def test_that_copy_ensemble_is_rolled_back_when_experiment_update_fails(tmp_path):
+    _create_source_batch(tmp_path / "source")
+    update_response_keys = LocalExperiment._update_response_keys
+
+    def update_response_keys_then_fail(experiment, response_type, keys):
+        update_response_keys(experiment, response_type, keys)
+        raise OSError("index write failed")
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source_storage,
+        open_storage(tmp_path / "target", mode="w") as target_storage,
+    ):
+        source = source_storage.get_experiment_by_name("source").get_ensemble_by_name(
+            "batch_0"
+        )
+        experiment = target_storage.create_experiment(
+            experiment_config=_summary_experiment_config(), name="target"
+        )
+        with (
+            patch.object(
+                LocalExperiment,
+                "_update_response_keys",
+                update_response_keys_then_fail,
+            ),
+            pytest.raises(OSError, match="index write failed"),
+        ):
+            experiment.copy_ensemble(source)
+
+        assert not list(target_storage.ensembles)
+        assert not experiment._index.ensembles
+        assert not experiment._has_finalized_response_keys("summary")
+    assert not list((tmp_path / "target" / "ensembles").iterdir())
+
+    experiment_index = json.loads(
+        (experiment.mount_point / "index.json").read_text(encoding="utf-8")
+    )
+    assert experiment_index["ensembles"] == []
+    (summary_config,) = experiment_index["experiment"]["response_configuration"]
+    assert not summary_config["has_finalized_keys"]
+
+
+def test_that_copy_ensemble_raises_original_error_when_rollback_fails(tmp_path, caplog):
+    _create_source_batch(tmp_path / "source")
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source_storage,
+        open_storage(tmp_path / "target", mode="w") as target_storage,
+    ):
+        source = source_storage.get_experiment_by_name("source").get_ensemble_by_name(
+            "batch_0"
+        )
+        experiment = target_storage.create_experiment(
+            experiment_config=_summary_experiment_config(), name="target"
+        )
+        with (
+            patch.object(
+                LocalExperiment,
+                "_add_ensemble_id",
+                side_effect=OSError("index write failed"),
+            ),
+            patch.object(
+                LocalStorage,
+                "delete_ensemble",
+                side_effect=OSError("delete failed"),
+            ),
+            caplog.at_level(logging.ERROR),
+            pytest.raises(OSError, match="index write failed"),
+        ):
+            experiment.copy_ensemble(source)
+
+    assert "Failed to roll back copy of ensemble 'batch_0'" in caplog.text
+
+
+def test_that_copy_ensemble_gives_response_keys_of_source_after_copied_batches(
+    tmp_path,
+):
+    source_summary_configs = []
+    with open_storage(tmp_path / "source", mode="w") as storage:
+        experiment = storage.create_experiment(
+            experiment_config=_summary_experiment_config(), name="source"
+        )
+        for batch, key in enumerate([None, "FOPR", "FOPT"]):
+            ensemble = experiment.create_ensemble(
+                ensemble_size=1, iteration=batch, name=f"batch_{batch}"
+            )
+            if key is not None:
+                ensemble.save_response("summary", summary_response(key=key), 0)
+            source_summary_configs.append(experiment.response_configuration["summary"])
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source_storage,
+        open_storage(tmp_path / "target", mode="w") as target_storage,
+    ):
+        source_batches = sorted(
+            source_storage.get_experiment_by_name("source").ensembles,
+            key=lambda ensemble: ensemble.iteration,
+        )
+        for num_batches, source_summary_config in enumerate(
+            source_summary_configs, start=1
+        ):
+            experiment = target_storage.create_experiment(
+                experiment_config=_summary_experiment_config()
+            )
+            for source in source_batches[:num_batches]:
+                experiment.copy_ensemble(source)
+            assert experiment.response_configuration["summary"] == source_summary_config
+
+
+def test_that_copy_ensemble_refuses_ensemble_with_prior(tmp_path):
+    with open_storage(tmp_path, mode="w") as storage:
+        experiment = storage.create_experiment()
+        prior = experiment.create_ensemble(ensemble_size=1, name="prior")
+        posterior = experiment.create_ensemble(
+            ensemble_size=1, name="posterior", prior_ensemble=prior
+        )
+        target = storage.create_experiment()
+
+        with pytest.raises(ValueError, match="'posterior' because it has a prior"):
+            target.copy_ensemble(posterior)
+        assert not list(target.ensembles)
+
+
+def test_that_copy_ensemble_raises_for_response_type_missing_in_target(tmp_path):
+    _create_source_batch(tmp_path / "source")
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source_storage,
+        open_storage(tmp_path / "target", mode="w") as target_storage,
+    ):
+        source = source_storage.get_experiment_by_name("source").get_ensemble_by_name(
+            "batch_0"
+        )
+        experiment = target_storage.create_experiment(name="target")
+
+        with pytest.raises(KeyError, match="Response type summary does not exist"):
+            experiment.copy_ensemble(source)
+        assert not list(experiment.ensembles)
+
+
+def test_that_delete_ensemble_removes_the_ensemble_from_storage(tmp_path):
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = storage.create_experiment(name="experiment")
+        kept = experiment.create_ensemble(ensemble_size=1, name="kept")
+        deleted = experiment.create_ensemble(ensemble_size=1, name="deleted")
+        deleted_path = deleted.mount_point
+
+        experiment.delete_ensemble(deleted)
+
+        assert [ensemble.name for ensemble in experiment.ensembles] == ["kept"]
+        assert not deleted_path.exists()
+        assert not any((tmp_path / "storage" / "swp").iterdir())
+
+    with open_storage(tmp_path / "storage", mode="r") as storage:
+        experiment = storage.get_experiment_by_name("experiment")
+        assert [ensemble.id for ensemble in experiment.ensembles] == [kept.id]
+        assert experiment._index.ensembles == [kept.id]
+
+
+def test_that_delete_ensemble_logs_cleanup_failure(tmp_path, caplog):
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = storage.create_experiment(name="experiment")
+        ensemble = experiment.create_ensemble(ensemble_size=1, name="deleted")
+        staging_path = storage._swap_path / str(ensemble.id)
+        original_rmtree = shutil.rmtree
+
+        def fail_for_staging(path, *args, **kwargs):
+            if Path(path) == staging_path:
+                if kwargs.get("ignore_errors"):
+                    return
+                raise PermissionError("cannot remove staged directory")
+            original_rmtree(path, *args, **kwargs)
+
+        with (
+            patch(
+                "ert.storage.local_storage.shutil.rmtree",
+                side_effect=fail_for_staging,
+            ),
+            caplog.at_level(logging.WARNING),
+        ):
+            experiment.delete_ensemble(ensemble)
+
+        assert not list(experiment.ensembles)
+        assert staging_path.exists()
+        assert "Failed to remove storage swap entry" in caplog.text
+        original_rmtree(staging_path)
+
+
+def test_that_delete_ensemble_refuses_ensemble_of_another_experiment(tmp_path):
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = storage.create_experiment(name="experiment")
+        other = storage.create_experiment(name="other")
+        ensemble = other.create_ensemble(ensemble_size=1, name="ensemble")
+
+        with pytest.raises(ValueError, match="does not belong to experiment"):
+            experiment.delete_ensemble(ensemble)
+        assert [e.id for e in other.ensembles] == [ensemble.id]
+
+
+def test_that_delete_ensemble_refuses_an_id_from_another_storage(tmp_path):
+    with open_storage(tmp_path / "source", mode="w") as source:
+        experiment = source.create_experiment()
+        ensemble_id = experiment.create_ensemble(ensemble_size=1, name="batch").id
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source,
+        open_storage(tmp_path / "target", mode="w") as target,
+    ):
+        ensemble = source.get_ensemble(ensemble_id)
+        with pytest.raises(KeyError, match=str(ensemble_id)):
+            target.delete_ensemble(ensemble.id)
+        assert ensemble.mount_point.is_dir()
+
+
+def test_that_delete_ensemble_refuses_ensemble_that_is_a_prior(tmp_path):
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = storage.create_experiment(name="experiment")
+        prior = experiment.create_ensemble(ensemble_size=1, name="prior")
+        posterior = experiment.create_ensemble(
+            ensemble_size=1, name="posterior", prior_ensemble=prior
+        )
+
+        with pytest.raises(ValueError, match="prior of another ensemble"):
+            experiment.delete_ensemble(prior)
+        assert prior.mount_point.exists()
+
+        experiment.delete_ensemble(posterior)
+        experiment.delete_ensemble(prior)
+        assert not list(experiment.ensembles)
 
 
 def test_set_failure_will_create_realization_directory(storage):
