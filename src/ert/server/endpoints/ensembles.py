@@ -5,7 +5,7 @@ from typing import Annotated
 from urllib.parse import unquote
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 
 from ert.analysis.waterfall_data import compute_waterfall_data
 from ert.server import json_schema as js
@@ -17,7 +17,6 @@ router = APIRouter(tags=["ensemble"])
 logger = logging.getLogger(__name__)
 
 DEFAULT_STORAGE = Depends(get_storage)
-DEFAULT_BODY = Body(...)
 
 
 @router.get("/ensembles/{ensemble_id}", response_model=js.EnsembleOut)

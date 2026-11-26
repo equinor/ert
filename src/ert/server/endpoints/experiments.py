@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Depends
 
 from ert.config import SurfaceConfig
 from ert.server import json_schema as js
@@ -11,7 +11,6 @@ router = APIRouter(tags=["experiment"])
 logger = logging.getLogger(__name__)
 
 DEFAULT_STORAGE = Depends(get_storage)
-DEFAULT_BODY = Body(...)
 
 
 @router.get("/experiments", response_model=list[js.ExperimentOut])

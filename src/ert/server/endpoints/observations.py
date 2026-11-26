@@ -6,7 +6,7 @@ from urllib.parse import unquote
 from uuid import UUID, uuid4
 
 import polars as pl
-from fastapi import APIRouter, Body, Depends, Query
+from fastapi import APIRouter, Depends, Query
 
 from ert.server import json_schema as js
 from ert.server.common import (
@@ -21,7 +21,6 @@ logger = logging.getLogger(__name__)
 
 
 DEFAULT_STORAGE = Depends(get_storage)
-DEFAULT_BODY = Body(...)
 
 
 @router.get(
