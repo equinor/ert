@@ -29,13 +29,30 @@ prints an error and exits without opening a window:
 
 .. code-block:: text
 
-   Error: Server already running for project at /home/user/poly_example/storage
+   Error: Server already running for project at /home/alice/poly_example/storage: another process holds the lock file /home/alice/poly_example/storage/ert_server.lock (created by user alice)
    Cannot connect to storage service because it is already running.
 
 Close the open ERT GUI before you start ERT again with a configuration that
-uses the same storage folder. If ERT has just crashed, wait a few seconds and
-try again. To have both GUIs open at the same time, set a different ENSPATH in
-one of the configuration files.
+uses the same storage folder. To have both GUIs open at the same time, set a
+different ENSPATH in one of the configuration files.
+
+ERT deletes the lock file when it closes, so the user named in the message is
+normally the user whose ERT is using the storage folder.
+
+Lock files left after a crash
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+An ERT process that crashes or is killed can leave its lock file behind. ERT
+can normally reuse this file, but if it belongs to another user and you cannot
+write to it, ERT stops with a permission error naming the file and its creator.
+Contact the named user if you need help checking or removing the file.
+
+.. warning::
+
+   Before deleting a lock file, confirm that no ERT process is using the
+   storage folder, including processes started by other users or on other
+   machines. Deleting a lock file while it is in use can allow multiple ERT
+   processes to use the same storage folder at once.
 
 Command line interface (CLI)
 ----------------------------
