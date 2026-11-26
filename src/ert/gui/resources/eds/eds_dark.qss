@@ -89,7 +89,8 @@ QToolButton#run_experiment:disabled {
 /* Outlined primary buttons, also used outside the main window */
 QFrame#central_widget QPushButton,
 QPushButton#copy_button,
-QPushButton#localization_correlation_threshold_info {
+QPushButton#localization_correlation_threshold_info,
+QPushButton#show-dm-parameters {
     background-color: transparent;
     color: $MEDIUM_GREEN;
     border: 1px solid $MEDIUM_GREEN;
@@ -101,16 +102,25 @@ QFrame#central_widget QPushButton#localization_correlation_threshold_info {
 }
 QFrame#central_widget QPushButton:hover,
 QPushButton#copy_button:hover,
-QPushButton#localization_correlation_threshold_info:hover {
+QPushButton#localization_correlation_threshold_info:hover,
+QPushButton#show-dm-parameters:hover {
     background-color: $LIGHT_GREEN;
     border-color: $DARK_GREEN;
 }
 QFrame#central_widget QPushButton:disabled,
 QPushButton#copy_button:disabled,
-QPushButton#localization_correlation_threshold_info:disabled {
+QPushButton#localization_correlation_threshold_info:disabled,
+QPushButton#show-dm-parameters:disabled {
     background-color: transparent;
     color: $DARK_GREY;
     border-color: $HEAVY_GREY;
+}
+
+/* Parameter trees blend into the card */
+QTreeWidget#updatable_parameters,
+QTreeWidget#non_updatable_parameters {
+    background-color: transparent;
+    border: none;
 }
 
 /* Suggestor */
