@@ -30,7 +30,6 @@ class EverEndpoints(StrEnum):
     STOP = auto()
     START_EXPERIMENT = auto()
     CONFIG_PATH = auto()
-    START_TIME = auto()
     EXPERIMENTS = auto()
     STATUS = auto()
     EVENTS = auto()
