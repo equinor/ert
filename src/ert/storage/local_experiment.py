@@ -315,12 +315,134 @@ class LocalExperiment(BaseMode):
             prior_ensemble=prior_ensemble,
         )
 
-        self._index.ensembles.append(ensemble.id)
+        self._add_ensemble_id(ensemble.id)
+        return ensemble
+
+    @require_write
+    def copy_ensemble(self, source: LocalEnsemble) -> LocalEnsemble:
+        """
+        Copy an ensemble, possibly from another storage, into this experiment.
+        Requires ERT to be in write mode.
+
+        All files of the source ensemble are copied verbatim. The copy gets a
+        new id and belongs to this experiment. Parameter configurations must
+        match. Finalized response keys must match for response types stored in
+        the source ensemble; otherwise the copy is refused. If copying raises
+        an error, the copy is removed and the experiment is left unchanged.
+
+        Parameters
+        ----------
+        source : LocalEnsemble
+            The ensemble to copy.
+
+        Returns
+        -------
+        local_ensemble : LocalEnsemble
+            The copied ensemble.
+
+        Raises
+        ------
+        KeyError
+            If a response type of the source experiment does not exist in this
+            experiment.
+        ValueError
+            If the source ensemble has a prior ensemble, or its parameter
+            configuration or finalized response keys differ from this
+            experiment.
+        """
+
+        if source.parent is not None:
+            raise ValueError(
+                f"Cannot copy ensemble '{source.name}' because it has a prior ensemble"
+            )
+
+        source_experiment = source.experiment
+        if self.parameter_configuration != source_experiment.parameter_configuration:
+            raise ValueError(
+                "Cannot copy ensemble because parameter configurations differ"
+            )
+
+        keys_to_finalize: dict[str, list[str]] = {}
+        for (
+            response_type,
+            source_config,
+        ) in source_experiment.response_configuration.items():
+            if not source._has_response_data(response_type):
+                continue
+
+            target_is_finalized = self._has_finalized_response_keys(response_type)
+            target_config = self.response_configuration[response_type]
+            if target_is_finalized:
+                if (
+                    not source_config.are_keys_finalized()
+                    or target_config.keys != source_config.keys
+                ):
+                    raise ValueError(
+                        "Cannot copy ensemble because finalized response keys "
+                        f"differ for response type '{response_type}'"
+                    )
+            elif source_config.are_keys_finalized():
+                keys_to_finalize[response_type] = source_config.keys
+
+        original_index = self._index.model_copy(deep=True)
+        ensemble = self._storage._copy_ensemble(self, source)
+        try:
+            self._add_ensemble_id(ensemble.id)
+            for response_type, keys in keys_to_finalize.items():
+                self._update_response_keys(response_type, keys)
+        except BaseException:
+            self._roll_back_copy(ensemble, original_index)
+            raise
+        return ensemble
+
+    def _roll_back_copy(self, ensemble: LocalEnsemble, index: _Index) -> None:
+        try:
+            self._storage.delete_ensemble(ensemble.id)
+            self._index = index
+            self._write_ensemble_ids()
+        except Exception:
+            logger.exception("Failed to roll back copy of ensemble '%s'", ensemble.name)
+
+    @require_write
+    def delete_ensemble(self, ensemble: LocalEnsemble) -> None:
+        """
+        Delete an ensemble of this experiment, including all of its data.
+        Requires ERT to be in write mode.
+
+        Parameters
+        ----------
+        ensemble : LocalEnsemble
+            The ensemble to delete.
+
+        Raises
+        ------
+        ValueError
+            If the ensemble does not belong to this experiment, or is the prior
+            of another ensemble.
+        """
+
+        if ensemble.experiment_id != self.id:
+            raise ValueError(
+                f"Cannot delete ensemble '{ensemble.name}' because it does not "
+                f"belong to experiment '{self.name}'"
+            )
+        self._storage.delete_ensemble(ensemble.id)
+        self._index.ensembles = [
+            ensemble_id
+            for ensemble_id in self._index.ensembles
+            if ensemble_id != ensemble.id
+        ]
+        self._write_ensemble_ids()
+
+    def _add_ensemble_id(self, ensemble_id: UUID) -> None:
+        self._index.ensembles.append(ensemble_id)
+        self._write_ensemble_ids()
+
+    def _write_ensemble_ids(self) -> None:
         self._storage._write_transaction(
             self._path / "index.json",
             self._index.model_dump_json(indent=2).encode("utf-8"),
         )
-        return ensemble
 
     @property
     def ensembles(self) -> Generator[LocalEnsemble]:

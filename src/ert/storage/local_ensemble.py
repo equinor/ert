@@ -4,6 +4,8 @@ import asyncio
 import contextlib
 import io
 import logging
+import shutil
+import stat
 import time
 from collections import Counter
 from collections.abc import Iterable
@@ -11,6 +13,7 @@ from datetime import UTC, datetime
 from functools import cache, cached_property, lru_cache
 from multiprocessing.pool import ThreadPool
 from pathlib import Path
+from tempfile import mkdtemp
 from typing import TYPE_CHECKING, assert_never, cast
 from uuid import UUID
 
@@ -240,6 +243,40 @@ class LocalEnsemble(BaseMode):
         )
 
         return cls(storage, path, Mode.WRITE)
+
+    def _copy_to(
+        self,
+        storage: LocalStorage,
+        path: Path,
+        uuid: UUID,
+        *,
+        experiment_id: UUID,
+    ) -> LocalEnsemble:
+        staging_path = Path(mkdtemp(dir=storage._swap_path))
+        try:
+            shutil.copytree(self.mount_point, staging_path, dirs_exist_ok=True)
+            self._make_directories_writable(staging_path)
+            index = _Index.model_validate_json(
+                (staging_path / "index.json").read_text(encoding="utf-8")
+            ).model_copy(update={"id": uuid, "experiment_id": experiment_id})
+            storage._write_transaction(
+                staging_path / "index.json",
+                index.model_dump_json(indent=2).encode("utf-8"),
+            )
+            path.parent.mkdir(parents=True, exist_ok=True)
+            staging_path.rename(path)
+        finally:
+            if staging_path.exists():
+                self._make_directories_writable(staging_path)
+                shutil.rmtree(staging_path)
+
+        return LocalEnsemble(storage, path, Mode.WRITE)
+
+    @staticmethod
+    def _make_directories_writable(path: Path) -> None:
+        for directory in (path, *path.rglob("*")):
+            if directory.is_dir() and not directory.is_symlink():
+                directory.chmod(directory.stat().st_mode | stat.S_IWUSR | stat.S_IXUSR)
 
     @property
     def mount_point(self) -> Path:
@@ -975,6 +1012,12 @@ class LocalEnsemble(BaseMode):
             )
             for e in response_configs
         }
+
+    def _has_response_data(self, response_type: str) -> bool:
+        return any(
+            (self._realization_dir(realization) / f"{response_type}.parquet").exists()
+            for realization in range(self.ensemble_size)
+        )
 
     @require_write
     def save_observation_location_metadata(
