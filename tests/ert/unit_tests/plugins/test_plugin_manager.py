@@ -1,12 +1,13 @@
 import json
 import logging
 from pathlib import Path
+from typing import override
 from unittest.mock import Mock
 
 import pytest
 
 import ert.plugins.hook_implementations
-from ert import EcosystemPlugin
+from ert import AuthProvider, EcosystemPlugin
 from ert.ensemble_evaluator.event import EndEvent
 from ert.plugins import ErtPluginManager, get_site_plugins, plugin
 from ert.plugins.plugin_manager import hook_implementation
@@ -15,6 +16,7 @@ from ert.trace import trace, tracer
 from tests.ert.unit_tests.plugins import dummy_plugins
 from tests.ert.unit_tests.plugins.dummy_plugins import (
     PLUGIN_IP_ADDRESS,
+    DummyAuthProvider,
     DummyEcosystem,
     DummyFMStep,
 )
@@ -329,7 +331,8 @@ def test_that_forward_model_step_is_registered(tmpdir):
 
 
 @pytest.mark.parametrize(
-    "hook_name", ["get_ip_address", "on_status_event", "site_configurations"]
+    "hook_name",
+    ["auth_provider", "get_ip_address", "on_status_event", "site_configurations"],
 )
 def test_that_second_implementation_of_single_implementation_hook_is_rejected(
     hook_name,
@@ -457,3 +460,35 @@ def test_that_installing_more_than_one_ecosystem_plugin_is_an_error():
         ValueError, match=r"Only one ecosystem plugin.*DummyEcosystem.*OtherEcosystem"
     ):
         _ = pm.ecosystem_plugin
+
+
+def test_that_site_plugins_hold_auth_provider_class_without_instantiating_it():
+    class MyAuthProvider(AuthProvider):
+        def __init__(self) -> None:
+            raise AssertionError("auth provider must not be instantiated")
+
+        @override
+        def login(self) -> None:
+            pass
+
+        @override
+        def logout(self) -> None:
+            pass
+
+        @override
+        def is_logged_in(self) -> bool:
+            return True
+
+    class LoginPlugin:
+        @staticmethod
+        @plugin(name="login")
+        def auth_provider():
+            return MyAuthProvider
+
+    pm = ErtPluginManager(plugins=[LoginPlugin])
+    assert get_site_plugins(pm).auth_provider is MyAuthProvider
+
+
+def test_that_dummy_plugins_expose_the_dummy_auth_provider():
+    pm = ErtPluginManager(plugins=[dummy_plugins])
+    assert pm.get_auth_provider() is DummyAuthProvider

@@ -1,9 +1,10 @@
 import logging
 from io import StringIO
+from typing import override
 
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExporter
 
-from ert import EcosystemPlugin, ErtScript, ForwardModelStepPlugin, plugin
+from ert import AuthProvider, EcosystemPlugin, ErtScript, ForwardModelStepPlugin, plugin
 
 
 @plugin(name="dummy")
@@ -102,3 +103,22 @@ class DummyEcosystem(EcosystemPlugin):
 @plugin(name="dummy")
 def ecosystem_plugin():
     return DummyEcosystem
+
+
+class DummyAuthProvider(AuthProvider):
+    @override
+    def login(self):
+        return
+
+    @override
+    def logout(self):
+        return
+
+    @override
+    def is_logged_in(self):
+        return True
+
+
+@plugin(name="dummy")
+def auth_provider():
+    return DummyAuthProvider

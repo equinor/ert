@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from typing_extensions import TypedDict
 
 from ert.config import (
+    AuthProvider,
     EcosystemPlugin,
     ForwardModelStepDocumentation,
     ForwardModelStepPlugin,
@@ -145,6 +146,10 @@ class ErtPluginManager(pluggy.PluginManager):
                 f"{names}"
             )
         return plugins[0] if plugins else None
+
+    def get_auth_provider(self) -> type[AuthProvider] | None:
+        responses = self.hook.auth_provider()
+        return responses[0].data if responses else None
 
     def get_forward_model_configuration(self) -> dict[str, dict[str, Any]]:
         response: list[PluginResponse[dict[str, str]]] = (
@@ -382,6 +387,7 @@ class ErtRuntimePlugins(BaseModel, extra="forbid"):
     environment_variables: Mapping[str, str] = Field(default_factory=dict)
     env_pr_fm_step: Mapping[str, Mapping[str, Any]] = Field(default_factory=dict)
     help_links: dict[str, str] = Field(default_factory=dict)
+    auth_provider: type[AuthProvider] | None = None
 
 
 def get_site_plugins(
@@ -437,6 +443,7 @@ def get_site_plugins(
         ),
         env_pr_fm_step=plugin_manager.get_forward_model_configuration(),
         help_links=plugin_manager.get_help_links(),
+        auth_provider=plugin_manager.get_auth_provider(),
     )
 
 
