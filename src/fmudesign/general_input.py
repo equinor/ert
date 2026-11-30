@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import Literal, Self
 
 import polars as pl
+from polars.exceptions import NoDataError
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -12,6 +13,7 @@ from pydantic import (
     field_serializer,
 )
 
+from .exceptions import FmudesignError
 from .seed_strategy import SeedStrategy
 from .utils import resolve_path
 
@@ -33,13 +35,25 @@ class GeneralInput(BaseModel):
     def _read_general_input(
         input_filename: str, general_input_sheet: str
     ) -> dict[str, str | None]:
-        df = pl.read_excel(
-            input_filename,
-            sheet_name=general_input_sheet,
-            has_header=False,
-            read_options={"dtypes": "string"},
-            columns=[0, 1],
-        )
+        try:
+            df = pl.read_excel(
+                input_filename,
+                sheet_name=general_input_sheet,
+                has_header=False,
+                read_options={"dtypes": "string"},
+            )
+        except NoDataError as err:
+            raise FmudesignError(
+                f"general_input sheet '{general_input_sheet}' is empty."
+            ) from err
+
+        if df.width < 2:
+            raise FmudesignError(
+                f"general_input has '{df.width}' columns, which is "
+                f"less than the required 2 columns."
+            )
+        df = df[:, [0, 1]]
+
         df = df.with_columns(
             pl.col(col).str.strip_chars().alias(col) for col in df.columns
         ).with_columns(
