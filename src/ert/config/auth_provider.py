@@ -12,7 +12,12 @@ class AuthProvider(BaseModel):
 
     @abstractmethod
     def login(self) -> None:
-        """Log in, which may be interactive, for example through a browser."""
+        """Log in if not already logged in.
+
+        Must be safe to call repeatedly. If the user is already logged in,
+        for example through a valid cached login, return without prompting.
+        Otherwise, start an interactive flow, for example through a browser.
+        """
 
     @abstractmethod
     def logout(self) -> None:

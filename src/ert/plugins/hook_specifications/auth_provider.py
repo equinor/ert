@@ -21,6 +21,9 @@ def auth_provider() -> PluginResponse[type[AuthProvider]]:
     message is shown to the user and the traceback is logged. Pressing Ctrl-C
     cancels the command.
 
+    ``login`` must be safe to call repeatedly: it must return without
+    prompting when the user is already logged in.
+
     The auth provider only handles login and logout. Ert does not
     pass it to other plugins, so plugins that call authenticated services
     must get their tokens from their own authentication library, for
