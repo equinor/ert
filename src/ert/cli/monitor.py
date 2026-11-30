@@ -80,12 +80,9 @@ class Monitor:
         self._start_time = dt.datetime.now(tz=dt.UTC)
         while True:
             match event_queue.get():
-                case FullSnapshotEvent(
-                    snapshot=snapshot, iteration=iteration, progress=progress
-                ):
+                case FullSnapshotEvent(snapshot=snapshot, iteration=iteration):
                     if snapshot is not None:
                         self._snapshots[iteration] = snapshot
-                    self._progress = progress
                 case SnapshotUpdateEvent(snapshot=snapshot) as event:
                     if snapshot is not None:
                         self._snapshots[event.iteration].merge_snapshot(snapshot)
