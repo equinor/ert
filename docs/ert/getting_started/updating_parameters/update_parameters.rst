@@ -79,7 +79,15 @@ reports remain available without rerunning the experiment.
 Parameter localizations
 =======================
 
-The **Parameter Localizations** table in the ES-MDA settings summarizes
+In **Update settings**, the **Adaptive localization correlation threshold** can
+be set to **Use auto threshold** then the treshold is set to ``min(1, 3/sqrt(N))``,
+where N is the number of active Realizations. Realizations that fail are left
+out of the update, so the automatic threshold actually used can be higher.
+
+Uncheck **Use auto threshold** to show the **Use custom value:** input and
+enter a threshold between 0 and 1.
+
+The **Parameter Localizations** table appears below. It summarizes
 parameter configurations by localization strategy and parameter type.
 For example, 10 GenKW configurations using adaptive localization appear as:
 
@@ -103,6 +111,11 @@ parameters added or overridden by a design matrix. When you select a prior
 ensemble, it instead reflects the parameter configurations stored with
 that ensemble's experiment.
 
-The table is read-only. It refreshes when you save changes in
-**Update settings**, change the prior ensemble selection, or return to
-the ES-MDA settings from another experiment type.
+Each strategy is a drop-down in the table. Choosing a different strategy
+for a parameter type applies it to all parameters of that type immediately,
+overriding the configuration file for this experiment. ``Non-updatable``
+parameters are shown as plain text. When a prior ensemble is selected, the
+strategies are those stored with that ensemble and cannot be changed.
+
+The table refreshes when you change the prior ensemble selection, or return
+to the ES-MDA settings from another experiment type.

@@ -86,8 +86,12 @@ class ESSettings(BaseModel):
         Section 2.3 - Localization in the CHOP problem
         """
         if self.localization_correlation_threshold is None:
-            return min(1.0, 3 / math.sqrt(ensemble_size))
+            return self.default_correlation_threshold(ensemble_size)
         return self.localization_correlation_threshold
+
+    @staticmethod
+    def default_correlation_threshold(ensemble_size: int) -> float:
+        return min(1.0, 3 / math.sqrt(ensemble_size))
 
 
 AnalysisModule = ESSettings
