@@ -172,7 +172,6 @@ class WorkflowRunner:
         self.__running = False
         self.__cancelled = False
         self.__current_job: WorkflowJobRunner | None = None
-        self.__status: dict[str, dict[str, Any]] = {}
         self.__job_results: list[WorkflowJobResult] = []
         self._current_job_lock = threading.Lock()
 
@@ -198,8 +197,6 @@ class WorkflowRunner:
         self.__workflow_result = None
         logger = logging.getLogger(__name__)
 
-        # Reset status
-        self.__status = {}
         self.__job_results = []
         self.__running = True
 
@@ -242,11 +239,6 @@ class WorkflowRunner:
                 status is WorkflowJobStatus.FAILED and jobrunner.stop_on_fail
             )
 
-            self.__status[jobrunner.name] = {
-                "stdout": jobrunner.stdoutdata(),
-                "stderr": jobrunner.stderrdata(),
-                "completed": status is WorkflowJobStatus.SUCCESS,
-            }
             result = WorkflowJobResult(
                 name=jobrunner.name,
                 index=index,
@@ -343,13 +335,6 @@ class WorkflowRunner:
     def workflowResult(self) -> bool | None:
         return self.__workflow_result
 
-    def workflowReport(self) -> dict[str, dict[str, Any]]:
-        return self.__status
-
     def workflow_job_results(self) -> list[WorkflowJobResult]:
-        """One entry per job invocation, in the order the jobs were run.
-
-        Unlike workflowReport(), which is keyed by job name, this keeps the
-        output of every invocation when the same job is run more than once.
-        """
+        """One entry per job invocation, in the order the jobs were run."""
         return self.__job_results
