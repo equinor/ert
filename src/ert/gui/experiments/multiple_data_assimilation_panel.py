@@ -241,6 +241,7 @@ class MultipleDataAssimilationPanel(ExperimentConfigPanel):
             self._parameter_configuration_changed
         )
         self._ensemble_selector.currentIndexChanged.connect(self.update_experiment_name)
+        self._ensemble_selector.ensemble_populated.connect(self.update_experiment_name)
 
         for field in (
             self._experiment_name_field,
@@ -276,15 +277,12 @@ class MultipleDataAssimilationPanel(ExperimentConfigPanel):
 
     @Slot()
     def update_experiment_name(self) -> None:
-        if not self._experiment_name_field.isEnabled():
-            assert self._ensemble_selector.selected_ensemble is not None
-            self._experiment_name_field.setText(
-                self._ensemble_selector.selected_ensemble.experiment.name
-            )
+        prior_ensemble = self._selected_prior_ensemble
+        if prior_ensemble is not None:
+            self._show_experiment_name_for_prior(prior_ensemble)
 
             self._relative_iteration_weights_box.setText(
-                self._ensemble_selector.selected_ensemble.relative_weights
-                or self._configured_weights
+                prior_ensemble.relative_weights or self._configured_weights
             )
             self._weights_source = self._relative_iteration_weights_box.text()
             self._update_weights_mismatch_warning()
@@ -297,11 +295,16 @@ class MultipleDataAssimilationPanel(ExperimentConfigPanel):
         self._experiment_name_field.setEnabled(not checked)
         if checked:
             assert self._ensemble_selector.selected_ensemble is not None
-            self._experiment_name_field.setText(
-                self._ensemble_selector.selected_ensemble.experiment.name
+            self._show_experiment_name_for_prior(
+                self._ensemble_selector.selected_ensemble
             )
 
         self._evaluate_weights_box_enabled()
+
+    def _show_experiment_name_for_prior(self, prior_ensemble: Ensemble) -> None:
+        self._experiment_name_field.setText(
+            MultipleDataAssimilation.experiment_name_for_prior(prior_ensemble.name)
+        )
 
     def _evaluate_weights_box_enabled(self) -> None:
         self._relative_iteration_weights_box.setEnabled(

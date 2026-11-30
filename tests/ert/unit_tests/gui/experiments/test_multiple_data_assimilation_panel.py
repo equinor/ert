@@ -29,6 +29,7 @@ from ert.gui.experiments._update_strategy_summary_widget import (
 from ert.gui.experiments.multiple_data_assimilation_panel import (
     MultipleDataAssimilationPanel,
 )
+from ert.run_models import MultipleDataAssimilation
 from ert.storage.local_experiment import ExperimentType
 from tests.ert.conftest import _create_design_matrix
 
@@ -526,6 +527,80 @@ class EnsInfo:
     @property
     def experiment(self) -> str:
         return self.experiment_id + "_exp"
+
+
+def _create_panel_with_prior_ensembles(
+    qtbot: QtBot, notifier: ErtNotifier, ensemble_names: list[str]
+) -> MultipleDataAssimilationPanel:
+    notifier._storage = MockStorage()
+    for ensemble_name in ensemble_names:
+        notifier._storage._setup_mocked_run(
+            ensemble_name,
+            "prior_experiment",
+            [REALIZATION_FINISHED_SUCCESSFULLY] * 3,
+            experiment_type=ExperimentType.ES_MDA,
+        )
+    panel = MultipleDataAssimilationPanel(
+        analysis_config=AnalysisConfig(minimum_required_realizations=1),
+        parameter_configuration=[
+            Mock(
+                spec=ParameterConfig,
+                type="gen_kw",
+                update_strategy=LocalizationType.GLOBAL,
+            )
+        ],
+        runpath="",
+        notifier=notifier,
+        active_realizations=[True] * 3,
+        config_num_realization=3,
+    )
+    qtbot.addWidget(panel)
+    return panel
+
+
+def test_that_experiment_name_is_the_experiment_created_when_running_from_prior(
+    qtbot: QtBot,
+):
+    panel = _create_panel_with_prior_ensembles(
+        qtbot, ErtNotifier(), ["first_ensemble", "second_ensemble"]
+    )
+    ensemble_selector = panel.findChild(EnsembleSelector)
+    assert ensemble_selector is not None
+
+    panel.findChild(QCheckBox, "select_prior_checkbox_esmda").click()
+
+    for index in range(ensemble_selector.count()):
+        ensemble_selector.setCurrentIndex(index)
+        prior_ensemble = ensemble_selector.selected_ensemble
+        assert prior_ensemble is not None
+        created_experiment_name = MultipleDataAssimilation.experiment_name_for_prior(
+            prior_ensemble.name
+        )
+        assert panel._experiment_name_field.text() == created_experiment_name
+        assert (
+            panel.get_experiment_arguments().experiment_name == created_experiment_name
+        )
+
+
+def test_that_experiment_name_follows_the_prior_selected_after_a_storage_change(
+    qtbot: QtBot,
+):
+    notifier = ErtNotifier()
+    panel = _create_panel_with_prior_ensembles(qtbot, notifier, ["first_ensemble"])
+    panel.findChild(QCheckBox, "select_prior_checkbox_esmda").click()
+    assert panel._experiment_name_field.text() == "Run from first_ensemble"
+
+    notifier._storage._setup_mocked_run(
+        "second_ensemble",
+        "prior_experiment",
+        [REALIZATION_FINISHED_SUCCESSFULLY] * 3,
+        experiment_type=ExperimentType.ES_MDA,
+    )
+    notifier.ertChanged.emit()
+
+    ensemble_selector = panel.findChild(EnsembleSelector)
+    assert ensemble_selector.selected_ensemble.name == "second_ensemble"
+    assert panel._experiment_name_field.text() == "Run from second_ensemble"
 
 
 @pytest.mark.parametrize(
