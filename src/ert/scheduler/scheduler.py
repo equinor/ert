@@ -4,7 +4,6 @@ import asyncio
 import logging
 import time
 import traceback
-from collections import defaultdict
 from collections.abc import Iterable, MutableMapping, Sequence
 from contextlib import suppress
 from dataclasses import asdict
@@ -193,12 +192,6 @@ class Scheduler:
 
     def is_active(self) -> bool:
         return any(not task.done() for task in self._job_tasks.values())
-
-    def count_states(self) -> dict[JobState, int]:
-        counts: dict[JobState, int] = defaultdict(int)
-        for job in self._jobs.values():
-            counts[job.state] += 1
-        return counts
 
     async def _checksum_consumer(self) -> None:
         if self._manifest_queue is None:
