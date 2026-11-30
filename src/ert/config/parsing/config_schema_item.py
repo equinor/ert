@@ -129,6 +129,22 @@ class SchemaItem:
                     f"value as argument {index + 1!r}",
                     token,
                 )
+            case SchemaItemType.NON_NEGATIVE_INT:
+                try:
+                    val = int(token)
+                except ValueError as e:
+                    raise ConfigValidationError.with_context(
+                        f"{self.kw!r} must have an integer "
+                        f"value as argument {index + 1!r}",
+                        token,
+                    ) from e
+                if val >= 0:
+                    return ContextInt(val, token)
+                raise ConfigValidationError.with_context(
+                    f"{self.kw!r} must have a non-negative integer "
+                    f"value as argument {index + 1!r}",
+                    token,
+                )
             case SchemaItemType.INT:
                 try:
                     return ContextInt(int(token), token)
@@ -344,6 +360,10 @@ def int_keyword(keyword: str) -> SchemaItem:
 
 def positive_int_keyword(keyword: str) -> SchemaItem:
     return SchemaItem(kw=keyword, type_map=[SchemaItemType.POSITIVE_INT])
+
+
+def non_negative_int_keyword(keyword: str) -> SchemaItem:
+    return SchemaItem(kw=keyword, type_map=[SchemaItemType.NON_NEGATIVE_INT])
 
 
 def string_keyword(keyword: str) -> SchemaItem:
