@@ -7,6 +7,8 @@ from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QLabel,
+    QVBoxLayout,
+    QWidget,
 )
 from pytestqt.qtbot import QtBot
 
@@ -15,11 +17,13 @@ from ert.config.analysis_config import AnalysisConfig
 from ert.config.analysis_module import ESSettings
 from ert.config.distribution import RawSettings
 from ert.config.parameter_config import LocalizationType, ParameterConfig
+from ert.gui.eds_theme import render_eds_stylesheet
 from ert.gui.ertnotifier import ErtNotifier
 from ert.gui.ertwidgets import EnsembleSelector, StringBox
 from ert.gui.experiments._update_strategy_summary_widget import (
     UpdateStrategySummaryWidget,
 )
+from ert.gui.experiments.experiment_config_panel import ExperimentConfigPanel
 from ert.gui.experiments.multiple_data_assimilation_panel import (
     MultipleDataAssimilationPanel,
 )
@@ -41,6 +45,74 @@ def _summary_rows(summary: UpdateStrategySummaryWidget) -> list[tuple[str, str, 
         )
         for row in range(summary.rowCount())
     ]
+
+
+def test_that_settings_cards_reserve_the_tallest_height_when_collapsed(qtbot: QtBot):
+    window = QWidget()
+    qtbot.addWidget(window)
+    window_layout = QVBoxLayout(window)
+    panel = ExperimentConfigPanel(MultipleDataAssimilation)
+    window_layout.addWidget(panel)
+    below = QLabel("Summary cards")
+    below.setFixedHeight(20)
+    window_layout.addWidget(below)
+    panel.setStyleSheet(render_eds_stylesheet())
+    for layout, height in (
+        (panel.common_layout, 200),
+        (panel.options_layout, 140),
+        (panel.update_settings_layout, 260),
+    ):
+        content = QLabel("Settings")
+        content.setFixedHeight(height)
+        layout.addRow(content)
+    panel.build_layout()
+    accordions = (
+        panel.common_accordion,
+        panel.options_accordion,
+        panel.update_settings_accordion,
+    )
+    assert all(accordion is not None for accordion in accordions)
+    for accordion in accordions:
+        assert accordion is not None
+        accordion.header.setChecked(True)
+    window.resize(1000, 500)
+    window.show()
+    qtbot.waitExposed(window)
+    reserved_height = panel.sizeHint().height()
+    summary_y = below.y()
+
+    def cards_have_expected_heights() -> bool:
+        if panel.sizeHint().height() != reserved_height or below.y() != summary_y:
+            return False
+        for accordion in accordions:
+            assert accordion is not None
+            card = accordion.parentWidget()
+            assert card is not None
+            if card.isHidden():
+                continue
+            expected_height = (
+                reserved_height
+                if accordion.header.isChecked()
+                else accordion.header.height()
+            )
+            if card.height() != expected_height or card.y() != 0:
+                return False
+        return True
+
+    qtbot.waitUntil(cards_have_expected_heights)
+    assert panel.update_settings_card is not None
+    panel.update_settings_card.hide()
+    qtbot.waitUntil(cards_have_expected_heights)
+    for accordion in reversed(accordions):
+        assert accordion is not None
+        accordion.header.click()
+        qtbot.waitUntil(cards_have_expected_heights)
+    panel.update_settings_card.show()
+    qtbot.waitUntil(cards_have_expected_heights)
+    for accordion in accordions:
+        assert accordion is not None
+        accordion.header.click()
+        qtbot.waitUntil(cards_have_expected_heights)
 
 
 @pytest.mark.parametrize(

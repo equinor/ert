@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, override
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QEvent, Qt
 from PyQt6.QtCore import pyqtSignal as Signal
 from PyQt6.QtCore import pyqtSlot as Slot
 from PyQt6.QtWidgets import (
@@ -85,6 +85,7 @@ class ExperimentConfigPanel(QWidget):
         grid = QGridLayout(self)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setSpacing(Card.SPACING)
+        grid.setRowStretch(1, 1)
         for column in range(3):
             grid.setColumnStretch(column, 1)
 
@@ -94,7 +95,7 @@ class ExperimentConfigPanel(QWidget):
                 "Main settings", self._wrap(self.common_layout), expanded=True
             )
             self.common_accordion.setObjectName("common_accordion")
-            grid.addWidget(self._accordion_card(self.common_accordion), 0, column)
+            self._accordion_card(self.common_accordion, grid, column)
             column += 1
 
         if accordions:
@@ -104,7 +105,7 @@ class ExperimentConfigPanel(QWidget):
                 expanded=True,
             )
             self.options_accordion.setObjectName("options_accordion")
-            grid.addWidget(self._accordion_card(self.options_accordion), 0, column)
+            self._accordion_card(self.options_accordion, grid, column)
             column += 1
             self.update_settings_accordion = Accordion(
                 "Update settings",
@@ -113,12 +114,11 @@ class ExperimentConfigPanel(QWidget):
             )
             self.update_settings_accordion.setObjectName("update_settings_accordion")
             self.update_settings_card = self._accordion_card(
-                self.update_settings_accordion
+                self.update_settings_accordion, grid, column
             )
             self.update_settings_card.setVisible(
                 self.update_settings_layout.rowCount() > 0
             )
-            grid.addWidget(self.update_settings_card, 0, column)
         else:
             options_card = Card()
             options_layout = QVBoxLayout(options_card)
@@ -127,14 +127,67 @@ class ExperimentConfigPanel(QWidget):
             options_layout.addStretch(1)
             grid.addWidget(options_card, 0, column)
 
+        self._update_card_row_height()
+
+    @override
+    def event(self, event: QEvent | None) -> bool:
+        assert event is not None
+        result = super().event(event)
+        if event.type() in {QEvent.Type.LayoutRequest, QEvent.Type.Resize}:
+            self._update_card_row_height()
+        return result
+
+    def _update_card_row_height(self) -> None:
+        grid = self.layout()
+        if not isinstance(grid, QGridLayout):
+            return
+
+        height = 0
+        for accordion in (
+            self.common_accordion,
+            self.options_accordion,
+            self.update_settings_accordion,
+        ):
+            if accordion is None:
+                continue
+            card = accordion.parentWidget()
+            assert card is not None
+            item_index = grid.indexOf(card)
+            assert item_index >= 0
+            _, column, _, _ = grid.getItemPosition(item_index)
+            assert column is not None
+            column_width = grid.cellRect(0, column).width()
+            content_width = column_width if column_width > 0 else accordion.width()
+            content = accordion.content
+            content_height = (
+                content.heightForWidth(content_width)
+                if content.hasHeightForWidth()
+                else content.sizeHint().height()
+            )
+            height = max(height, accordion.header.height() + content_height)
+        if grid.rowMinimumHeight(0) != height:
+            grid.setRowMinimumHeight(0, height)
+
     @staticmethod
-    def _accordion_card(accordion: Accordion) -> QWidget:
+    def _accordion_card(
+        accordion: Accordion, grid: QGridLayout, column: int
+    ) -> QWidget:
         card = Card()
         card_layout = QVBoxLayout(card)
         card_layout.setContentsMargins(0, 0, 0, 0)
         card_layout.setSpacing(0)
         card_layout.addWidget(accordion)
         card_layout.addStretch(1)
+        grid.addWidget(card, 0, column)
+
+        def update_alignment(expanded: bool) -> None:
+            grid.setAlignment(
+                card,
+                Qt.AlignmentFlag(0) if expanded else Qt.AlignmentFlag.AlignTop,
+            )
+
+        accordion.toggled.connect(update_alignment)
+        update_alignment(accordion.header.isChecked())
         return card
 
     @staticmethod

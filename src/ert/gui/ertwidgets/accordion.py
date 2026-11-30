@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from PyQt6.QtCore import QSize
+from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtCore import pyqtSignal as Signal
 from PyQt6.QtWidgets import (
     QFrame,
@@ -43,6 +43,8 @@ class Accordion(QWidget):
         self.header.setObjectName("accordion_header")
         self.header.setCheckable(True)
         self.header.setFixedHeight(48)
+        # Native button layout margins must not shrink the collapsed section.
+        self.header.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
         self.header.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
         )
