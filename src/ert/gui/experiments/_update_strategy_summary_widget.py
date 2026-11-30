@@ -63,7 +63,7 @@ class UpdateStrategySummaryWidget(QTableWidget):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustToContents)
         self.setSizePolicy(
-            QSizePolicy.Policy.Maximum,
+            QSizePolicy.Policy.Expanding,
             QSizePolicy.Policy.Fixed,
         )
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -72,6 +72,7 @@ class UpdateStrategySummaryWidget(QTableWidget):
         horizontal_header = self.horizontalHeader()
         assert horizontal_header is not None
         horizontal_header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        horizontal_header.setStretchLastSection(True)
         header_font = horizontal_header.font()
         header_font.setBold(True)
         horizontal_header.setFont(header_font)
@@ -133,6 +134,14 @@ class UpdateStrategySummaryWidget(QTableWidget):
     @override
     def sizeHintForColumn(self, column: int) -> int:
         width = super().sizeHintForColumn(column)
+        header = self.horizontalHeader()
+        header_item = self.horizontalHeaderItem(column)
+        if header is not None and header_item is not None:
+            width = max(
+                width,
+                header.fontMetrics().horizontalAdvance(header_item.text())
+                + 2 * _ITEM_HORIZONTAL_PADDING,
+            )
         for row in range(self.rowCount()):
             cell_widget = self.cellWidget(row, column)
             if cell_widget is not None:

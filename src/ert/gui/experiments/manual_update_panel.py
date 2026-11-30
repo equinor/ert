@@ -115,9 +115,8 @@ class ManualUpdatePanel(ExperimentConfigPanel):
         self._update_strategy_label.setToolTip(
             self._update_strategy_summary_widget.toolTip()
         )
-        self.update_settings_layout.addRow(
-            self._update_strategy_label, self._update_strategy_summary_widget
-        )
+        self.update_settings_layout.addRow(self._update_strategy_label)
+        self.update_settings_layout.addRow(self._update_strategy_summary_widget)
 
         self._number_of_realizations_label = QLabel()
         self._active_realizations_model = ActiveRealizationsModel(0, show_default=False)

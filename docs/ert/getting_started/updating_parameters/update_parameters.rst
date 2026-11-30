@@ -79,7 +79,24 @@ reports remain available without rerunning the experiment.
 Parameter localizations
 =======================
 
-The **Parameter Localizations** table in the ES-MDA settings summarizes
+In **Update settings**, the **Adaptive localization correlation threshold**
+heading has a **Use auto threshold** checkbox on the row below. Its text includes
+the calculation for the current number of active realizations:
+``min(1, 3/sqrt(N))``. Realizations that fail
+are left out of the update, so the automatic threshold actually used can be
+higher.
+
+Click the info icon beside the automatic threshold to show an explanation
+of the calculation and adaptive localization.
+
+Uncheck **Use auto threshold** to show the **Use custom value:** input on the
+next row and enter a threshold between 0 and 1. The first manual value
+is the current automatic calculation; subsequent switches back to manual
+restore the last manual value. The automatic calculation remains visible
+in manual mode and updates when the number of active realizations changes.
+
+The **Parameter Localizations** table appears on its own full-width row
+below its label in Update settings. It summarizes
 parameter configurations by localization strategy and parameter type.
 For example, 10 GenKW configurations using adaptive localization appear as:
 

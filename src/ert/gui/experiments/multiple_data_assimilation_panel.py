@@ -190,9 +190,8 @@ class MultipleDataAssimilationPanel(ExperimentConfigPanel):
         self._update_strategy_label.setToolTip(
             self._update_strategy_summary_widget.toolTip()
         )
-        self.update_settings_layout.addRow(
-            self._update_strategy_label, self._update_strategy_summary_widget
-        )
+        self.update_settings_layout.addRow(self._update_strategy_label)
+        self.update_settings_layout.addRow(self._update_strategy_summary_widget)
 
         number_of_realizations_container, number_of_realizations_label = (
             create_number_of_realizations_container(len(active_realizations))

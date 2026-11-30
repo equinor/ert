@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 def _create_form() -> QFormLayout:
     form = QFormLayout()
     form.setFormAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+    form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
     form.setContentsMargins(0, 0, 0, 0)
     return form
 
@@ -72,10 +73,6 @@ class ExperimentConfigPanel(QWidget):
         experiment_name: QWidget,
     ) -> None:
         self.common_layout.setRowWrapPolicy(QFormLayout.RowWrapPolicy.DontWrapRows)
-        # Labels default to top alignment, which misaligns them with taller fields.
-        self.common_layout.setLabelAlignment(
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-        )
         self.common_layout.addRow("Experiment name:", experiment_name)
         self.common_layout.addRow("Runpath:", CopyableLabel(text=runpath, wrap=True))
         self.common_layout.addRow("Number of realizations:", number_of_realizations)

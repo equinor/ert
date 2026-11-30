@@ -53,6 +53,10 @@ tallest card, including hidden cards. The row reserves that height even when
 cards are collapsed or hidden so the content below does not move.
 Settings card edges also stay aligned with the summary cards when only two
 settings cards are shown.
+Update settings labels align with the other cards. The correlation threshold
+has a Use auto threshold checkbox displaying the current calculation and a
+clickable info icon. Unchecking it shows a Use custom value input on the next
+row. The localization table spans a separate row.
 
 .. image:: images/v27/parameter_localization_table.png
 

@@ -3,17 +3,24 @@ from __future__ import annotations
 from typing import cast, override
 
 from annotated_types import Ge, Gt, Le
-from PyQt6.QtCore import QLocale, QSignalBlocker
+from PyQt6.QtCore import QLocale, QSignalBlocker, QSize, Qt
 from PyQt6.QtCore import pyqtSignal as Signal
 from PyQt6.QtGui import QValidator
 from PyQt6.QtWidgets import (
     QAbstractSpinBox,
+    QCheckBox,
     QDoubleSpinBox,
     QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QToolButton,
+    QToolTip,
+    QVBoxLayout,
     QWidget,
 )
 
 from ert.config import AnalysisModule
+from ert.gui.icon_utils import load_icon
 
 from .validationsupport import ValidationSupport
 
@@ -67,80 +74,14 @@ class _CompactDoubleSpinBox(QDoubleSpinBox):
             v, "f", QLocale.FloatingPointPrecisionOption.FloatingPointShortest
         )
 
-
-class _OptionalDoubleSpinBox(_CompactDoubleSpinBox):
-    """Spin box that can be left empty, in which case it has no value.
-
-    While empty it shows the special value text.
-    """
-
-    def __init__(self, minimum: float, maximum: float) -> None:
-        super().__init__()
-        self._lowest_value = minimum
-        # Qt shows the special value text for the minimum of the range, so
-        # the range is extended with a value that stands for no value.
-        self.setRange(minimum - 1.0, maximum)
-
-    def optional_value(self) -> float | None:
-        return None if self._is_unset() else self.value()
-
-    def set_optional_value(self, value: float | None) -> None:
-        self.setValue(self.minimum() if value is None else value)
-
-    def set_text_when_empty(self, text: str) -> None:
-        self.setSpecialValueText(text)
-        line_edit = self.lineEdit()
-        assert line_edit is not None
-        # Shown while the field is being edited and all text is removed.
-        line_edit.setPlaceholderText(text)
-        self.update_validity()
-
-    def _is_unset(self) -> bool:
-        return self.value() < self._lowest_value
-
-    @override
-    def _range_description(self) -> str:
-        return (
-            f"Must be a number from {self.textFromValue(self._lowest_value)} "
-            f"to {self.textFromValue(self.maximum())}, or empty to use the default."
-        )
-
     @override
     def validate(
         self, input: str | None, pos: int
     ) -> tuple[QValidator.State, str, int]:
         text = input or ""
-        if not text.strip() or text == self.specialValueText():
-            return QValidator.State.Acceptable, text, pos
-        if self._lowest_value >= 0 and self.locale().negativeSign() in text:
+        if self.minimum() >= 0 and self.locale().negativeSign() in text:
             return QValidator.State.Invalid, text, pos
-        state, text, pos = super().validate(text, pos)
-        if (
-            state == QValidator.State.Acceptable
-            and super().valueFromText(text) < self._lowest_value
-        ):
-            return QValidator.State.Invalid, text, pos
-        return state, text, pos
-
-    @override
-    def valueFromText(self, text: str | None) -> float:
-        if not text or not text.strip() or text == self.specialValueText():
-            return self.minimum()
-        return super().valueFromText(text)
-
-    @override
-    def stepBy(self, steps: int) -> None:
-        if self._is_unset():
-            if steps > 0:
-                self.setValue(self._lowest_value)
-            return
-        stepped = self.value() + steps * self.singleStep()
-        if stepped >= self._lowest_value:
-            super().stepBy(steps)
-        elif self.value() > self._lowest_value:
-            self.setValue(self._lowest_value)
-        else:
-            self.setValue(self.minimum())
+        return super().validate(text, pos)
 
 
 _THRESHOLD_TOOLTIP = (
@@ -148,15 +89,15 @@ _THRESHOLD_TOOLTIP = (
     "whose correlation with it is, in absolute value, above this threshold. "
     "With 0 the update is the same as without localization, with 1 nothing "
     "is updated.</p>"
-    "<p>Leave the field empty to use the default, min(1, 3/&radic;N), where N "
+    "<p>Select Use auto threshold to use the default, min(1, 3/&radic;N), where N "
     "is the number of realizations in the update. {default}</p>"
 )
 
 
 def _default_threshold_text(default: float | None, ensemble_size: int) -> str:
     if default is None:
-        return "Auto"
-    return f"Auto: {default:.3g} for N={ensemble_size}"
+        return "N not available"
+    return f"{default:.3g} for N={ensemble_size}"
 
 
 def _threshold_tooltip(default: float | None, ensemble_size: int) -> str:
@@ -185,10 +126,16 @@ class AnalysisModuleVariablesPanel(QWidget):
         QWidget.__init__(self)
 
         self._correlation_threshold = correlation_threshold
+        self._last_manual_threshold = correlation_threshold
+        self._default_threshold: float | None = None
         self._enkf_truncation = enkf_truncation
 
         layout = QFormLayout()
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setFormAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        layout.setLabelAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
         self.blockSignals(True)
 
         var_name = "enkf_truncation"
@@ -207,18 +154,57 @@ class AnalysisModuleVariablesPanel(QWidget):
 
         var_name = "localization_correlation_threshold"
         metadata = AnalysisModule.model_fields[var_name]
-        self.threshold_spinner = _OptionalDoubleSpinBox(
+        self.threshold_spinner = self._create_double_spinbox(
+            var_name,
+            correlation_threshold if correlation_threshold is not None else 0.0,
             cast(float, next(v for v in metadata.metadata if isinstance(v, Ge)).ge),
             cast(float, next(v for v in metadata.metadata if isinstance(v, Le)).le),
+            0.1,
         )
-        self._configure_spinbox(self.threshold_spinner, var_name, 0.1)
-        self.threshold_spinner.set_optional_value(self._correlation_threshold)
-        self.set_default_threshold(None, 0)
         self.threshold_spinner.valueChanged.connect(self._on_threshold_changed)
-
-        layout.addRow(
-            "Adaptive localization correlation threshold", self.threshold_spinner
+        self.auto_threshold_checkbox = QCheckBox()
+        self.auto_threshold_checkbox.setObjectName(
+            "localization_correlation_threshold_auto"
         )
+        self.auto_threshold_checkbox.setChecked(correlation_threshold is None)
+        self.auto_threshold_checkbox.toggled.connect(self._on_auto_threshold_toggled)
+        self.threshold_info_button = QToolButton()
+        self.threshold_info_button.setObjectName(
+            "localization_correlation_threshold_info"
+        )
+        self.threshold_info_button.setAccessibleName(
+            "Automatic correlation threshold information"
+        )
+        self.threshold_info_button.setIcon(load_icon("info_circle.svg"))
+        self.threshold_info_button.setIconSize(QSize(24, 24))
+        self.threshold_info_button.setToolButtonStyle(
+            Qt.ToolButtonStyle.ToolButtonIconOnly
+        )
+        self.threshold_info_button.setAutoRaise(True)
+        self.threshold_info_button.clicked.connect(self._show_threshold_tooltip)
+        threshold_controls = QWidget()
+        threshold_layout = QVBoxLayout(threshold_controls)
+        threshold_layout.setContentsMargins(0, 0, 0, 0)
+        auto_layout = QHBoxLayout()
+        auto_layout.addWidget(self.auto_threshold_checkbox)
+        auto_layout.addWidget(self.threshold_info_button)
+        auto_layout.addStretch(1)
+        threshold_layout.addLayout(auto_layout)
+        self._custom_threshold_controls = QWidget()
+        custom_layout = QHBoxLayout(self._custom_threshold_controls)
+        custom_layout.setContentsMargins(0, 0, 0, 0)
+        self.custom_threshold_label = QLabel("Use custom value:")
+        custom_layout.addWidget(self.custom_threshold_label)
+        custom_layout.addWidget(self.threshold_spinner)
+        custom_layout.addStretch(1)
+        threshold_layout.addWidget(self._custom_threshold_controls)
+        self._custom_threshold_controls.setVisible(correlation_threshold is not None)
+        self.set_default_threshold(None, 0)
+
+        threshold_label = QLabel("Adaptive localization correlation threshold")
+        threshold_label.setWordWrap(True)
+        layout.addRow(threshold_label)
+        layout.addRow(threshold_controls)
 
         self.setLayout(layout)
         self.blockSignals(False)
@@ -230,15 +216,43 @@ class AnalysisModuleVariablesPanel(QWidget):
 
     def is_valid(self) -> bool:
         """Whether the values shown are the ones that will be used."""
-        return self.truncation_spinner.isValid() and self.threshold_spinner.isValid()
+        return self.truncation_spinner.isValid() and (
+            self.auto_threshold_checkbox.isChecked() or self.threshold_spinner.isValid()
+        )
 
     def _on_truncation_changed(self, value: float) -> None:
         self._enkf_truncation = value
         self.enkf_truncation_changed.emit(value)
 
-    def _on_threshold_changed(self) -> None:
-        self._correlation_threshold = self.threshold_spinner.optional_value()
+    def _on_threshold_changed(self, value: float) -> None:
+        if self.auto_threshold_checkbox.isChecked():
+            return
+        self._last_manual_threshold = value
+        self._correlation_threshold = value
         self.correlation_threshold_changed.emit(self._correlation_threshold)
+
+    def _show_threshold_tooltip(self) -> None:
+        button = self.threshold_info_button
+        QToolTip.showText(
+            button.mapToGlobal(button.rect().bottomLeft()), button.toolTip(), button
+        )
+
+    def _on_auto_threshold_toggled(self, auto: bool) -> None:
+        value = (
+            self._last_manual_threshold
+            if self._last_manual_threshold is not None
+            else self._default_threshold
+        )
+        if value is not None:
+            with QSignalBlocker(self.threshold_spinner):
+                self.threshold_spinner.setValue(value)
+        self.threshold_spinner.update_validity()
+        self._custom_threshold_controls.setVisible(not auto)
+        self._correlation_threshold = None if auto else self.threshold_spinner.value()
+        if not auto:
+            self._last_manual_threshold = self._correlation_threshold
+        self.correlation_threshold_changed.emit(self._correlation_threshold)
+        self.validity_changed.emit()
 
     def set_default_threshold(self, default: float | None, ensemble_size: int) -> None:
         """Tell which threshold is used when none is given.
@@ -247,10 +261,17 @@ class AnalysisModuleVariablesPanel(QWidget):
             default: The default for ensemble_size, or None if it is not known.
             ensemble_size: The number of realizations the default is for.
         """
-        self.threshold_spinner.set_text_when_empty(
-            _default_threshold_text(default, ensemble_size)
+        self._default_threshold = default
+        self.auto_threshold_checkbox.setText(
+            f"Use auto threshold: {_default_threshold_text(default, ensemble_size)}"
         )
-        self.threshold_spinner.setToolTip(_threshold_tooltip(default, ensemble_size))
+        tooltip = _threshold_tooltip(default, ensemble_size)
+        self.auto_threshold_checkbox.setToolTip(tooltip)
+        self.threshold_info_button.setToolTip(tooltip)
+        self.threshold_spinner.setToolTip(tooltip)
+        if self._last_manual_threshold is None and default is not None:
+            with QSignalBlocker(self.threshold_spinner):
+                self.threshold_spinner.setValue(default)
 
     def set_values(
         self,
@@ -259,8 +280,19 @@ class AnalysisModuleVariablesPanel(QWidget):
     ) -> None:
         """Show new values without emitting change signals."""
         self._correlation_threshold = correlation_threshold
+        if correlation_threshold is not None:
+            self._last_manual_threshold = correlation_threshold
+        with QSignalBlocker(self.auto_threshold_checkbox):
+            self.auto_threshold_checkbox.setChecked(correlation_threshold is None)
         with QSignalBlocker(self.threshold_spinner):
-            self.threshold_spinner.set_optional_value(correlation_threshold)
+            value = (
+                self._last_manual_threshold
+                if self._last_manual_threshold is not None
+                else self._default_threshold
+            )
+            if value is not None:
+                self.threshold_spinner.setValue(value)
+        self._custom_threshold_controls.setVisible(correlation_threshold is not None)
         self._enkf_truncation = enkf_truncation
         with QSignalBlocker(self.truncation_spinner):
             self.truncation_spinner.setValue(enkf_truncation)

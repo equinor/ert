@@ -4,6 +4,7 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QToolTip
 from pytestqt.qtbot import QtBot
 
 from ert.config import ESSettings
@@ -53,7 +54,7 @@ def test_that_refresh_shows_changes_made_to_es_settings_elsewhere(
 
 def _default_text(ensemble_size: int) -> str:
     default = ESSettings.default_correlation_threshold(ensemble_size)
-    return f"Auto: {default:.3g} for N={ensemble_size}"
+    return f"Use auto threshold: {default:.3g} for N={ensemble_size}"
 
 
 @settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
@@ -68,13 +69,16 @@ def test_that_unset_correlation_threshold_shows_default_for_ensemble_size(
     widget = _create_analysis_module_edit(
         qtbot, settings, ensemble_size=initial_ensemble_size
     )
-    spinner = widget.variables_panel.threshold_spinner
+    panel = widget.variables_panel
 
-    assert spinner.text() == _default_text(initial_ensemble_size)
+    assert panel.auto_threshold_checkbox.isChecked()
+    assert not panel.threshold_spinner.isVisibleTo(panel)
+    assert not panel.custom_threshold_label.isVisibleTo(panel)
+    assert panel.auto_threshold_checkbox.text() == _default_text(initial_ensemble_size)
 
     widget.set_ensemble_size(new_ensemble_size)
 
-    assert spinner.text() == _default_text(new_ensemble_size)
+    assert panel.auto_threshold_checkbox.text() == _default_text(new_ensemble_size)
     assert settings.localization_correlation_threshold is None
 
 
@@ -83,10 +87,13 @@ def test_that_set_correlation_threshold_is_shown_instead_of_the_default(
 ):
     widget = _create_analysis_module_edit(qtbot, es_settings, ensemble_size=100)
 
-    assert widget.variables_panel.threshold_spinner.text() == "0.5"
+    assert not widget.variables_panel.auto_threshold_checkbox.isChecked()
+    assert widget.variables_panel.threshold_spinner.isVisibleTo(widget.variables_panel)
+    assert widget.variables_panel.threshold_spinner.value() == pytest.approx(0.5)
+    assert widget.variables_panel.auto_threshold_checkbox.text() == _default_text(100)
 
 
-def test_that_removing_the_correlation_threshold_text_selects_the_default(
+def test_that_empty_manual_threshold_is_invalid_until_auto_is_selected(
     qtbot: QtBot, es_settings: ESSettings
 ):
     widget = _create_analysis_module_edit(qtbot, es_settings, ensemble_size=100)
@@ -95,23 +102,25 @@ def test_that_removing_the_correlation_threshold_text_selects_the_default(
     spinner.selectAll()
     qtbot.keyClick(spinner, Qt.Key.Key_Delete)
 
+    assert es_settings.localization_correlation_threshold == pytest.approx(0.5)
+    assert not widget.isValid()
+    assert not widget.variables_panel.auto_threshold_checkbox.isChecked()
+
+    widget.variables_panel.auto_threshold_checkbox.setChecked(True)
+
     assert es_settings.localization_correlation_threshold is None
-    line_edit = spinner.lineEdit()
-    assert line_edit is not None
-    assert line_edit.placeholderText() == "Auto: 0.3 for N=100"
-
-    spinner.interpretText()
-
-    assert spinner.text() == "Auto: 0.3 for N=100"
+    assert widget.isValid()
+    assert not spinner.isVisibleTo(widget.variables_panel)
 
 
-def test_that_typing_a_correlation_threshold_replaces_the_default(qtbot: QtBot):
+def test_that_typing_a_manual_correlation_threshold_updates_settings(qtbot: QtBot):
     settings = ESSettings()
     widget = _create_analysis_module_edit(qtbot, settings, ensemble_size=100)
     spinner = widget.variables_panel.threshold_spinner
+    widget.variables_panel.auto_threshold_checkbox.setChecked(False)
 
     spinner.selectAll()
-    qtbot.keyClicks(spinner, "0.25")
+    qtbot.keyClicks(spinner, spinner.locale().toString(0.25))
 
     assert settings.localization_correlation_threshold == pytest.approx(0.25)
 
@@ -120,15 +129,16 @@ def test_that_a_negative_correlation_threshold_cannot_be_typed(qtbot: QtBot):
     settings = ESSettings()
     widget = _create_analysis_module_edit(qtbot, settings, ensemble_size=100)
     spinner = widget.variables_panel.threshold_spinner
+    widget.variables_panel.auto_threshold_checkbox.setChecked(False)
 
     spinner.selectAll()
-    qtbot.keyClicks(spinner, "-0.5")
+    qtbot.keyClicks(spinner, spinner.locale().toString(-0.5))
 
-    assert spinner.text() == "0.5"
+    assert spinner.value() == pytest.approx(0.5)
     assert settings.localization_correlation_threshold == pytest.approx(0.5)
 
 
-def test_that_stepping_below_zero_correlation_threshold_selects_the_default(
+def test_that_stepping_below_zero_manual_threshold_does_not_enable_auto(
     qtbot: QtBot, es_settings: ESSettings
 ):
     es_settings.localization_correlation_threshold = 0.05
@@ -139,24 +149,105 @@ def test_that_stepping_below_zero_correlation_threshold_selects_the_default(
     assert es_settings.localization_correlation_threshold == pytest.approx(0.0)
 
     spinner.stepDown()
-    assert es_settings.localization_correlation_threshold is None
-    assert spinner.text() == "Auto: 0.3 for N=100"
+    assert es_settings.localization_correlation_threshold == pytest.approx(0.0)
+    assert not widget.variables_panel.auto_threshold_checkbox.isChecked()
 
     spinner.stepUp()
-    assert es_settings.localization_correlation_threshold == pytest.approx(0.0)
+    assert es_settings.localization_correlation_threshold == pytest.approx(0.1)
 
 
-def test_that_correlation_threshold_tooltip_explains_the_default(qtbot: QtBot):
+@pytest.mark.parametrize("ensemble_size", [9, 100, 10_000])
+def test_that_first_manual_threshold_uses_the_current_auto_calculation(
+    qtbot: QtBot, ensemble_size: int
+):
+    settings = ESSettings()
+    widget = _create_analysis_module_edit(qtbot, settings, ensemble_size=100)
+    widget.set_ensemble_size(ensemble_size)
+    panel = widget.variables_panel
+
+    panel.auto_threshold_checkbox.setChecked(False)
+
+    expected = ESSettings.default_correlation_threshold(ensemble_size)
+    assert panel.threshold_spinner.isVisibleTo(panel)
+    assert panel.custom_threshold_label.isVisibleTo(panel)
+    assert panel.auto_threshold_checkbox.isVisibleTo(panel)
+    assert panel.threshold_spinner.value() == pytest.approx(expected)
+    assert settings.localization_correlation_threshold == pytest.approx(expected)
+
+
+def test_that_manual_threshold_is_restored_after_auto_and_ensemble_size_changes(
+    qtbot: QtBot, es_settings: ESSettings
+):
+    widget = _create_analysis_module_edit(qtbot, es_settings, ensemble_size=100)
+    panel = widget.variables_panel
+    panel.threshold_spinner.setValue(0.4)
+    panel.auto_threshold_checkbox.setChecked(True)
+    assert es_settings.localization_correlation_threshold is None
+
+    widget.set_ensemble_size(25)
+
+    assert panel.auto_threshold_checkbox.text() == _default_text(25)
+    assert not panel.threshold_spinner.isVisibleTo(panel)
+    panel.auto_threshold_checkbox.setChecked(False)
+    assert panel.threshold_spinner.value() == pytest.approx(0.4)
+    assert es_settings.localization_correlation_threshold == pytest.approx(0.4)
+
+
+def test_that_refresh_updates_auto_controls_without_emitting_threshold_changes(
+    qtbot: QtBot, es_settings: ESSettings
+):
+    widget = _create_analysis_module_edit(qtbot, es_settings, ensemble_size=100)
+    panel = widget.variables_panel
+    changes: list[float | None] = []
+    panel.correlation_threshold_changed.connect(changes.append)
+
+    es_settings.localization_correlation_threshold = None
+    widget.refresh()
+    assert panel.auto_threshold_checkbox.isChecked()
+    assert not panel.threshold_spinner.isVisibleTo(panel)
+    assert not panel.custom_threshold_label.isVisibleTo(panel)
+
+    es_settings.localization_correlation_threshold = 0.8
+    widget.refresh()
+    assert not panel.auto_threshold_checkbox.isChecked()
+    assert panel.threshold_spinner.value() == pytest.approx(0.8)
+    assert panel.threshold_spinner.isVisibleTo(panel)
+    assert panel.custom_threshold_label.isVisibleTo(panel)
+    assert changes == []
+
+
+@pytest.mark.parametrize("auto", [True, False])
+def test_that_info_button_shows_the_current_default_tooltip_in_both_modes(
+    qtbot: QtBot, auto: bool
+):
     widget = _create_analysis_module_edit(qtbot, ESSettings(), ensemble_size=100)
-    spinner = widget.variables_panel.threshold_spinner
+    panel = widget.variables_panel
+    panel.auto_threshold_checkbox.setChecked(auto)
+    widget.show()
+    qtbot.waitExposed(widget)
 
-    assert "min(1, 3/&radic;N)" in spinner.toolTip()
-    assert "0.3 for the 100 active realizations" in spinner.toolTip()
-    assert "Realizations that fail" in spinner.toolTip()
+    assert panel.auto_threshold_checkbox.text() == _default_text(100)
+    assert panel.custom_threshold_label.text() == "Use custom value:"
+    assert panel.custom_threshold_label.isVisibleTo(panel) == (not auto)
+    try:
+        qtbot.mouseClick(panel.threshold_info_button, Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(QToolTip.isVisible)
+        assert "min(1, 3/&radic;N)" in QToolTip.text()
+        assert "Select Use auto threshold" in QToolTip.text()
+        assert "0.3 for the 100 active realizations" in QToolTip.text()
+        assert "Realizations that fail" in QToolTip.text()
 
-    widget.set_ensemble_size(9)
-
-    assert "1 for the 9 active realizations" in spinner.toolTip()
+        widget.set_ensemble_size(42)
+        assert (
+            panel.auto_threshold_checkbox.text() == "Use auto threshold: 0.463 for N=42"
+        )
+        qtbot.mouseClick(panel.threshold_info_button, Qt.MouseButton.LeftButton)
+        qtbot.waitUntil(
+            lambda: "0.463 for the 42 active realizations" in QToolTip.text()
+        )
+        assert QToolTip.text() == panel.threshold_info_button.toolTip()
+    finally:
+        QToolTip.hideText()
 
 
 def test_that_showing_widget_picks_up_changes_made_to_es_settings(

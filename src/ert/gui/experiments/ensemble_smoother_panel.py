@@ -104,9 +104,8 @@ class EnsembleSmootherPanel(ExperimentConfigPanel):
         self._update_strategy_label.setToolTip(
             self._update_strategy_summary_widget.toolTip()
         )
-        self.update_settings_layout.addRow(
-            self._update_strategy_label, self._update_strategy_summary_widget
-        )
+        self.update_settings_layout.addRow(self._update_strategy_label)
+        self.update_settings_layout.addRow(self._update_strategy_summary_widget)
 
         self._active_realizations = active_realizations
         self._active_realizations_field, _ = create_active_realizations_field(

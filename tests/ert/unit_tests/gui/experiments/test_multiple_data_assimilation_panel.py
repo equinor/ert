@@ -800,12 +800,12 @@ def test_that_default_correlation_threshold_follows_active_realizations(qtbot: Q
         config_num_realization=100,
     )
     qtbot.addWidget(panel)
-    spinner = panel._analysis_module_edit.variables_panel.threshold_spinner
-    assert spinner.text() == "Auto: 0.3 for N=100"
+    calculation = panel._analysis_module_edit.variables_panel.auto_threshold_checkbox
+    assert calculation.text() == "Use auto threshold: 0.3 for N=100"
 
     panel._active_realizations_field.setText("0-24")
 
-    assert spinner.text() == "Auto: 0.6 for N=25"
+    assert calculation.text() == "Use auto threshold: 0.6 for N=25"
 
 
 def test_that_configuration_is_invalid_while_truncation_text_is_outside_the_range(
