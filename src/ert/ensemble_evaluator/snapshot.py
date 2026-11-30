@@ -41,10 +41,6 @@ from ert.ensemble_evaluator import state
 logger = logging.getLogger(__name__)
 
 
-class UnsupportedOperationException(ValueError):
-    pass
-
-
 _FM_TYPE_EVENT_TO_STATUS = {
     RealizationWaiting: state.REALIZATION_STATE_WAITING,
     RealizationPending: state.REALIZATION_STATE_PENDING,
