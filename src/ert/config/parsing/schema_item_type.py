@@ -5,6 +5,7 @@ class SchemaItemType(StrEnum):
     STRING = "STRING"
     INT = "INT"
     POSITIVE_INT = "POSITIVE_INT"
+    NON_NEGATIVE_INT = "NON_NEGATIVE_INT"
     FLOAT = "FLOAT"
     POSITIVE_FLOAT = "POSITIVE_FLOAT"
     PATH = "PATH"
