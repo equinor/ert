@@ -26,14 +26,6 @@ es_description = """
     truncation < 1.0 corresponds to SUBSPACE inversion.
     """
 
-loc_description = """
-    The default adaptive localization correlation threshold
-    is computed as 3/sqrt(ensemble_size), where ensemble_size
-    is the number of active realizations in the ensemble.
-
-    You can override this value by setting a custom threshold here or in the config.
-    """
-
 cust_loc_thresh_description = """
     Adaptive localization correlation threshold:
     """
@@ -62,9 +54,6 @@ class ESSettings(BaseModel):
             )
         return data
 
-    localization: Annotated[
-        bool, Field(title="Enable adaptive localization", description=loc_description)
-    ] = False
     localization_correlation_threshold: Annotated[
         float | None,
         Field(
