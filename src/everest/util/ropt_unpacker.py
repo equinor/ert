@@ -8,10 +8,6 @@ from ropt.results import FunctionResults, GradientResults, Results
 from ert.storage.local_ensemble import BatchDataframes
 
 
-class OptimizationDataframes(TypedDict, total=False):
-    realization_weights: pl.DataFrame | None
-
-
 class UnpackedFunctionResults(TypedDict):
     batch_objectives: pl.DataFrame
     batch_constraints: pl.DataFrame | None

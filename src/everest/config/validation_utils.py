@@ -188,21 +188,6 @@ def _duplicate_string[T: BaseModel](items: Sequence[T]) -> str:
     )
 
 
-def uniform_variables[T: BaseModel](items: Sequence[T]) -> Sequence[T]:
-    if (
-        len(
-            {
-                len(variable.initial_guess)  # type: ignore
-                for variable in items
-                if isinstance(variable.initial_guess, list)  # type: ignore
-            }
-        )
-        > 1
-    ):
-        raise ValueError("All initial_guess list must be the same length")
-    return items
-
-
 def unique_items[T: BaseModel](items: Sequence[T]) -> Sequence[T]:
     if duplicates := _duplicate_string(items):
         raise ValueError(
@@ -232,15 +217,6 @@ def check_path_valid(path: Any) -> None:
                 raise ValueError(e.strerror) from e
         except TypeError as e:
             raise ValueError(str(e)) from e
-
-
-def check_writable_filepath(path: str) -> None:
-    check_path_valid(path)
-
-    if Path(path).is_dir() or path.endswith(os.sep):
-        raise ValueError("Invalid type")
-    if Path(path).is_file() and not os.access(path, os.W_OK):
-        raise ValueError(f"User does not have write access to {path}")
 
 
 def check_for_duplicate_names(

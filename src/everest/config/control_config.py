@@ -9,7 +9,6 @@ from typing import (
 )
 
 from pydantic import AfterValidator, BaseModel, Field, model_validator
-from ropt.enums import VariableType
 
 from ert.config import ConfigWarning, EverestControl, SamplerConfig
 
@@ -231,10 +230,6 @@ class ControlConfig(BaseModel, extra="forbid"):
                 "Now perturbation magnitudes will always be `absolute`."
             )
         return values
-
-    @property
-    def ropt_control_type(self) -> VariableType:
-        return VariableType[self.control_type.upper()]
 
     @model_validator(mode="before")
     @classmethod
