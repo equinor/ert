@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any, override
 import httpx
 from PyQt6.QtCore import QEvent, QSize, Qt
 from PyQt6.QtCore import pyqtSignal as Signal
-from PyQt6.QtGui import QAction, QPalette, QStandardItemModel
+from PyQt6.QtGui import QPalette, QStandardItemModel
 from PyQt6.QtWidgets import (
     QCheckBox,
     QHBoxLayout,
@@ -19,7 +19,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from _ert.threading import ErtThread
 from ert.config import parameter_config
 from ert.ensemble_evaluator import EvaluatorServerConfig
 from ert.gui.ertnotifier import ErtNotifier
@@ -83,31 +82,6 @@ class _RunButton(QToolButton):
         super().changeEvent(event)
         if event is not None and event.type() == QEvent.Type.PaletteChange:
             self._update_icon()
-
-
-def create_md_table(kv: dict[str, str], output: str) -> str:
-    for key, unescaped_value in kv.items():
-        value = unescaped_value.replace("_", r"\_")
-        output += f"| {key} | {value} |\n"
-    output += "\n"
-    return output
-
-
-def get_simulation_thread(
-    model: Any,
-    *,
-    rerun_failed_realizations: bool = False,
-    use_ipc_protocol: bool = False,
-) -> ErtThread:
-    evaluator_server_config = EvaluatorServerConfig(use_ipc_protocol=use_ipc_protocol)
-
-    def run() -> None:
-        model.api.start_simulations_thread(
-            evaluator_server_config=evaluator_server_config,
-            rerun_failed_realizations=rerun_failed_realizations,
-        )
-
-    return ErtThread(name="ert_gui_simulation_thread", target=run, daemon=True)
 
 
 class _CurrentPageStack(QWidget):
@@ -316,10 +290,6 @@ class ExperimentPanel(QWidget):
     @property
     def _ert_client(self) -> ErtClient:
         return ErtClient.get_client(Path(self.config.ens_path))
-
-    @staticmethod
-    def getActions() -> list[QAction]:
-        return []
 
     def get_current_experiment_type(self) -> Any:
         experiment_type_display_name = self._experiment_type_combo.currentText()

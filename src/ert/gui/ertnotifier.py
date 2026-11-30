@@ -61,12 +61,6 @@ class ErtNotifier(QObject):
             return None
 
     @property
-    def current_ensemble_name(self) -> str:
-        if self.current_ensemble is None:
-            return "default"
-        return self.current_ensemble.name
-
-    @property
     def is_experiment_running(self) -> bool:
         return self._is_experiment_running
 

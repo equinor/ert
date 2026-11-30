@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from typing import cast, override
 
 import numpy as np
-from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtCore import pyqtSlot as Slot
 from PyQt6.QtWidgets import QComboBox, QLabel, QWidget
 
@@ -48,8 +47,6 @@ class Arguments:
 
 
 class ManualUpdatePanel(ExperimentConfigPanel):
-    updateMethodChanged = pyqtSignal(str)
-
     def __init__(
         self,
         runpath: str,
@@ -59,7 +56,6 @@ class ManualUpdatePanel(ExperimentConfigPanel):
     ) -> None:
         super().__init__(ManualUpdate)
         self.setObjectName("Manual_update_panel")
-        self._analysis_config = analysis_config
 
         layout = self.options_layout
 
