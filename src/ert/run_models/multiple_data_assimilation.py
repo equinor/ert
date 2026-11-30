@@ -78,6 +78,11 @@ class MultipleDataAssimilation(
         self._start_iteration = start_iteration
         self._total_iterations = total_iterations
 
+    @staticmethod
+    def experiment_name_for_prior(prior_ensemble_name: str) -> str:
+        """The name of the experiment created when running from a prior ensemble."""
+        return f"Run from {prior_ensemble_name}"
+
     def _create_experiment_storage(self) -> LocalExperiment:
         return self._storage.create_experiment(
             experiment_config=self.to_experiment_config(),
@@ -144,7 +149,7 @@ class MultipleDataAssimilation(
                     experiment_config=self._create_experiment_from_prior(
                         experiment.experiment_config
                     ),
-                    name=f"Run from {prior.name}",
+                    name=self.experiment_name_for_prior(prior.name),
                 )
             except Exception as err:
                 logger.exception(
