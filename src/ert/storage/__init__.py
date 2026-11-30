@@ -20,14 +20,6 @@ Storage = LocalStorage
 Ensemble = LocalEnsemble
 Experiment = LocalExperiment
 
-# Kept here to avoid having to have to rewrite a lot of files
-StorageReader = LocalStorage
-StorageAccessor = LocalStorage
-ExperimentReader = LocalExperiment
-ExperimentAccessor = LocalExperiment
-EnsembleReader = LocalEnsemble
-EnsembleAccessor = LocalEnsemble
-
 
 class ErtStorageException(Exception):
     pass
