@@ -146,33 +146,6 @@ class ErtPluginManager(pluggy.PluginManager):
             )
         return plugins[0] if plugins else None
 
-    @staticmethod
-    def _evaluate_config_hook(hook: pluggy.HookCaller, config_name: str) -> str | None:
-        response = hook()
-
-        if response is None:
-            logger.debug(f"Got no {config_name} config path from any plugins")
-            return None
-
-        logger.debug(
-            f"Got {config_name} config path from "
-            f"{response.plugin_metadata.plugin_name} "
-            f"({(response.plugin_metadata.function_name,)})"
-        )
-        return response.data
-
-    @staticmethod
-    def _evaluate_job_doc_hook(
-        hook: pluggy.HookCaller, job_name: str
-    ) -> dict[Any, Any]:
-        response = hook(job_name=job_name)
-
-        if response is None:
-            logger.debug(f"Got no documentation for {job_name} from any plugins")
-            return {}
-
-        return response.data
-
     def get_forward_model_configuration(self) -> dict[str, dict[str, Any]]:
         response: list[PluginResponse[dict[str, str]]] = (
             self.hook.forward_model_configuration()
