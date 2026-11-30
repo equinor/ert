@@ -36,12 +36,9 @@ from _ert.events import (
     EnsembleEvaluationWarning,
 )
 from ert.config import (
-    ConfigValidationError,
-    DesignMatrix,
     HookedWorkflowFixtures,
     HookRuntime,
     ModelConfig,
-    ParameterConfig,
     PostSimulationFixtures,
     PreSimulationFixtures,
     QueueConfig,
@@ -551,17 +548,6 @@ class RunModel(RunModelConfig, ABC):
             )
             if violation.amount > 0
         ]
-
-    def get_memory_consumption(self) -> int:
-        max_memory_consumption: int = 0
-        if self._iter_snapshot.keys():
-            current_iter = max(list(self._iter_snapshot.keys()))
-            for fm in self._iter_snapshot[current_iter].get_all_fm_steps().values():
-                max_usage = fm.get("max_memory_usage", "0")
-                if max_usage:
-                    max_memory_consumption = max(int(max_usage), max_memory_consumption)
-
-        return max_memory_consumption
 
     def calculate_current_progress(self) -> float:
         current_iter = max(list(self._iter_snapshot.keys()))
@@ -1100,23 +1086,3 @@ class RunModel(RunModelConfig, ABC):
         )
 
         return num_successful_realizations
-
-    @classmethod
-    def _merge_parameters_from_design_matrix(
-        cls,
-        parameters_config: list[ParameterConfig],
-        design_matrix: DesignMatrix | None,
-        rerun_failed_realizations: bool,
-    ) -> tuple[list[ParameterConfig], DesignMatrix | None]:
-        # If a design matrix is present, we try to merge design matrix parameters
-        # to the experiment parameters and set new active realizations
-        if design_matrix is not None and not rerun_failed_realizations:
-            try:
-                parameters_config = design_matrix.merge_with_existing_parameters(
-                    parameters_config
-                )
-
-            except ConfigValidationError as exc:
-                raise ErtRunError(str(exc)) from exc
-
-        return parameters_config, design_matrix
