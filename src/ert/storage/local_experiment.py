@@ -18,7 +18,6 @@ import numpy.typing as npt
 import polars as pl
 import scipy as sp
 from pydantic import BaseModel, Field, TypeAdapter
-from surfio import IrapSurface
 from typing_extensions import TypedDict
 
 from ert.config import (
@@ -421,23 +420,6 @@ class LocalExperiment(BaseMode):
         responses_list = self.experiment_config.get("response_configuration", [])
         return {response["type"]: response for response in responses_list}
 
-    def get_surface(self, name: str) -> IrapSurface:
-        """
-        Retrieve a geological surface by name.
-
-        Parameters
-        ----------
-        name : str
-            The name of the surface to retrieve.
-
-        Returns
-        -------
-        surface : IrapSurface
-            The geological surface object.
-        """
-
-        return IrapSurface.from_ascii_file(self.mount_point / f"{name}.irap")
-
     @cached_property
     def parameter_configuration(self) -> dict[str, ParameterConfig]:
         return {
@@ -452,13 +434,6 @@ class LocalExperiment(BaseMode):
             keys += config.parameter_keys
 
         return keys
-
-    @cached_property
-    def parameter_group_to_parameter_keys(self) -> dict[str, list[str]]:
-        return {
-            config.name: config.parameter_keys
-            for config in self.parameter_configuration.values()
-        }
 
     @cached_property
     def response_key_to_observation_key(self) -> dict[str, dict[str, list[str]]]:
