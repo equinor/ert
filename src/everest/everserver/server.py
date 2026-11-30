@@ -108,24 +108,6 @@ def _configure_loggers(log_dir: Path, output_file: str | None) -> list[logging.H
     return plugin_log_handles
 
 
-def get_trace_context():
-    arg_parser = argparse.ArgumentParser()
-    arg_parser.add_argument(
-        "--traceparent",
-        type=str,
-        help="Trace parent id to be used by the storage root span",
-        default=None,
-    )
-    options = arg_parser.parse_args()
-    return (
-        TraceContextTextMapPropagator().extract(
-            carrier={"traceparent": options.traceparent}
-        )
-        if options.traceparent
-        else None
-    )
-
-
 def main() -> None:
     signal.signal(signal.SIGTERM, raise_ert_server_exit_on_signal)
     signal.signal(signal.SIGINT, raise_ert_server_exit_on_signal)

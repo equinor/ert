@@ -120,33 +120,6 @@ class _ServerMonitor:
         except Exception:
             logging.getLogger(EVEREST).debug(traceback.format_exc())
 
-    def _get_opt_progress_batch(
-        self, cli_monitor_data: dict[str, Any], batch: int, idx: int
-    ) -> str:
-        header = self._make_header(f"Optimization progress (Batch #{batch})")
-        width = _get_max_width(cli_monitor_data["controls"][idx].keys())
-        controls = self._join_one_newline_indent(
-            [
-                f"{name:>{width}}: {value:{self.FLOAT_FMT}}"
-                for name, value in cli_monitor_data["controls"][idx].items()
-            ]
-        )
-        expected_objectives = cli_monitor_data["expected_objectives"]
-        width = _get_max_width(expected_objectives.keys())
-        objectives = self._join_one_newline_indent(
-            [
-                f"{name:>{width}}: {value[idx]:{self.FLOAT_FMT}}"
-                for name, value in expected_objectives.items()
-            ]
-        )
-        objective_value = cli_monitor_data["objective_value"][idx]
-        total_objective = (
-            f"Total normalized objective: {objective_value:{self.FLOAT_FMT}}"
-        )
-        return self._join_two_newlines_indent(
-            (header, controls, objectives, total_objective)
-        )
-
     def _get_opt_progress_single_batch(self, cli_monitor_data: dict[str, Any]) -> str:
         batch: int = cli_monitor_data.get("batch", 0)
         if batch == self._last_reported_opt_progress:
@@ -273,10 +246,6 @@ class _ServerMonitor:
     @classmethod
     def _join_two_newlines_indent(cls, sequence: Sequence[str]) -> str:
         return ("\n\n" + " " * cls.INDENT).join(sequence)
-
-    @classmethod
-    def _join_two_newlines(cls, sequence: Sequence[str]) -> str:
-        return "\n\n".join(sequence)
 
     def _make_header(self, msg: str, color: str = ansi.BLACK) -> str:
         header = msg.center(len(msg) + 2).center(self._width, "=")
