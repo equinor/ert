@@ -146,13 +146,6 @@ class StorageModel(QAbstractItemModel):
         self._load_storage(storage)
         self.endResetModel()
 
-    @Slot(ExperimentModel)
-    def add_experiment(self, experiment: ExperimentModel) -> None:
-        idx = QModelIndex()
-        self.beginInsertRows(idx, 0, 0)
-        self._children.append(experiment)
-        self.endInsertRows()
-
     def _load_storage(self, storage: Storage) -> None:
         self._children = []
         for experiment in storage.experiments:

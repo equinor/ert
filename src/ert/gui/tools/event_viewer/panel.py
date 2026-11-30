@@ -53,7 +53,6 @@ class EventViewerPanel(QDialog):
 
         self.setMinimumWidth(500)
         self.setMinimumHeight(800)
-        self._dynamic = False
 
         self.setWindowTitle("Event viewer")
         self.activateWindow()
