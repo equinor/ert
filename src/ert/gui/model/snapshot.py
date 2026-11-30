@@ -30,7 +30,6 @@ logger = logging.getLogger(__name__)
 UserRole = Qt.ItemDataRole.UserRole
 NodeRole = UserRole + 1
 FMStepColorHint = UserRole + 2
-ProgressRole = UserRole + 5
 FileRole = UserRole + 6
 RealIens = UserRole + 7
 IterNum = UserRole + 12

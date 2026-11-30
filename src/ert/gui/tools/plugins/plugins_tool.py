@@ -29,9 +29,9 @@ class PluginsTool(Tool):
             "Plugins",
             load_icon("widgets.svg"),
             enabled=enabled,
-            popup_menu=True,
         )
 
+        # Qt connections do not keep the runners alive
         self.__plugins = {}
 
         self.menu = QMenu("&Plugins")
@@ -52,9 +52,3 @@ class PluginsTool(Tool):
     @override
     def trigger(self) -> None:
         self.notifier.emitErtChange()  # plugin may have added new cases.
-
-    def get_plugin_runner(self, plugin_name: str) -> PluginRunner | None:
-        for plugin, runner in self.__plugins.items():
-            if plugin.getName() == plugin_name:
-                return runner
-        return None

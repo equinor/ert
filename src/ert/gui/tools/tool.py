@@ -10,15 +10,12 @@ class Tool:
         *,
         enabled: bool = True,
         checkable: bool = False,
-        popup_menu: bool = False,
     ) -> None:
         super().__init__()
         self.__icon = icon
         self.__name = name
         self.__parent: QObject | None = None
         self.__enabled = enabled
-        self.__checkable = checkable
-        self.__is_popup_menu = popup_menu
 
         self.__action = QAction(self.getIcon(), self.getName(), None)
         self.__action.setIconText(self.getName())
@@ -53,6 +50,3 @@ class Tool:
 
     def setEnabled(self, enabled: bool) -> None:
         self.__action.setEnabled(enabled)
-
-    def isPopupMenu(self) -> bool:
-        return self.__is_popup_menu

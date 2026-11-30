@@ -51,8 +51,6 @@ class AddWidget(QWidget):
         self.addButton = QPushButton("Add new experiment", self)
         self.addButton.clicked.connect(addFunction)
 
-        self.removeButton = None
-
         self.buttonLayout = QHBoxLayout()
         self.buttonLayout.setContentsMargins(0, 0, 0, 0)
         self.buttonLayout.addStretch(1)
