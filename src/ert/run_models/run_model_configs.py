@@ -5,7 +5,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Annotated, Any, ClassVar, Self, override
 
-from pydantic import ConfigDict, Field, model_validator
+from pydantic import ConfigDict, Field, NonNegativeInt, model_validator
 
 from ert.base_model_context import BaseModelWithContextSupport, init_context_var
 from ert.config import (
@@ -56,7 +56,7 @@ class RunModelConfig(BaseModelWithContextSupport):
     hooked_workflows: defaultdict[HookRuntime, list[Workflow]]
     active_realizations: list[bool]
     log_path: Path
-    random_seed: int
+    random_seed: NonNegativeInt
     start_iteration: int = 0
     minimum_required_realizations: int = 0
     supports_rerunning_failed_realizations: ClassVar[bool] = False

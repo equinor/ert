@@ -11,7 +11,7 @@ from warnings import filterwarnings
 
 import hypothesis.strategies as st
 from hypothesis import assume, note
-from pydantic import PositiveInt
+from pydantic import NonNegativeInt, PositiveInt
 from resfo_utilities import make_summary_key
 from resfo_utilities.testing import (
     Date,
@@ -287,7 +287,7 @@ class ErtConfigValues:
     install_job: list[tuple[str, str]]
     install_job_directory: list[str]
     license_path: str
-    random_seed: int
+    random_seed: NonNegativeInt
     setenv: list[tuple[str, str]]
     observations: list[Observation]
     egrid: EGrid
@@ -505,7 +505,7 @@ def ert_config_values(draw, use_eclbase=booleans):
             install_job=st.just(install_jobs),
             install_job_directory=small_list(directory_names()),
             license_path=directory_names(),
-            random_seed=st.integers(),
+            random_seed=st.integers(min_value=0),
             setenv=small_list(st.tuples(words, words)),
             observations=st.just(obs),
             egrid=field_egrids,
