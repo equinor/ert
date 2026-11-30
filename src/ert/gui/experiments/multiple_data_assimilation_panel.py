@@ -462,10 +462,6 @@ class MultipleDataAssimilationPanel(ExperimentConfigPanel):
         prior_ensemble = self._selected_prior_ensemble
         return str(prior_ensemble.id) if prior_ensemble is not None else None
 
-    @property
-    def _prior_ensemble_selected(self) -> bool:
-        return self._selected_prior_ensemble is not None
-
     @override
     def get_experiment_arguments(self) -> Arguments:
         return Arguments(
@@ -481,17 +477,6 @@ class MultipleDataAssimilationPanel(ExperimentConfigPanel):
     def setWeights(self, weights: Any) -> None:
         self.weights = str(weights)
         self._update_weights_mismatch_warning()
-
-    def _validate_weights(self) -> None:
-        self.weights_valid = False
-        if self._relative_iteration_weights_box.isValid():
-            try:
-                MultipleDataAssimilation.parse_weights(
-                    self._relative_iteration_weights_box.text()
-                )
-                self.weights_valid = True
-            except ValueError:
-                pass
 
     def _realizations_from_fs(self) -> None:
         ensemble = self._ensemble_selector.selected_ensemble
