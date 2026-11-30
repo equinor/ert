@@ -116,7 +116,6 @@ class SlurmDriver(Driver):
         self._user = user
 
         self._sleep_time_between_cmd_retries = 3
-        self._sleep_time_between_kills = 30
 
         self._poll_period = (
             squeue_timeout if squeue_timeout is not None else poll_period
