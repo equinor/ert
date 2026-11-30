@@ -57,12 +57,6 @@ class Id:
     ENSEMBLE_CANCELLED: Final = "ensemble.cancelled"
     ENSEMBLE_FAILED: Final = "ensemble.failed"
     ENSEMBLE_WARNING: Final = "ensemble.warning"
-    ENSEMBLE_TYPES = (
-        ENSEMBLE_STARTED_TYPE
-        | ENSEMBLE_FAILED_TYPE
-        | ENSEMBLE_SUCCEEDED_TYPE
-        | ENSEMBLE_CANCELLED_TYPE
-    )
 
     EE_SNAPSHOT_TYPE = Literal["ee.snapshot"]
     EE_SNAPSHOT_UPDATE_TYPE = Literal["ee.snapshot_update"]

@@ -676,11 +676,6 @@ class EnsembleEvaluator:
         logger.debug("Evaluator is done")
         return self._ensemble.get_successful_realizations()
 
-    @staticmethod
-    def _get_ens_id(source: str) -> str:
-        # the ens_id will be found at /ert/ensemble/ens_id/...
-        return source.split("/")[3]
-
     async def wait_for_evaluation_result(self) -> bool:
         return await self._evaluation_result
 
