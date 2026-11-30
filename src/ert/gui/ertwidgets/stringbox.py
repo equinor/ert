@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, override
+from typing import TYPE_CHECKING, override
 
 from PyQt6.QtWidgets import QLineEdit
 
@@ -70,9 +70,6 @@ class StringBox(QLineEdit):
         assert style is not None
         style.unpolish(self)
         style.polish(self)
-
-    def emitChange(self, q_string: Any) -> None:
-        self.textChanged.emit(str(q_string))
 
     def stringBoxChanged(self) -> None:
         """Called whenever the contents of the editline changes."""

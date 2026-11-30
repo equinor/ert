@@ -49,13 +49,6 @@ class SearchBar(QLineEdit):
         layout.addWidget(self._highlight_all_button)
         return layout
 
-    def select_text(self, start: int, length: int) -> None:
-        self._cursor.setPosition(start)
-        self._cursor.movePosition(
-            QTextCursor.MoveOperation.Right, QTextCursor.MoveMode.KeepAnchor, length
-        )
-        self._text_box.setTextCursor(self._cursor)
-
     def clear_selection(self) -> None:
         text_format = QTextCharFormat()
         self._cursor.setPosition(0, QTextCursor.MoveMode.MoveAnchor)
