@@ -10,7 +10,6 @@ from pydantic import (
     PositiveFloat,
     model_validator,
 )
-from ropt.enums import VariableType
 
 from ert.config import SamplerConfig
 
@@ -138,10 +137,6 @@ class _ControlVariable(BaseModel):
             """
         ),
     )
-
-    @property
-    def ropt_control_type(self) -> VariableType | None:
-        return VariableType[self.control_type.upper()] if self.control_type else None
 
     @model_validator(mode="before")
     @classmethod

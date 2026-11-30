@@ -1039,12 +1039,6 @@ to read summary data from forward model, do:
     def forward_model_step_commands(self) -> list[str]:
         return [fm.job for fm in self.forward_model]
 
-    @property
-    def result_names(self) -> list[str]:
-        objectives_names = [objective.name for objective in self.objective_functions]
-        constraint_names = [constraint.name for constraint in self.output_constraints]
-        return objectives_names + constraint_names
-
     def to_dict(self) -> dict[str, Any]:
         the_dict = self.model_dump(exclude_none=True, exclude_unset=True)
 
@@ -1061,13 +1055,6 @@ to read summary data from forward model, do:
             return err.errors()
         else:
             return []
-
-    @staticmethod
-    def lint_config_dict_with_raise(config: ConfigDict) -> None:
-        # Future work: Catch the validation error
-        # and reformulate the pydantic ones to make them
-        # more understandable
-        EverestConfig.model_validate(config)
 
     @classmethod
     def load_file(cls, config_file: str) -> Self:
