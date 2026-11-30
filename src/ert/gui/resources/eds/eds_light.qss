@@ -145,9 +145,9 @@ QFrame#card QAbstractSpinBox[invalid="true"] {
 /* Accordion */
 Accordion QPushButton#accordion_header {
     background-color: $WHITE;
-    color: $TEXT_DEFAULT;
+    color: $MEDIUM_GREEN;
     border: none;
-    border-bottom: 1px solid $HEAVY_GREY;
+    border-bottom: 1px solid $MEDIUM_GREEN;
     border-radius: 0px;
     padding: 0px 16px;
     text-align: left;
@@ -156,9 +156,6 @@ Accordion QPushButton#accordion_header {
 }
 Accordion QPushButton#accordion_header:hover {
     background-color: $LIGHT_GREY;
-}
-Accordion QPushButton#accordion_header:checked {
-    color: $MEDIUM_GREEN;
 }
 Accordion QPushButton#accordion_header:disabled {
     color: $DARK_GREY;

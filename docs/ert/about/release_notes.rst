@@ -45,6 +45,8 @@ Rows are sorted alphabetically.
 
 The strategy dropdown remains fully visible after changing a localization,
 including on macOS in both light and dark themes.
+The Start experiment section headers use interactive text and border colors
+whether expanded or collapsed.
 
 .. image:: images/v27/parameter_localization_table.png
 

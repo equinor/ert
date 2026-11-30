@@ -190,8 +190,9 @@ QScrollArea#suggestor_scroll QScrollBar::sub-line:vertical, QScrollArea#suggesto
 
 /* Accordion */
 Accordion QPushButton#accordion_header {
+    color: $MEDIUM_GREEN;
     border: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 40);
+    border-bottom: 1px solid $MEDIUM_GREEN;
     padding: 0px 16px;
     text-align: left;
     font-size: 16px;
@@ -199,6 +200,10 @@ Accordion QPushButton#accordion_header {
 }
 Accordion QPushButton#accordion_header:hover {
     background-color: rgba(255, 255, 255, 20);
+}
+Accordion QPushButton#accordion_header:disabled {
+    color: $DARK_GREY;
+    border-color: rgba(255, 255, 255, 40);
 }
 
 /* Plot side panels */
