@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import importlib
 import logging
-from collections.abc import Iterator, Mapping, MutableMapping
+from collections.abc import Iterator
 from pathlib import Path
 from textwrap import dedent
 from typing import TYPE_CHECKING, Any, Literal, Self
@@ -20,10 +20,6 @@ if TYPE_CHECKING:
     import numpy.typing as npt
 
     from ert.storage import Ensemble
-
-    Number = int | float
-    DataType = Mapping[str, Number | Mapping[str, Number]]
-    MutableDataType = MutableMapping[str, Number | MutableMapping[str, Number]]
 
 
 class SamplerConfig(BaseModel, extra="forbid"):
