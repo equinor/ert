@@ -1,87 +1,13 @@
-from collections.abc import Callable
+import math
 
 import pytest
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtWidgets import (
-    QApplication,
-    QComboBox,
-    QDialog,
-    QDialogButtonBox,
-    QDoubleSpinBox,
-    QPushButton,
-)
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+from PyQt6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
-from ert.config import ESSettings, LocalizationType, ParameterType
+from ert.config import ESSettings
 from ert.gui.ertwidgets.analysismoduleedit import AnalysisModuleEdit
-from tests.ert.unit_tests.gui.conftest import click_dialog_button
-
-
-def _click_edit_button_and_interact_with_dialog(
-    qtbot: QtBot,
-    widget: AnalysisModuleEdit,
-    interact_with_dialog: Callable[[QDialog], None],
-) -> None:
-    def interact() -> None:
-        dialog = QApplication.activeModalWidget()
-        assert isinstance(dialog, QDialog)
-        interact_with_dialog(dialog)
-
-    QTimer.singleShot(0, interact)
-    edit_button = widget.findChild(QPushButton, "analysis_variables_popup_button")
-    assert edit_button is not None
-    qtbot.mouseClick(edit_button, Qt.MouseButton.LeftButton)
-
-
-def _update_strategy_selector(
-    dialog: QDialog, parameter_type: ParameterType
-) -> QComboBox:
-    combobox = dialog.findChild(QComboBox, parameter_type)
-    assert combobox is not None, f"No update strategy selector for {parameter_type}"
-    return combobox
-
-
-def _set_update_strategy(
-    dialog: QDialog, parameter_type: ParameterType, strategy: LocalizationType
-) -> None:
-    combobox = _update_strategy_selector(dialog, parameter_type)
-    index = combobox.findData(strategy, Qt.ItemDataRole.UserRole)
-    assert index != -1
-    combobox.setCurrentIndex(index)
-
-
-def _set_spinbox_value(dialog: QDialog, object_name: str, value: float) -> None:
-    spinbox = dialog.findChild(QDoubleSpinBox, object_name)
-    assert spinbox is not None
-    spinbox.setValue(value)
-
-
-def _set_threshold_and_truncation_in_dialog(
-    dialog: QDialog, correlation_threshold: float, enkf_truncation: float
-) -> None:
-    _set_spinbox_value(
-        dialog, "localization_correlation_threshold", correlation_threshold
-    )
-    _set_spinbox_value(dialog, "enkf_truncation", enkf_truncation)
-
-
-def _create_analysis_module_edit(
-    qtbot: QtBot,
-    es_settings: ESSettings,
-    update_strategies: dict[ParameterType, LocalizationType],
-    *,
-    can_edit_update_strategies: bool = True,
-) -> tuple[AnalysisModuleEdit, list[dict[ParameterType, LocalizationType]]]:
-    widget = AnalysisModuleEdit(
-        es_settings=es_settings,
-        get_update_strategies=lambda: update_strategies,
-        ensemble_size=10,
-        can_edit_update_strategies=lambda: can_edit_update_strategies,
-    )
-    qtbot.addWidget(widget)
-    emitted: list[dict[ParameterType, LocalizationType]] = []
-    widget.update_strategies_changed.connect(emitted.append)
-    return widget, emitted
 
 
 @pytest.fixture
@@ -92,114 +18,220 @@ def es_settings() -> ESSettings:
     return settings
 
 
-def test_that_saving_dialog_updates_es_settings_and_emits_edited_update_strategies(
+def _create_analysis_module_edit(
+    qtbot: QtBot, es_settings: ESSettings, ensemble_size: int = 10
+) -> AnalysisModuleEdit:
+    widget = AnalysisModuleEdit(es_settings=es_settings, ensemble_size=ensemble_size)
+    qtbot.addWidget(widget)
+    return widget
+
+
+def test_that_editing_spinners_writes_to_es_settings(
     qtbot: QtBot, es_settings: ESSettings
 ):
-    widget, emitted = _create_analysis_module_edit(
-        qtbot, es_settings, {ParameterType.GEN_KW: LocalizationType.GLOBAL}
+    panel = _create_analysis_module_edit(qtbot, es_settings).variables_panel
+
+    panel.threshold_spinner.setValue(0.7)
+    panel.truncation_spinner.setValue(0.3)
+
+    assert es_settings.localization_correlation_threshold == pytest.approx(0.7)
+    assert es_settings.enkf_truncation == pytest.approx(0.3)
+
+
+def test_that_refresh_shows_changes_made_to_es_settings_elsewhere(
+    qtbot: QtBot, es_settings: ESSettings
+):
+    widget = _create_analysis_module_edit(qtbot, es_settings)
+
+    es_settings.localization_correlation_threshold = 0.8
+    es_settings.enkf_truncation = 0.4
+    widget.refresh()
+
+    assert math.isclose(widget.variables_panel.threshold_spinner.value(), 0.8)
+    assert math.isclose(widget.variables_panel.truncation_spinner.value(), 0.4)
+
+
+def _default_text(ensemble_size: int) -> str:
+    default = ESSettings.default_correlation_threshold(ensemble_size)
+    return f"Auto: {default:.3g} for N={ensemble_size}"
+
+
+@settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(
+    initial_ensemble_size=st.integers(min_value=1, max_value=10_000),
+    new_ensemble_size=st.integers(min_value=1, max_value=10_000),
+)
+def test_that_unset_correlation_threshold_shows_default_for_ensemble_size(
+    qtbot: QtBot, initial_ensemble_size: int, new_ensemble_size: int
+):
+    settings = ESSettings()
+    widget = _create_analysis_module_edit(
+        qtbot, settings, ensemble_size=initial_ensemble_size
+    )
+    spinner = widget.variables_panel.threshold_spinner
+
+    assert spinner.text() == _default_text(initial_ensemble_size)
+
+    widget.set_ensemble_size(new_ensemble_size)
+
+    assert spinner.text() == _default_text(new_ensemble_size)
+    assert settings.localization_correlation_threshold is None
+
+
+def test_that_set_correlation_threshold_is_shown_instead_of_the_default(
+    qtbot: QtBot, es_settings: ESSettings
+):
+    widget = _create_analysis_module_edit(qtbot, es_settings, ensemble_size=100)
+
+    assert widget.variables_panel.threshold_spinner.text() == "0.5"
+
+
+def test_that_removing_the_correlation_threshold_text_selects_the_default(
+    qtbot: QtBot, es_settings: ESSettings
+):
+    widget = _create_analysis_module_edit(qtbot, es_settings, ensemble_size=100)
+    spinner = widget.variables_panel.threshold_spinner
+
+    spinner.selectAll()
+    qtbot.keyClick(spinner, Qt.Key.Key_Delete)
+
+    assert es_settings.localization_correlation_threshold is None
+    line_edit = spinner.lineEdit()
+    assert line_edit is not None
+    assert line_edit.placeholderText() == "Auto: 0.3 for N=100"
+
+    spinner.interpretText()
+
+    assert spinner.text() == "Auto: 0.3 for N=100"
+
+
+def test_that_typing_a_correlation_threshold_replaces_the_default(qtbot: QtBot):
+    settings = ESSettings()
+    widget = _create_analysis_module_edit(qtbot, settings, ensemble_size=100)
+    spinner = widget.variables_panel.threshold_spinner
+
+    spinner.selectAll()
+    qtbot.keyClicks(spinner, "0.25")
+
+    assert settings.localization_correlation_threshold == pytest.approx(0.25)
+
+
+def test_that_a_negative_correlation_threshold_cannot_be_typed(qtbot: QtBot):
+    settings = ESSettings()
+    widget = _create_analysis_module_edit(qtbot, settings, ensemble_size=100)
+    spinner = widget.variables_panel.threshold_spinner
+
+    spinner.selectAll()
+    qtbot.keyClicks(spinner, "-0.5")
+
+    assert spinner.text() == "0.5"
+    assert settings.localization_correlation_threshold == pytest.approx(0.5)
+
+
+def test_that_stepping_below_zero_correlation_threshold_selects_the_default(
+    qtbot: QtBot, es_settings: ESSettings
+):
+    es_settings.localization_correlation_threshold = 0.05
+    widget = _create_analysis_module_edit(qtbot, es_settings, ensemble_size=100)
+    spinner = widget.variables_panel.threshold_spinner
+
+    spinner.stepDown()
+    assert es_settings.localization_correlation_threshold == pytest.approx(0.0)
+
+    spinner.stepDown()
+    assert es_settings.localization_correlation_threshold is None
+    assert spinner.text() == "Auto: 0.3 for N=100"
+
+    spinner.stepUp()
+    assert es_settings.localization_correlation_threshold == pytest.approx(0.0)
+
+
+def test_that_correlation_threshold_tooltip_explains_the_default(qtbot: QtBot):
+    widget = _create_analysis_module_edit(qtbot, ESSettings(), ensemble_size=100)
+    spinner = widget.variables_panel.threshold_spinner
+
+    assert "min(1, 3/&radic;N)" in spinner.toolTip()
+    assert "0.3 for the 100 active realizations" in spinner.toolTip()
+    assert "Realizations that fail" in spinner.toolTip()
+
+    widget.set_ensemble_size(9)
+
+    assert "1 for the 9 active realizations" in spinner.toolTip()
+
+
+def test_that_showing_widget_picks_up_changes_made_to_es_settings(
+    qtbot: QtBot, es_settings: ESSettings
+):
+    widget = _create_analysis_module_edit(qtbot, es_settings)
+
+    es_settings.enkf_truncation = 0.4
+    widget.show()
+
+    assert math.isclose(widget.variables_panel.truncation_spinner.value(), 0.4)
+
+
+@pytest.mark.parametrize("typed", ["", "0.0005", "0."])
+def test_that_truncation_text_outside_the_range_is_invalid_and_not_stored(
+    qtbot: QtBot, es_settings: ESSettings, typed: str
+):
+    widget = _create_analysis_module_edit(qtbot, es_settings)
+    spinner = widget.variables_panel.truncation_spinner
+
+    spinner.selectAll()
+    with qtbot.waitSignal(widget.validity_changed):
+        qtbot.keyClick(spinner, Qt.Key.Key_Delete)
+        qtbot.keyClicks(spinner, typed)
+
+    assert spinner.text() == typed
+    assert es_settings.enkf_truncation == pytest.approx(0.2)
+    assert not widget.isValid()
+    assert spinner.property("invalid")
+    assert (
+        spinner.getValidationSupport()._validation_message
+        == "Must be a number from 0.001 to 1."
     )
 
-    def edit_and_save(dialog: QDialog) -> None:
-        _set_threshold_and_truncation_in_dialog(dialog, 0.7, 0.3)
-        _set_update_strategy(dialog, ParameterType.GEN_KW, LocalizationType.ADAPTIVE)
-        click_dialog_button(qtbot, dialog, QDialogButtonBox.StandardButton.Save)
 
-    _click_edit_button_and_interact_with_dialog(qtbot, widget, edit_and_save)
-
-    assert pytest.approx(es_settings.localization_correlation_threshold) == 0.7
-    assert pytest.approx(es_settings.enkf_truncation) == 0.3
-    assert emitted == [{ParameterType.GEN_KW: LocalizationType.ADAPTIVE}]
-
-
-def test_that_cancelling_dialog_leaves_es_settings_unchanged_and_emits_nothing(
+def test_that_completing_the_truncation_text_makes_it_valid_and_stored(
     qtbot: QtBot, es_settings: ESSettings
 ):
-    widget, emitted = _create_analysis_module_edit(
-        qtbot, es_settings, {ParameterType.GEN_KW: LocalizationType.GLOBAL}
-    )
+    widget = _create_analysis_module_edit(qtbot, es_settings)
+    spinner = widget.variables_panel.truncation_spinner
+    spinner.selectAll()
+    qtbot.keyClicks(spinner, "0.")
+    assert not widget.isValid()
 
-    def edit_and_cancel(dialog: QDialog) -> None:
-        _set_threshold_and_truncation_in_dialog(dialog, 0.7, 0.3)
-        _set_update_strategy(dialog, ParameterType.GEN_KW, LocalizationType.ADAPTIVE)
-        click_dialog_button(qtbot, dialog, QDialogButtonBox.StandardButton.Cancel)
+    with qtbot.waitSignal(widget.validity_changed):
+        qtbot.keyClicks(spinner, "5")
 
-    _click_edit_button_and_interact_with_dialog(qtbot, widget, edit_and_cancel)
-
-    assert pytest.approx(es_settings.localization_correlation_threshold) == 0.5
-    assert pytest.approx(es_settings.enkf_truncation) == 0.2
-    assert emitted == []
+    assert widget.isValid()
+    assert not spinner.property("invalid")
+    assert es_settings.enkf_truncation == pytest.approx(0.5)
 
 
-def test_that_update_strategy_selectors_are_disabled_when_strategies_are_not_editable(
+def test_that_leaving_invalid_truncation_text_restores_the_stored_value(
     qtbot: QtBot, es_settings: ESSettings
 ):
-    widget, _ = _create_analysis_module_edit(
-        qtbot,
-        es_settings,
-        {ParameterType.GEN_KW: LocalizationType.GLOBAL},
-        can_edit_update_strategies=False,
-    )
-    selectors_enabled: list[bool] = []
+    widget = _create_analysis_module_edit(qtbot, es_settings)
+    spinner = widget.variables_panel.truncation_spinner
+    spinner.selectAll()
+    qtbot.keyClick(spinner, Qt.Key.Key_Delete)
 
-    def inspect_and_cancel(dialog: QDialog) -> None:
-        selectors_enabled.extend(c.isEnabled() for c in dialog.findChildren(QComboBox))
-        click_dialog_button(qtbot, dialog, QDialogButtonBox.StandardButton.Cancel)
+    qtbot.keyClick(spinner, Qt.Key.Key_Return)
 
-    _click_edit_button_and_interact_with_dialog(qtbot, widget, inspect_and_cancel)
-
-    assert selectors_enabled
-    assert not any(selectors_enabled)
+    assert spinner.text() == "0.2"
+    assert widget.isValid()
 
 
-def test_that_saving_dialog_with_non_editable_strategies_saves_es_settings_only(
+def test_that_refresh_replaces_invalid_truncation_text_with_the_stored_value(
     qtbot: QtBot, es_settings: ESSettings
 ):
-    widget, emitted = _create_analysis_module_edit(
-        qtbot,
-        es_settings,
-        {ParameterType.GEN_KW: LocalizationType.GLOBAL},
-        can_edit_update_strategies=False,
-    )
+    widget = _create_analysis_module_edit(qtbot, es_settings)
+    spinner = widget.variables_panel.truncation_spinner
+    spinner.selectAll()
+    qtbot.keyClick(spinner, Qt.Key.Key_Delete)
 
-    def edit_and_save(dialog: QDialog) -> None:
-        _set_threshold_and_truncation_in_dialog(dialog, 0.7, 0.3)
-        click_dialog_button(qtbot, dialog, QDialogButtonBox.StandardButton.Save)
+    widget.refresh()
 
-    _click_edit_button_and_interact_with_dialog(qtbot, widget, edit_and_save)
-
-    assert pytest.approx(es_settings.localization_correlation_threshold) == 0.7
-    assert pytest.approx(es_settings.enkf_truncation) == 0.3
-    assert emitted == []
-
-
-def test_that_dialog_reads_update_strategies_when_opened_not_when_created(
-    qtbot: QtBot, es_settings: ESSettings
-):
-    current_strategies = {ParameterType.GEN_KW: LocalizationType.GLOBAL}
-    widget, _ = _create_analysis_module_edit(qtbot, es_settings, current_strategies)
-    current_strategies[ParameterType.GEN_KW] = LocalizationType.ADAPTIVE
-    shown_strategies: list[LocalizationType] = []
-
-    def inspect_and_cancel(dialog: QDialog) -> None:
-        selector = _update_strategy_selector(dialog, ParameterType.GEN_KW)
-        shown_strategies.append(selector.currentData(Qt.ItemDataRole.UserRole))
-        click_dialog_button(qtbot, dialog, QDialogButtonBox.StandardButton.Cancel)
-
-    _click_edit_button_and_interact_with_dialog(qtbot, widget, inspect_and_cancel)
-
-    assert shown_strategies == [LocalizationType.ADAPTIVE]
-
-
-def test_that_saving_dialog_does_not_mutate_provided_update_strategies(
-    qtbot: QtBot, es_settings: ESSettings
-):
-    provided = {ParameterType.GEN_KW: LocalizationType.GLOBAL}
-    widget, _ = _create_analysis_module_edit(qtbot, es_settings, provided)
-
-    def edit_and_save(dialog: QDialog) -> None:
-        _set_update_strategy(dialog, ParameterType.GEN_KW, LocalizationType.ADAPTIVE)
-        click_dialog_button(qtbot, dialog, QDialogButtonBox.StandardButton.Save)
-
-    _click_edit_button_and_interact_with_dialog(qtbot, widget, edit_and_save)
-
-    assert provided == {ParameterType.GEN_KW: LocalizationType.GLOBAL}
+    assert spinner.text() == "0.2"
+    assert widget.isValid()

@@ -1,11 +1,4 @@
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtWidgets import (
-    QApplication,
-    QComboBox,
-    QDialog,
-    QDialogButtonBox,
-    QPushButton,
-)
+from PyQt6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
 from ert.config import GenKwConfig
@@ -18,7 +11,6 @@ from ert.gui.experiments._update_strategy_summary_widget import (
     UpdateStrategySummaryWidget,
 )
 from ert.gui.experiments.manual_update_panel import ManualUpdatePanel
-from tests.ert.unit_tests.gui.conftest import click_dialog_button
 
 from .conftest import (
     REALIZATION_FINISHED_SUCCESSFULLY,
@@ -372,7 +364,7 @@ def test_that_run_uses_parameter_configuration_of_selected_ensemble(qtbot: QtBot
         assert panel.get_experiment_arguments().parameter_configuration == [parameter]
 
 
-def test_that_prior_ensemble_strategies_are_locked_in_update_settings_dialog(
+def test_that_prior_ensemble_strategies_cannot_be_changed_in_the_summary(
     qtbot: QtBot,
 ):
     configured_parameter = GenKwConfig(
@@ -400,25 +392,60 @@ def test_that_prior_ensemble_strategies_are_locked_in_update_settings_dialog(
         parameter_configuration=[configured_parameter],
     )
     qtbot.addWidget(panel)
+    summary = panel.findChild(UpdateStrategySummaryWidget)
+    assert summary is not None
+
+    assert summary.cellWidget(0, 0) is None
     assert panel.get_experiment_arguments().parameter_configuration == [prior_parameter]
-    strategy_selectors_enabled: list[bool] = []
-
-    def save_update_settings() -> None:
-        dialog = QApplication.activeModalWidget()
-        assert isinstance(dialog, QDialog)
-        strategy_selectors_enabled.extend(
-            selector.isEnabled() for selector in dialog.findChildren(QComboBox)
-        )
-        click_dialog_button(qtbot, dialog, QDialogButtonBox.StandardButton.Save)
-
-    QTimer.singleShot(0, save_update_settings)
-    edit_button = panel.findChild(QPushButton, "analysis_variables_popup_button")
-    assert edit_button is not None
-    assert edit_button.isEnabled()
-    qtbot.mouseClick(edit_button, Qt.MouseButton.LeftButton)
-
-    assert strategy_selectors_enabled
-    assert not any(strategy_selectors_enabled)
-    assert panel.get_experiment_arguments().parameter_configuration == [prior_parameter]
-    assert prior_parameter.update_strategy == LocalizationType.DISTANCE
     assert configured_parameter.update_strategy == LocalizationType.GLOBAL
+
+
+def test_that_default_correlation_threshold_follows_active_realizations(qtbot: QtBot):
+    notifier = ErtNotifier()
+    notifier._storage = MockStorage()
+    notifier._storage._setup_mocked_run(
+        "mock_ensemble", "mock_experiment", [REALIZATION_FINISHED_SUCCESSFULLY] * 100
+    )
+    panel = ManualUpdatePanel(
+        analysis_config=AnalysisConfig(minimum_required_realizations=1),
+        runpath="",
+        notifier=notifier,
+        parameter_configuration=[],
+    )
+    qtbot.addWidget(panel)
+    spinner = panel._analysis_module_edit.variables_panel.threshold_spinner
+    assert spinner.text() == "Auto: 0.3 for N=100"
+
+    panel._active_realizations_field.setText("0-24")
+
+    assert spinner.text() == "Auto: 0.6 for N=25"
+
+
+def test_that_truncation_text_outside_the_range_only_invalidates_es_update(
+    qtbot: QtBot,
+):
+    notifier = ErtNotifier()
+    notifier._storage = MockStorage()
+    notifier._storage._setup_mocked_run(
+        "mock_ensemble", "mock_experiment", [REALIZATION_FINISHED_SUCCESSFULLY] * 3
+    )
+    panel = ManualUpdatePanel(
+        analysis_config=AnalysisConfig(minimum_required_realizations=1),
+        runpath="",
+        notifier=notifier,
+        parameter_configuration=[],
+    )
+    qtbot.addWidget(panel)
+    spinner = panel._analysis_module_edit.variables_panel.truncation_spinner
+    assert panel.isConfigurationValid()
+
+    spinner.selectAll()
+    with qtbot.waitSignal(panel.experiment_configuration_changed):
+        qtbot.keyClicks(spinner, "0.0005")
+
+    assert not panel.isConfigurationValid()
+
+    with qtbot.waitSignal(panel.experiment_configuration_changed):
+        panel._update_method_dropdown.setCurrentText("EnIF Update (Experimental)")
+
+    assert panel.isConfigurationValid()

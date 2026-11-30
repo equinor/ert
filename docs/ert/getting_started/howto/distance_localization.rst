@@ -147,3 +147,9 @@ file.
 
 For adaptive localization, the GUI provides a way to set the correlation threshold and truncation parameters.
 Note that the values set in the GUI will override any values set in the configuration file.
+
+When no correlation threshold is given, the field shows ``Auto`` together with
+the default ``min(1, 3/sqrt(N))`` for the ``N`` active realizations selected in
+the GUI. The update uses ``N`` as the number of realizations that take part in
+it, so the default becomes higher if realizations fail. Remove the text in the
+field to go back to the default.
