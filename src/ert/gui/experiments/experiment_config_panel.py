@@ -127,6 +127,11 @@ class ExperimentConfigPanel(QWidget):
             options_layout.addStretch(1)
             grid.addWidget(options_card, 0, column)
 
+        # Empty cells otherwise lose their adjacent gap in Qt's grid layout.
+        for column in range(3):
+            if grid.itemAtPosition(0, column) is None:
+                grid.addWidget(QWidget(), 0, column)
+
         self._update_card_row_height()
 
     @override
@@ -173,6 +178,9 @@ class ExperimentConfigPanel(QWidget):
         accordion: Accordion, grid: QGridLayout, column: int
     ) -> QWidget:
         card = Card()
+        size_policy = card.sizePolicy()
+        size_policy.setRetainSizeWhenHidden(True)
+        card.setSizePolicy(size_policy)
         card_layout = QVBoxLayout(card)
         card_layout.setContentsMargins(0, 0, 0, 0)
         card_layout.setSpacing(0)

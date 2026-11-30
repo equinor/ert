@@ -46,11 +46,13 @@ Rows are sorted alphabetically.
 The strategy dropdown remains fully visible after changing a localization,
 including on macOS in both light and dark themes.
 The Start experiment section headers use interactive text and border colors
-whether expanded or collapsed.
+whether expanded or collapsed. Their bottom corners are square in both themes.
 Collapsed settings cards shrink to their header height instead of showing
 an empty panel background. Expanded settings cards share the height of the
 tallest card, including hidden cards. The row reserves that height even when
 cards are collapsed or hidden so the content below does not move.
+Settings card edges also stay aligned with the summary cards when only two
+settings cards are shown.
 
 .. image:: images/v27/parameter_localization_table.png
 

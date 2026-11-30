@@ -193,6 +193,8 @@ Accordion QPushButton#accordion_header {
     color: $MEDIUM_GREEN;
     border: none;
     border-bottom: 1px solid $MEDIUM_GREEN;
+    border-bottom-left-radius: 0px;
+    border-bottom-right-radius: 0px;
     padding: 0px 16px;
     text-align: left;
     font-size: 16px;
