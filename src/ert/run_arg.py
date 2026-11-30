@@ -21,8 +21,6 @@ class RunArg:
     runpath: str
     job_name: str
     active: bool = True
-    # Below here is legacy related to EVEREST
-    queue_index: int | None = None
 
 
 def create_run_arguments(

@@ -5,7 +5,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Annotated, Any, ClassVar, Self, override
 
-from pydantic import ConfigDict, Field, TypeAdapter, model_validator
+from pydantic import ConfigDict, Field, model_validator
 
 from ert.base_model_context import BaseModelWithContextSupport, init_context_var
 from ert.config import (
@@ -218,12 +218,6 @@ class EvaluateEnsembleConfig(RunModelConfig):
 
 EverestResponseTypes = (
     EverestObjectivesConfig | EverestConstraintsConfig | SummaryConfig | GenDataConfig
-)
-EverestResponseTypesAdapter = TypeAdapter(
-    Annotated[
-        EverestResponseTypes,
-        Field(discriminator="type"),
-    ]
 )
 
 
