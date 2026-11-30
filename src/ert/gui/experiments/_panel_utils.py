@@ -18,7 +18,7 @@ from ert.validation.range_string_argument import RangeSubsetStringArgument
 from ._design_matrix_panel import DesignMatrixPanel
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
     from ert.config import AnalysisConfig, ParameterConfig
     from ert.config.design_matrix import DesignMatrix
@@ -74,6 +74,33 @@ def create_active_realizations_field(
     field.setValidator(validator)
     model.setValueFromMask(active_realizations)
     return field, validator
+
+
+def count_active_realizations(
+    field: StringBox, active_realizations: Sequence[bool]
+) -> int | None:
+    """The number of realizations selected in an active realizations field.
+
+    Args:
+        field: The field with the range string of the selected realizations.
+        active_realizations: Mask of the realizations that can be selected.
+
+    Returns:
+        The number of selected realizations, or None while the field does not
+        hold a valid selection.
+    """
+    if not field.isValid():
+        return None
+    try:
+        selected = ActiveRange(
+            rangestring=field.get_text, length=len(active_realizations)
+        ).mask
+    except ValueError:
+        return None
+    return sum(
+        is_selected and is_active
+        for is_selected, is_active in zip(selected, active_realizations, strict=True)
+    )
 
 
 def merge_design_matrix_parameters(

@@ -3,15 +3,12 @@ from unittest.mock import MagicMock, Mock
 
 import polars as pl
 import pytest
-from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import (
-    QApplication,
     QCheckBox,
     QComboBox,
-    QDialog,
-    QDoubleSpinBox,
     QLabel,
-    QPushButton,
+    QVBoxLayout,
+    QWidget,
 )
 from pytestqt.qtbot import QtBot
 
@@ -20,12 +17,13 @@ from ert.config.analysis_config import AnalysisConfig
 from ert.config.analysis_module import ESSettings
 from ert.config.distribution import RawSettings
 from ert.config.parameter_config import LocalizationType, ParameterConfig
+from ert.gui.eds_theme import render_eds_stylesheet
 from ert.gui.ertnotifier import ErtNotifier
 from ert.gui.ertwidgets import EnsembleSelector, StringBox
-from ert.gui.ertwidgets.parameterviewer import ParametersViewer
 from ert.gui.experiments._update_strategy_summary_widget import (
     UpdateStrategySummaryWidget,
 )
+from ert.gui.experiments.experiment_config_panel import ExperimentConfigPanel
 from ert.gui.experiments.multiple_data_assimilation_panel import (
     MultipleDataAssimilationPanel,
 )
@@ -47,6 +45,74 @@ def _summary_rows(summary: UpdateStrategySummaryWidget) -> list[tuple[str, str, 
         )
         for row in range(summary.rowCount())
     ]
+
+
+def test_that_settings_cards_reserve_the_tallest_height_when_collapsed(qtbot: QtBot):
+    window = QWidget()
+    qtbot.addWidget(window)
+    window_layout = QVBoxLayout(window)
+    panel = ExperimentConfigPanel(MultipleDataAssimilation)
+    window_layout.addWidget(panel)
+    below = QLabel("Summary cards")
+    below.setFixedHeight(20)
+    window_layout.addWidget(below)
+    panel.setStyleSheet(render_eds_stylesheet())
+    for layout, height in (
+        (panel.common_layout, 200),
+        (panel.options_layout, 140),
+        (panel.update_settings_layout, 260),
+    ):
+        content = QLabel("Settings")
+        content.setFixedHeight(height)
+        layout.addRow(content)
+    panel.build_layout()
+    accordions = (
+        panel.common_accordion,
+        panel.options_accordion,
+        panel.update_settings_accordion,
+    )
+    assert all(accordion is not None for accordion in accordions)
+    for accordion in accordions:
+        assert accordion is not None
+        accordion.header.setChecked(True)
+    window.resize(1000, 500)
+    window.show()
+    qtbot.waitExposed(window)
+    reserved_height = panel.sizeHint().height()
+    summary_y = below.y()
+
+    def cards_have_expected_heights() -> bool:
+        if panel.sizeHint().height() != reserved_height or below.y() != summary_y:
+            return False
+        for accordion in accordions:
+            assert accordion is not None
+            card = accordion.parentWidget()
+            assert card is not None
+            if card.isHidden():
+                continue
+            expected_height = (
+                reserved_height
+                if accordion.header.isChecked()
+                else accordion.header.height()
+            )
+            if card.height() != expected_height or card.y() != 0:
+                return False
+        return True
+
+    qtbot.waitUntil(cards_have_expected_heights)
+    assert panel.update_settings_card is not None
+    panel.update_settings_card.hide()
+    qtbot.waitUntil(cards_have_expected_heights)
+    for accordion in reversed(accordions):
+        assert accordion is not None
+        accordion.header.click()
+        qtbot.waitUntil(cards_have_expected_heights)
+    panel.update_settings_card.show()
+    qtbot.waitUntil(cards_have_expected_heights)
+    for accordion in accordions:
+        assert accordion is not None
+        accordion.header.click()
+        qtbot.waitUntil(cards_have_expected_heights)
 
 
 @pytest.mark.parametrize(
@@ -285,6 +351,56 @@ def test_that_update_strategy_summary_includes_design_matrix_parameters(
     ]
 
 
+@pytest.mark.parametrize("design_parameter_name", ["design_parameter", "original"])
+def test_that_strategy_chosen_in_summary_applies_to_design_matrix_parameters(
+    qtbot: QtBot, tmp_path, design_parameter_name: str
+):
+    original_parameter = GenKwConfig(
+        name="original",
+        distribution=RawSettings(),
+        update_strategy=LocalizationType.GLOBAL,
+    )
+    design_matrix_path = tmp_path / "design_matrix.xlsx"
+    _create_design_matrix(
+        design_matrix_path,
+        pl.DataFrame({"REAL": [0], design_parameter_name: [1]}),
+    )
+    design_matrix = DesignMatrix.from_config(
+        DesignMatrixConfig(
+            filename=design_matrix_path,
+            design_sheet="DesignSheet",
+            default_sheet=None,
+            update=True,
+        )
+    )
+    notifier = ErtNotifier()
+    notifier._storage = MockStorage()
+    panel = MultipleDataAssimilationPanel(
+        analysis_config=AnalysisConfig(design_matrix=design_matrix),
+        parameter_configuration=[original_parameter],
+        runpath="",
+        notifier=notifier,
+        active_realizations=[True],
+        config_num_realization=1,
+    )
+    qtbot.addWidget(panel)
+    summary = panel.findChild(UpdateStrategySummaryWidget)
+    assert summary is not None
+    selector = summary.cellWidget(0, 0)
+    assert isinstance(selector, QComboBox)
+
+    selector.setCurrentIndex(selector.findData(LocalizationType.ADAPTIVE))
+
+    parameter_configuration = panel.get_experiment_arguments().parameter_configuration
+    assert _summary_rows(summary) == [
+        ("Adaptive", "GenKW", str(len(parameter_configuration)))
+    ]
+    assert all(
+        parameter.update_strategy == LocalizationType.ADAPTIVE
+        for parameter in parameter_configuration
+    )
+
+
 def test_that_active_realizations_selector_validates_with_ensemble_size_from_config(
     qtbot: QtBot,
 ):
@@ -489,29 +605,6 @@ def test_that_multiple_data_assimilation_panel_no_warning_for_equivalent_weight_
     assert warning_icon.isHidden()
 
 
-def _open_and_capture_threshold(panel, qtbot):
-    captured_value = None
-
-    def inspect_and_close_dialog() -> None:
-        nonlocal captured_value
-        dialog = QApplication.activeModalWidget()
-        if isinstance(dialog, QDialog) and dialog.windowTitle() == "Update settings":
-            spinner = dialog.findChild(
-                QDoubleSpinBox, name="localization_correlation_threshold"
-            )
-            if spinner is not None:
-                captured_value = spinner.value()
-            dialog.accept()
-
-    QTimer.singleShot(500, inspect_and_close_dialog)
-
-    button = panel.findChild(QPushButton, "analysis_variables_popup_button")
-    qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
-
-    assert captured_value is not None
-    return captured_value
-
-
 @dataclass(frozen=True)
 class EnsInfo:
     ensemble_id: str
@@ -686,145 +779,57 @@ def test_that_prior_ensemble_selector_contains_only_eligible_ensembles(
         assert ensemble_selector.itemText(i) in expected_ensembles
 
 
-@pytest.mark.parametrize("design_parameter_name", ["design_parameter", "original"])
-@pytest.mark.timeout(10)
-def test_that_show_parameters_uses_updated_design_matrix_parameter_strategy(
-    qtbot: QtBot, tmp_path, design_parameter_name: str
-):
-    original_parameter = GenKwConfig(
-        name="original",
-        distribution=RawSettings(),
-        update_strategy=LocalizationType.GLOBAL,
-    )
-    design_matrix_path = tmp_path / "design_matrix.xlsx"
-    _create_design_matrix(
-        design_matrix_path,
-        pl.DataFrame({"REAL": [0], design_parameter_name: [1]}),
-    )
-    design_matrix = DesignMatrix.from_config(
-        DesignMatrixConfig(
-            filename=design_matrix_path,
-            design_sheet="DesignSheet",
-            default_sheet=None,
-            update=True,
-        )
-    )
-
+def test_that_default_correlation_threshold_follows_active_realizations(qtbot: QtBot):
     notifier = ErtNotifier()
     notifier._storage = MockStorage()
-    panel = MultipleDataAssimilationPanel(
-        analysis_config=AnalysisConfig(design_matrix=design_matrix),
-        parameter_configuration=[original_parameter],
-        runpath="",
-        notifier=notifier,
-        active_realizations=[True],
-        config_num_realization=1,
-    )
-    qtbot.addWidget(panel)
-
-    assert all(
-        parameter.update_strategy == LocalizationType.GLOBAL
-        for parameter in panel.get_experiment_arguments().parameter_configuration
-    )
-
-    def select_adaptive_strategy_and_save() -> None:
-        dialog = QApplication.activeModalWidget()
-        assert isinstance(dialog, QDialog)
-        gen_kw_selector = dialog.findChildren(QComboBox)[0]
-        gen_kw_selector.setCurrentIndex(
-            gen_kw_selector.findData(
-                LocalizationType.ADAPTIVE, Qt.ItemDataRole.UserRole
-            )
-        )
-        dialog.accept()
-
-    QTimer.singleShot(0, select_adaptive_strategy_and_save)
-    edit_button = panel.findChild(QPushButton, "analysis_variables_popup_button")
-    assert edit_button is not None
-    qtbot.mouseClick(edit_button, Qt.MouseButton.LeftButton)
-
-    summary = panel.findChild(UpdateStrategySummaryWidget)
-    assert summary is not None
-    parameter_configuration = panel.get_experiment_arguments().parameter_configuration
-    assert _summary_rows(summary) == [
-        ("Adaptive", "GenKW", str(len(parameter_configuration)))
-    ]
-    assert all(
-        parameter.update_strategy == LocalizationType.ADAPTIVE
-        for parameter in parameter_configuration
-    )
-
-    def verify_parameter_strategy() -> None:
-        dialog = QApplication.activeModalWidget()
-        assert isinstance(dialog, ParametersViewer)
-        parameter_type_node = dialog.tree_widget.topLevelItem(0)
-        assert parameter_type_node is not None
-        for parameter_index in range(parameter_type_node.childCount()):
-            parameter_node = parameter_type_node.child(parameter_index)
-            assert parameter_node is not None
-            parameter_details = []
-            for detail_index in range(parameter_node.childCount()):
-                detail_node = parameter_node.child(detail_index)
-                assert detail_node is not None
-                parameter_details.append(detail_node.text(0))
-            assert f"Update: {LocalizationType.ADAPTIVE}" in parameter_details
-        dialog.accept()
-
-    QTimer.singleShot(0, verify_parameter_strategy)
-    show_parameters_button = next(
-        button
-        for button in panel.findChildren(QPushButton)
-        if button.text() == "Show parameters"
-    )
-    qtbot.mouseClick(show_parameters_button, Qt.MouseButton.LeftButton)
-
-
-def test_that_prior_selection_disables_parameter_update_strategy_changes(
-    qtbot: QtBot,
-):
-    prior_parameter = GenKwConfig(
-        name="prior",
-        distribution={"name": "uniform", "min": 0, "max": 1},
-        update_strategy=LocalizationType.GLOBAL,
-    )
-    notifier = ErtNotifier()
-    notifier._storage = MockStorage()
-    notifier._storage._setup_mocked_run(
-        "prior",
-        "experiment",
-        [REALIZATION_FINISHED_SUCCESSFULLY],
-        experiment_type=ExperimentType.ES_MDA,
-        parameter_configuration={"prior": prior_parameter},
-    )
     panel = MultipleDataAssimilationPanel(
         analysis_config=AnalysisConfig(minimum_required_realizations=1),
-        parameter_configuration=[],
+        parameter_configuration=[
+            Mock(
+                spec=ParameterConfig,
+                type="gen_kw",
+                update_strategy=LocalizationType.GLOBAL,
+            )
+        ],
         runpath="",
         notifier=notifier,
-        active_realizations=[True],
-        config_num_realization=1,
+        active_realizations=[True] * 100,
+        config_num_realization=100,
     )
     qtbot.addWidget(panel)
-    select_prior_checkbox = panel.findChild(QCheckBox, "select_prior_checkbox_esmda")
-    assert select_prior_checkbox is not None
-    select_prior_checkbox.setChecked(True)
-    comboboxes_enabled: list[bool] = []
+    calculation = panel._analysis_module_edit.variables_panel.auto_threshold_checkbox
+    assert calculation.text() == "Use auto threshold: 0.3 for N=100"
 
-    def select_adaptive_strategy_and_save() -> None:
-        dialog = QApplication.activeModalWidget()
-        assert isinstance(dialog, QDialog)
-        comboboxes = dialog.findChildren(QComboBox)
-        comboboxes_enabled.extend(combobox.isEnabled() for combobox in comboboxes)
-        comboboxes[0].setCurrentIndex(
-            comboboxes[0].findData(LocalizationType.ADAPTIVE, Qt.ItemDataRole.UserRole)
-        )
-        dialog.accept()
+    panel._active_realizations_field.setText("0-24")
 
-    QTimer.singleShot(0, select_adaptive_strategy_and_save)
-    edit_button = panel.findChild(QPushButton, "analysis_variables_popup_button")
-    assert edit_button is not None
-    qtbot.mouseClick(edit_button, Qt.MouseButton.LeftButton)
+    assert calculation.text() == "Use auto threshold: 0.6 for N=25"
 
-    assert comboboxes_enabled == [False]
-    assert panel.get_experiment_arguments().parameter_configuration == [prior_parameter]
-    assert prior_parameter.update_strategy == LocalizationType.GLOBAL
+
+def test_that_configuration_is_invalid_while_truncation_text_is_outside_the_range(
+    qtbot: QtBot,
+):
+    notifier = ErtNotifier()
+    notifier._storage = MockStorage()
+    panel = MultipleDataAssimilationPanel(
+        analysis_config=AnalysisConfig(minimum_required_realizations=1),
+        parameter_configuration=[
+            Mock(
+                spec=ParameterConfig,
+                type="gen_kw",
+                update_strategy=LocalizationType.GLOBAL,
+            )
+        ],
+        runpath="",
+        notifier=notifier,
+        active_realizations=[True] * 3,
+        config_num_realization=3,
+    )
+    qtbot.addWidget(panel)
+    spinner = panel._analysis_module_edit.variables_panel.truncation_spinner
+    assert panel.isConfigurationValid()
+
+    spinner.selectAll()
+    with qtbot.waitSignal(panel.experiment_configuration_changed):
+        qtbot.keyClicks(spinner, "0.0005")
+
+    assert not panel.isConfigurationValid()

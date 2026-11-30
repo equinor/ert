@@ -6,13 +6,12 @@ from typing import override
 import numpy as np
 from PyQt6.QtCore import Qt
 from PyQt6.QtCore import pyqtSlot as Slot
-from PyQt6.QtWidgets import QFormLayout, QLabel, QWidget
+from PyQt6.QtWidgets import QLabel, QWidget
 
 from ert.config import ErrorInfo
 from ert.gui.ertnotifier import ErtNotifier
 from ert.gui.ertwidgets import (
     ActiveRealizationsModel,
-    CopyableLabel,
     EnsembleSelector,
     StringBox,
     Suggestor,
@@ -53,22 +52,20 @@ class EvaluateEnsemblePanel(ExperimentConfigPanel):
         super().__init__(EvaluateEnsemble)
         self.setObjectName("Evaluate_parameters_panel")
 
-        layout = QFormLayout()
-        layout.setFormAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
-
         self._ensemble_selector = create_leaf_node_ensemble_selector(notifier)
-        layout.addRow("Ensemble:", self._ensemble_selector)
-        runpath_label = CopyableLabel(text=runpath)
-        layout.addRow("Runpath:", runpath_label)
+        self.options_layout.addRow("Ensemble:", self._ensemble_selector)
 
         ensemble_size = 0
         if self._ensemble_selector.selected_ensemble:
             ensemble_size = self._ensemble_selector.selected_ensemble.ensemble_size
 
+        self._experiment_name_label = QLabel()
+        self._experiment_name_label.setObjectName("experiment_name")
+        self._experiment_name_label.setTextFormat(Qt.TextFormat.PlainText)
+        name_font = self._experiment_name_label.font()
+        name_font.setBold(True)
+        self._experiment_name_label.setFont(name_font)
         self._number_of_realizations_label = QLabel(f"<b>{ensemble_size}</b>")
-        layout.addRow(
-            QLabel("Number of realizations:"), self._number_of_realizations_label
-        )
 
         self._active_realizations_field = StringBox(
             ActiveRealizationsModel(ensemble_size, show_default=False),  # type: ignore
@@ -82,9 +79,14 @@ class EvaluateEnsemblePanel(ExperimentConfigPanel):
         )
         self._active_realizations_field.setValidator(self._realizations_validator)
         self._realizations_from_fs()
-        layout.addRow("Active realizations", self._active_realizations_field)
+        self.add_common_settings(
+            runpath,
+            self._number_of_realizations_label,
+            self._active_realizations_field,
+            experiment_name=self._experiment_name_label,
+        )
 
-        self.setLayout(layout)
+        self.build_layout()
         self._connect_signals()
 
     def _connect_signals(self) -> None:
@@ -96,6 +98,9 @@ class EvaluateEnsemblePanel(ExperimentConfigPanel):
             self.experiment_configuration_changed
         )
         self._ensemble_selector.currentIndexChanged.connect(self._realizations_from_fs)
+        self._ensemble_selector.currentIndexChanged.connect(
+            self.experiment_configuration_changed
+        )
 
     @override
     def isConfigurationValid(self) -> bool:
@@ -116,6 +121,9 @@ class EvaluateEnsemblePanel(ExperimentConfigPanel):
     def _realizations_from_fs(self) -> None:
         ensemble = self._ensemble_selector.selected_ensemble
         self._active_realizations_field.setEnabled(ensemble is not None)
+        self._experiment_name_label.setText(
+            ensemble.experiment.name if ensemble else ""
+        )
         if ensemble:
             try:
                 parameters = ensemble.get_realization_mask_with_parameters()
