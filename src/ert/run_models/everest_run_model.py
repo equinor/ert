@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import copy
-import dataclasses
 import datetime as dt
 import importlib.metadata
 import json
@@ -23,7 +22,7 @@ from pydantic import PrivateAttr, ValidationError
 from ropt.enums import ExitCode as RoptExitCode
 from ropt.results import FunctionResults, Results
 from ropt.workflow import BasicOptimizer, EvaluationBatchContext, EvaluationBatchResult
-from typing_extensions import TypedDict, runtime_checkable
+from typing_extensions import runtime_checkable
 
 from ert.config import (
     EverestConstraintsConfig,
@@ -70,26 +69,6 @@ if TYPE_CHECKING:
     from ert.storage import Ensemble, Experiment
 
 
-class SimulationStatus(TypedDict):
-    status: dict[str, int]
-    progress: list[list[JobProgress]]
-    batch_number: int
-
-
-class JobProgress(TypedDict):
-    name: str
-    status: str
-    error: str | None
-    start_time: dt.datetime | None
-    end_time: dt.datetime | None
-    realization: str
-    simulation: str
-
-
-class SimulationCallback(Protocol):
-    def __call__(self, simulation_status: SimulationStatus | None) -> str | None: ...
-
-
 @runtime_checkable
 class OptimizerCallback(Protocol):
     def __call__(self) -> str | None: ...
@@ -102,23 +81,6 @@ class EverestExitCode(IntEnum):
     MAX_FUNCTIONS_REACHED = auto()
     MAX_BATCH_NUM_REACHED = auto()
     USER_ABORT = auto()
-
-
-class _EvaluationStatus(IntEnum):
-    TO_SIMULATE = auto()
-    INACTIVE = auto()
-
-
-@dataclasses.dataclass
-class _EvaluationInfo:
-    control_vector: NDArray[np.float64]
-    status: _EvaluationStatus
-    flat_index: int
-    simulation_id: int | None
-    model_realization: int
-    perturbation: int
-    objectives: NDArray[np.float64] | None = None
-    constraints: NDArray[np.float64] | None = None
 
 
 logger = logging.getLogger(EVEREST)
