@@ -67,7 +67,6 @@ nitpick_ignore = [
     ("py:class", "pydantic.types.PositiveInt"),
     ("py:class", "LibresFacade"),
     ("py:class", "pandas.core.frame.DataFrame"),
-    ("py:class", "EnsembleReader"),
 ]
 nitpick_ignore_regex = [
     ("py:class", ".*pb2.*"),
