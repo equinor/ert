@@ -505,7 +505,7 @@ def ert_config_values(draw, use_eclbase=booleans):
             install_job=st.just(install_jobs),
             install_job_directory=small_list(directory_names()),
             license_path=directory_names(),
-            random_seed=st.integers(),
+            random_seed=st.integers(min_value=0),
             setenv=small_list(st.tuples(words, words)),
             observations=st.just(obs),
             egrid=field_egrids,

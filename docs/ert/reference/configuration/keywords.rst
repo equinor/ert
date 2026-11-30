@@ -663,7 +663,7 @@ The DATA_KW keyword is optional. Note also that ERT has some built in magic stri
 
 RANDOM_SEED
 -----------
-Optional keyword, if provided must be an integer. Use a specific
+Optional keyword, if provided must be a non-negative integer. Use a specific
 seed for reproducibility. The default is that fresh unpredictable
 entropy is used. Which seed is used is logged, and can then be used
 to reproduce the results.

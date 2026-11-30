@@ -601,6 +601,21 @@ def test_negative_std_cutoff_raises_validation_error():
         )
 
 
+def test_that_negative_random_seed_raises_validation_error():
+    with pytest.raises(
+        ConfigValidationError,
+        match="'RANDOM_SEED' must have a non-negative integer",
+    ):
+        ErtConfig.from_file_contents(
+            dedent(
+                """
+                NUM_REALIZATIONS  1
+                RANDOM_SEED -1
+                """
+            )
+        )
+
+
 def test_that_non_existent_job_directory_gives_config_validation_error():
     with pytest.raises(
         expected_exception=ConfigValidationError,
