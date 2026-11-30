@@ -78,10 +78,8 @@ class ErrorPopup(QWidget):
 
 
 class ValidationSupport(QObject):
-    STRONG_ERROR_COLOR = QColor(255, 215, 215)
     ERROR_COLOR = QColor(255, 235, 235)
     DARKMODE_ERROR_COLOR = QColor(176, 57, 64)
-    INVALID_COLOR = QColor(235, 235, 255)
 
     WARNING = "warning"
     EXCLAMATION = "ide/small/exclamation"

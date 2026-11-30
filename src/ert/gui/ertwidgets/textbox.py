@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QSize
 from PyQt6.QtGui import QPalette
@@ -72,9 +72,6 @@ class TextBox(QTextEdit):
                     palette.setColor(self.backgroundRole(), self._valid_color)
                     self.setPalette(palette)
                     self._validation.setValidationMessage("")
-
-    def emitChange(self, q_string: Any) -> None:
-        self.textChanged.emit(str(q_string))
 
     def textBoxChanged(self) -> None:
         """Called whenever the contents of the textbox changes."""
