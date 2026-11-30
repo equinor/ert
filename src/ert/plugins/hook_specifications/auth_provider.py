@@ -13,16 +13,11 @@ if TYPE_CHECKING:
 @single_implementation
 @hook_specification
 def auth_provider() -> PluginResponse[type[AuthProvider]]:
-    """Provide the login and logout flows that users run with ``ert auth``.
-
-    ``ert auth login`` and ``ert auth logout`` call ``login`` and ``logout``
-    on an instance of the returned class. They exit with an error if no auth
-    provider is installed. If ``login`` or ``logout`` raises an exception, its
-    message is shown to the user and the traceback is logged. Pressing Ctrl-C
-    cancels the command.
+    """Provide login and logout flows for an external authentication system.
 
     ``login`` must be safe to call repeatedly: it must return without
-    prompting when the user is already logged in.
+    prompting when the user is already logged in. On failure, raise an
+    exception with a message that is meaningful to the user.
 
     The auth provider only handles login and logout. Ert does not
     pass it to other plugins, so plugins that call authenticated services

@@ -371,7 +371,6 @@ warning with the number of undelivered events is logged.
 Auth provider
 ~~~~~~~~~~~~~
 A plugin can provide login and logout flows for an external authentication system.
-Logging in must not prompt users who are already logged in.
 
 .. autofunction:: ert.plugins.hook_specifications.auth_provider.auth_provider
 

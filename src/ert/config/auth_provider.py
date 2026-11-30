@@ -4,11 +4,7 @@ from pydantic import BaseModel
 
 
 class AuthProvider(BaseModel):
-    """Base class for auth provider plugins.
-
-    Covers the login and logout run by ``ert auth login`` and
-    ``ert auth logout``.
-    """
+    """Base class for auth provider plugins."""
 
     @abstractmethod
     def login(self) -> None:
