@@ -9,6 +9,7 @@ import xlsxwriter
 from hypothesis import assume, given
 from pydantic import TypeAdapter, ValidationError
 
+from fmudesign.exceptions import FmudesignError
 from fmudesign.general_input import GeneralInput
 from fmudesign.seed_strategy import SeedStrategy
 
@@ -520,3 +521,23 @@ def test_that_seed_strategy_input_is_stripped_of_whitespace():
     stream = _rows_to_xlsx_bytestream([list(kv) for kv in cfg.items()])
     gi = GeneralInput.from_xlsx(stream, "general_input")
     assert gi.seed_strategy == SeedStrategy.INDEPENDENT
+
+
+def test_that_empty_general_input_sheet_raises_fmudesign_error():
+    xlsx_stream = _rows_to_xlsx_bytestream([])
+    with pytest.raises(FmudesignError, match="'general_input' is empty"):
+        GeneralInput.from_xlsx(xlsx_stream, "general_input")
+
+
+def test_that_single_column_in_general_input_raises_fmudesign_error():
+    xlsx_stream = _rows_to_xlsx_bytestream(
+        [
+            ["designtype"],
+            ["onebyone"],
+            ["rms_seeds"],
+            ["background"],
+            ["distribution_seed"],
+        ]
+    )
+    with pytest.raises(FmudesignError, match="has '1' column"):
+        GeneralInput.from_xlsx(xlsx_stream, "general_input")
