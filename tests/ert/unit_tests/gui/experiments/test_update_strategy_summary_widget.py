@@ -1,8 +1,9 @@
 from unittest.mock import MagicMock
 
 import pytest
+from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import QComboBox
+from PyQt6.QtWidgets import QApplication, QComboBox
 from pytestqt.qtbot import QtBot
 
 from ert.config import GenKwConfig
@@ -140,6 +141,45 @@ def test_that_choosing_a_strategy_in_the_summary_applies_it_to_the_parameters(
 
     assert state.update_strategies == {ParameterType.GEN_KW: LocalizationType.ADAPTIVE}
     assert _rows(widget) == [("Adaptive", "GenKW", "1")]
+
+
+@pytest.mark.parametrize("dark_mode", [False, True])
+def test_that_themed_strategy_popup_keeps_all_options_visible_after_selection(
+    qtbot: QtBot, qapp: QApplication, monkeypatch: pytest.MonkeyPatch, dark_mode: bool
+):
+    monkeypatch.setattr("ert.gui.eds_theme.is_dark_mode", lambda: dark_mode)
+    original_stylesheet = qapp.styleSheet()
+    try:
+        qapp.setStyleSheet(render_eds_stylesheet())
+        state = ParameterConfigurationStateModel([_parameter()])
+        widget = UpdateStrategySummaryWidget(state)
+        qtbot.addWidget(widget)
+        widget.show()
+        qtbot.waitExposed(widget)
+
+        for strategy in (
+            LocalizationType.ADAPTIVE,
+            LocalizationType.GLOBAL,
+            LocalizationType.ADAPTIVE,
+        ):
+            selector = widget.cellWidget(0, 0)
+            assert isinstance(selector, QComboBox)
+            selector.showPopup()
+            view = selector.view()
+            for index in range(selector.count()):
+                item_rect = view.visualRect(view.model().index(index, 0))
+                assert item_rect.top() >= 0
+                assert item_rect.bottom() < view.viewport().height()
+
+            target = view.model().index(selector.findData(strategy), 0)
+            center = view.visualRect(target).center()
+            with qtbot.waitSignal(selector.destroyed):
+                qtbot.mouseMove(view.viewport(), center)
+                qtbot.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=center)
+            assert state.update_strategies == {ParameterType.GEN_KW: strategy}
+            assert _rows(widget) == [(strategy.value.capitalize(), "GenKW", "1")]
+    finally:
+        qapp.setStyleSheet(original_stylesheet)
 
 
 def test_that_strategy_cannot_be_chosen_in_the_summary_when_a_prior_is_selected(

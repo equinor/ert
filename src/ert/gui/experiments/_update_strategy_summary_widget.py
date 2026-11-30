@@ -111,7 +111,7 @@ class UpdateStrategySummaryWidget(QTableWidget):
             item.setToolTip(_NOT_EDITABLE_TOOLTIP)
             return
 
-        combobox = QComboBox()
+        combobox = QComboBox(self)
         combobox.setObjectName(parameter_type)
         for localization_type in parameter_type.supported_localization_types:
             combobox.addItem(localization_type.value.capitalize(), localization_type)

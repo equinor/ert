@@ -43,6 +43,9 @@ and SURFACE counts as one, regardless of its number of grid cells or nodes.
 Parameters that are not updated are listed as "Non-updatable".
 Rows are sorted alphabetically.
 
+The strategy dropdown remains fully visible after changing a localization,
+including on macOS in both light and dark themes.
+
 .. image:: images/v27/parameter_localization_table.png
 
 The table is meant as a quick overview; for details about each parameter,
