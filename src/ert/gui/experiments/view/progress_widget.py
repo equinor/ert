@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import override
 
-from PyQt6.QtGui import QColor, QResizeEvent
+from PyQt6.QtGui import QResizeEvent
 from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -49,19 +49,18 @@ class ProgressWidget(QFrame):
         self._progress_label_map: dict[str, QLabel] = {}
         self._legend_map_text = {}
 
-        for state, color in REAL_STATE_TO_COLOR.items():
+        for state in REAL_STATE_TO_COLOR:
             label = QLabel(self)
             label.setVisible(False)
             label.setObjectName(f"progress_{state}")
-            label.setStyleSheet(f"background-color : {QColor(*color).name()}")
+            label.setProperty("realization_state", state)
             self._progress_label_map[state] = label
             self._horizontal_layout.addWidget(label)
 
             label = QLabel(self)
             label.setFixedSize(20, 20)
-            label.setStyleSheet(
-                f"background-color : {QColor(*color).name()}; border: 1px solid black;"
-            )
+            label.setProperty("realization_state", state)
+            label.setProperty("legend_swatch", True)
             self._horizontal_legend_layout.addWidget(label)
 
             label = QLabel(self)
