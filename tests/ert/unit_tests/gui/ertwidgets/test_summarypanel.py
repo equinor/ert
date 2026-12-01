@@ -28,7 +28,6 @@ def test_that_only_the_overflowing_summary_card_shows_a_scroll_bar(qtbot):
     observations = [{"observation_key": f"OBS_{i}", "count": 1} for i in range(100)]
     with (
         patch.object(ErtSummary, "getForwardModels", return_value=["STEP"]),
-        patch.object(ErtSummary, "get_parameters", return_value=(["P (1)"], [], 1)),
         patch.object(ErtSummary, "getObservations", return_value=observations),
     ):
         panel = SummaryPanel(MagicMock())
@@ -45,7 +44,6 @@ def test_that_only_the_overflowing_summary_card_shows_a_scroll_bar(qtbot):
 def test_that_source_chips_follow_the_source_of_parameters_and_observations(qtbot):
     with (
         patch.object(ErtSummary, "getForwardModels", return_value=["STEP"]),
-        patch.object(ErtSummary, "get_parameters", return_value=(["P (1)"], [], 1)),
         patch.object(ErtSummary, "getObservations", return_value=[]),
     ):
         panel = SummaryPanel(MagicMock())
