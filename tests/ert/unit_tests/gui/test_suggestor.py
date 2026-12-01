@@ -59,5 +59,5 @@ def test_that_copy_all_button_concatenates_errors_warnings_and_deprecations(qtbo
 
 
 def test_that_empty_locations_are_filtered_out_of_the_suggestor_message(qtbot):
-    suggestor_message = SuggestorMessage("", "", "", QWidget(), "", [""] * 20)
+    suggestor_message = SuggestorMessage("error", "", "error", "", [""] * 20)
     assert suggestor_message._locations == []

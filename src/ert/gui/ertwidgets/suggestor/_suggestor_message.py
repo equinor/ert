@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Self, override
+from typing import Any, Literal, Self, override
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
@@ -14,21 +14,21 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from ert.gui.detect_mode import is_dark_mode
+from ert.gui.eds_theme import theme_colors
 from ert.gui.ertwidgets.copy_button import CopyButton
+from ert.gui.icon_utils import read_svg
 
-from ._colors import (
-    BLUE_BACKGROUND,
-    BLUE_TEXT,
-    RED_BACKGROUND,
-    RED_TEXT,
-    YELLOW_BACKGROUND,
-    YELLOW_TEXT,
-)
+MessageKind = Literal["error", "warning", "deprecation"]
+_COLOR_PREFIX: dict[MessageKind, str] = {
+    "error": "RED",
+    "warning": "YELLOW",
+    "deprecation": "BLUE",
+}
 
 
-def _load_icon(image_name: str) -> QSvgWidget:
-    widget = QSvgWidget(f"img:{image_name}.svg")
+def _load_icon(image_name: str, color: str) -> QSvgWidget:
+    widget = QSvgWidget()
+    widget.load(read_svg(f"{image_name}.svg").replace(b"currentColor", color.encode()))
     widget.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
     return widget
 
@@ -46,21 +46,18 @@ class _CopyButton(CopyButton):
 class SuggestorMessage(QWidget):
     def __init__(
         self,
+        kind: MessageKind,
         header: str,
-        header_text_color: str,
-        bg_color: str,
-        icon: QWidget,
+        icon_name: str,
         message: str,
         locations: list[str],
     ) -> None:
         super().__init__()
+        colors = theme_colors()
+        self.setObjectName("suggestor_message")
+        self.setProperty("kind", kind)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        self.setStyleSheet(
-            f"""
-            background-color: {bg_color};
-            border-radius: 4px;
-        """
-        )
+        header_text_color = colors[f"{_COLOR_PREFIX[kind]}_TEXT"]
         shadowEffect = QGraphicsDropShadowEffect()
         shadowEffect.setColor(QColor.fromRgb(0, 0, 0, int(0.12 * 255)))
         shadowEffect.setBlurRadius(5)
@@ -69,7 +66,7 @@ class SuggestorMessage(QWidget):
         self.setGraphicsEffect(shadowEffect)
         self.setContentsMargins(0, 0, 0, 0)
 
-        self._icon = icon
+        self._icon = _load_icon(icon_name, header_text_color)
         self._message = message.replace("<", "&lt;").replace(">", "&gt;")
         self._locations = [loc for loc in locations if loc]
 
@@ -78,10 +75,7 @@ class SuggestorMessage(QWidget):
 
         self._header = header
         self._header_text_color = header_text_color
-
-        self._text_color = self.palette().text().color().name()
-        if is_dark_mode():
-            self._text_color = "#303030"
+        self._text_color = colors["TEXT_DEFAULT"]
 
         self._hbox = QHBoxLayout()
         self._hbox.setContentsMargins(16, 16, 16, 16)
@@ -121,8 +115,14 @@ class SuggestorMessage(QWidget):
             self._expand_collapse_label.setText(self._hide_link())
         self._expanded = not self._expanded
 
+    def _link(self, text: str) -> str:
+        return (
+            f"<a href=#morelocations><span style='color: {self._header_text_color};'>"
+            f"{text}</span></a>"
+        )
+
     def _hide_link(self) -> str:
-        return " <a href=#morelocations>show less</a>"
+        return f" {self._link('show less')}"
 
     def _expand_link(self) -> str:
         return f" <a href=#morelocations>and {len(self._locations) - 1} more</a>"
@@ -172,28 +172,12 @@ class SuggestorMessage(QWidget):
 
     @classmethod
     def error_msg(cls, message: str, locations: list[str]) -> Self:
-        return cls(
-            "Error: ", RED_TEXT, RED_BACKGROUND, _load_icon("error"), message, locations
-        )
+        return cls("error", "Error: ", "error", message, locations)
 
     @classmethod
     def warning_msg(cls, message: str, locations: list[str]) -> Self:
-        return cls(
-            "Warning: ",
-            YELLOW_TEXT,
-            YELLOW_BACKGROUND,
-            _load_icon("warning"),
-            message,
-            locations,
-        )
+        return cls("warning", "Warning: ", "warning", message, locations)
 
     @classmethod
     def deprecation_msg(cls, message: str, locations: list[str]) -> Self:
-        return cls(
-            "Deprecation: ",
-            BLUE_TEXT,
-            BLUE_BACKGROUND,
-            _load_icon("bell"),
-            message,
-            locations,
-        )
+        return cls("deprecation", "Deprecation: ", "bell", message, locations)
