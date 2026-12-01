@@ -27,11 +27,15 @@ TEXT_ON_MUTED_ACCENT = "#20474b"
 BACKGROUND_WARNING_MUTED = "#fff5e7"
 TEXT_ON_MUTED_WARNING = "#603204"
 
+# Name of the drop-down arrow that contrasts with the select background
+ARROW_DROP_DOWN_ICON = "arrow_drop_down.svg"
+
 # The colours above are used in light mode. These are the corresponding
 # tokens of the EDS dark color scheme, keyed by the same names. For example
 # LIGHT_GREY is the canvas (neutral-1), WHITE the surface (neutral-15) and
 # MEDIUM_GREEN the accent (accent-9).
 DARK_COLORS = {
+    "ARROW_DROP_DOWN_ICON": "arrow_drop_down_light.svg",
     "LIGHT_GREY": "#191a1a",
     "MEDIUM_GREY": "#1b1c1d",
     "HEAVY_GREY": "#2c2e30",

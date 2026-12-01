@@ -47,7 +47,7 @@ QFrame#side_frame QToolButton::menu-indicator { right: 10px; bottom: 5px; }
 /* Contained (primary) button */
 QFrame#central_widget QToolButton#run_experiment {
     background-color: $MEDIUM_GREEN;
-    color: $WHITE;
+    color: $TEXT_ON_ACCENT;
     border: none;
     border-radius: 4px;
     padding: 0px 16px 0px 12px;
@@ -78,6 +78,7 @@ QPushButton#localization_correlation_threshold_info {
     border-radius: 4px;
     padding: 4px 4px;
 }
+QFrame#central_widget QPushButton#localization_correlation_threshold_info { padding: 4px; }
 
 
 QFrame#central_widget QPushButton:hover,
@@ -96,6 +97,13 @@ QPushButton#show-dm-parameters:disabled {
     border-color: $HEAVY_GREY;
 }
 
+/* Parameter trees blend into the card */
+QTreeWidget#updatable_parameters,
+QTreeWidget#non_updatable_parameters {
+    background-color: transparent;
+    border: none;
+}
+
 /* Select */
 QFrame#central_widget QComboBoxWithDescription {
     background-color: $MEDIUM_GREY;
@@ -112,7 +120,7 @@ QFrame#central_widget QComboBoxWithDescription:focus, QFrame#central_widget QCom
 }
 QFrame#central_widget QComboBoxWithDescription::drop-down { border: none; width: 32px; }
 QFrame#central_widget QComboBoxWithDescription::down-arrow {
-    image: url(img:arrow_drop_down.svg);
+    image: url(img:$ARROW_DROP_DOWN_ICON);
     width: 24px;
     height: 24px;
 }
@@ -214,7 +222,7 @@ QTableWidget#update_strategy_summary_widget QComboBox::drop-down {
     width: 32px;
 }
 QTableWidget#update_strategy_summary_widget QComboBox::down-arrow {
-    image: url(img:arrow_drop_down.svg);
+    image: url(img:$ARROW_DROP_DOWN_ICON);
     width: 24px;
     height: 24px;
 }
