@@ -5,30 +5,28 @@ from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QObject, QPoint, Qt
 from PyQt6.QtCore import pyqtSignal as Signal
-from PyQt6.QtGui import QColor, QEnterEvent
+from PyQt6.QtGui import QEnterEvent
 from PyQt6.QtWidgets import QFrame, QLabel, QSizePolicy, QVBoxLayout, QWidget
-
-from ert.gui.detect_mode import is_dark_mode
 
 if TYPE_CHECKING:
     from PyQt6.QtCore import QEvent
     from PyQt6.QtGui import QHideEvent
 
 
+def set_invalid(widget: QWidget, invalid: bool) -> None:
+    """Mark the widget as invalid for the stylesheet to pick up."""
+    widget.setProperty("invalid", invalid)
+    style = widget.style()
+    assert style is not None
+    style.unpolish(widget)
+    style.polish(widget)
+
+
 class ErrorPopup(QWidget):
     error_template = (
         "<html>"
-        "<table style='background-color: #ffdfdf;'width='100%%'>"
+        "<table width='100%%'>"
         "<tr><td style='font-weight: bold; padding-left: 5px;'>Warning:</td></tr>"
-        "%s"
-        "</table>"
-        "</html>"
-    )
-
-    darkmode_error_template = (
-        "<html>"
-        "<table style='background-color: #b03941;'width='100%%'>"
-        "<tr><td style='font-weight: bold; padding-left: 0px;'>Warning:</td></tr>"
         "%s"
         "</table>"
         "</html>"
@@ -43,6 +41,7 @@ class ErrorPopup(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
 
         self._error_widget = QLabel("")
+        self._error_widget.setObjectName("validation_error_popup")
         self._error_widget.setSizePolicy(
             QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum
         )
@@ -57,12 +56,7 @@ class ErrorPopup(QWidget):
     def presentError(self, widget: QWidget, error: str) -> None:
         assert isinstance(widget, QWidget)
 
-        if is_dark_mode():
-            self._error_widget.setText(
-                self.darkmode_error_template % html.escape(error)
-            )
-        else:
-            self._error_widget.setText(self.error_template % html.escape(error))
+        self._error_widget.setText(self.error_template % html.escape(error))
 
         self.show()
 
@@ -78,9 +72,6 @@ class ErrorPopup(QWidget):
 
 
 class ValidationSupport(QObject):
-    ERROR_COLOR = QColor(255, 235, 235)
-    DARKMODE_ERROR_COLOR = QColor(176, 57, 64)
-
     WARNING = "warning"
     EXCLAMATION = "ide/small/exclamation"
 
