@@ -208,7 +208,7 @@ def run_server(
     connection_info = _create_connection_info(sock, authtoken, config.ssl_certfile)
     server = Server(config, json.dumps(connection_info))
 
-    logger = logging.getLogger("ert.shared.storage.info")
+    logger = logging.getLogger("ert.server.info")
     if args.verbose:
         handler = logging.StreamHandler(sys.stdout)
         handler.setLevel(logging.INFO)
@@ -253,7 +253,7 @@ def _join_terminate_thread(terminate_on_parent_death_thread: threading.Thread) -
     try:
         terminate_on_parent_death_thread.join()
     except ErtServerExit:
-        logger = logging.getLogger("ert.shared.storage.info")
+        logger = logging.getLogger("ert.server.info")
         logger.info(
             "Got ErtServerExit while joining terminate thread, "
             "as expected from ert_server_controller.py"
@@ -305,7 +305,7 @@ def main() -> None:
     setup_site_logging(logging.getLogger())
     terminate_on_parent_death_thread.start()
     with tracer.start_as_current_span("run_storage_server", ctx):
-        logger = logging.getLogger("ert.shared.storage.info")
+        logger = logging.getLogger("ert.server.info")
         try:
             logger.info(f"Starting ert server, parent pid {args.parent_pid}")
             run_server(args, debug=False, uvicorn_config=uvicorn_config)

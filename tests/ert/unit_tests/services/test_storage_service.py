@@ -319,7 +319,7 @@ def test_that_ert_server_writes_timestamped_log_file(use_tmpdir):
     # check for duplicated log entries
     assert (
         sum(
-            "[INFO] ert.shared.storage.info: Starting ert server" in e for e in contents
+            "[INFO] ert.server.info: Starting ert server" in e for e in contents
         )
         == 1
     ), "Found duplicated log entries"

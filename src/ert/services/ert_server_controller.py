@@ -237,7 +237,7 @@ class _Proc(threading.Thread):
 
     @property
     def logger(self) -> logging.Logger:
-        return logging.getLogger("ert.shared.storage")
+        return logging.getLogger("ert.server")
 
 
 _ERT_SERVER_CONNECTION_INFO_FILE = "ert_server_connection.json"
@@ -419,7 +419,7 @@ class ErtServerController:
 
     @property
     def logger(self) -> logging.Logger:
-        return logging.getLogger("ert.shared.storage")
+        return logging.getLogger("ert.server")
 
     def shutdown(self) -> int:
         """Shutdown the server."""
