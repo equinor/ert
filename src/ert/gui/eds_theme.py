@@ -10,7 +10,6 @@ from PyQt6.QtWidgets import QApplication
 
 from ert.gui import eds_colors
 from ert.gui.detect_mode import is_dark_mode
-from ert.gui.ertwidgets.suggestor import _colors as suggestor_colors
 
 
 def _colors(*modules: ModuleType) -> dict[str, str]:
@@ -24,7 +23,7 @@ def _colors(*modules: ModuleType) -> dict[str, str]:
 
 def theme_colors() -> dict[str, str]:
     """The colour tokens of the active (light or dark) EDS colour scheme."""
-    colors = _colors(eds_colors, suggestor_colors)
+    colors = _colors(eds_colors)
     if is_dark_mode():
         colors |= eds_colors.DARK_COLORS
     return colors

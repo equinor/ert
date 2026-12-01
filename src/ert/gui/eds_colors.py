@@ -27,6 +27,13 @@ TEXT_ON_MUTED_ACCENT = "#20474b"
 BACKGROUND_WARNING_MUTED = "#fff5e7"
 TEXT_ON_MUTED_WARNING = "#603204"
 
+BLUE_BACKGROUND = "#d5eaf4"
+BLUE_TEXT = "#045e8d"
+RED_BACKGROUND = "#ffd2d1"
+RED_TEXT = "#90042c"
+YELLOW_BACKGROUND = "#ffe7d6"
+YELLOW_TEXT = "#7f4600"
+
 # Name of the drop-down arrow that contrasts with the select background
 ARROW_DROP_DOWN_ICON = "arrow_drop_down.svg"
 
