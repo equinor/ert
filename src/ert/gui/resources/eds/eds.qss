@@ -353,3 +353,11 @@ QSplitter#run_dialog_splitter::handle {
     background: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 0,
         stop: 0.1 transparent, stop: 0.5 $DARK_GREY, stop: 0.9 transparent);
 }
+
+/* Warning banner */
+QLabel#enif_warning_panel {
+    background-color: $BACKGROUND_WARNING_MUTED;
+    color: $TEXT_ON_MUTED_WARNING;
+    border-radius: 4px;
+    padding: 8px;
+}
