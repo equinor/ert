@@ -383,3 +383,6 @@ QProgressBar#runpath_progress_bar::chunk {
     border-radius: 4px;
     background-color: $MEDIUM_GREEN;
 }
+
+/* Realization grid in the run dialog */
+QListView#realization_list_view { background-color: transparent; }

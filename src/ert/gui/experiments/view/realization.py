@@ -11,7 +11,7 @@ from PyQt6.QtCore import (
     Qt,
 )
 from PyQt6.QtCore import pyqtSignal as Signal
-from PyQt6.QtGui import QColor, QHelpEvent, QPainter, QPalette, QPen
+from PyQt6.QtGui import QColor, QHelpEvent, QPainter, QPen
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QListView,
@@ -55,10 +55,7 @@ class RealizationWidget(QWidget):
         self._real_view.setWrapping(True)
         self._real_view.setResizeMode(QListView.ResizeMode.Adjust)
         self._real_view.setUniformItemSizes(True)
-        self._real_view.setStyleSheet(
-            f"QListView {{ background-color: "
-            f"{self.palette().color(QPalette.ColorRole.Window).name()}; }}"
-        )
+        self._real_view.setObjectName("realization_list_view")
 
         self._real_view.clicked.connect(self._item_clicked)
 
