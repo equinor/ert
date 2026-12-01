@@ -323,3 +323,11 @@ QLabel#source_chip[source="selected_ensemble"] {
     background-color: $BACKGROUND_WARNING_MUTED;
     color: $TEXT_ON_MUTED_WARNING;
 }
+
+/* Run dialog */
+QSplitter#run_dialog_splitter::handle {
+    image: url(img:drag_handle.svg);
+    height: 13px;
+    background: qlineargradient(x1: 0, y1: 0, x2: 1, y2: 0,
+        stop: 0.1 transparent, stop: 0.5 $DARK_GREY, stop: 0.9 transparent);
+}
