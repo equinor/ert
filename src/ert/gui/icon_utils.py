@@ -60,7 +60,7 @@ class SvgIconEngine(QIconEngine):
         return SvgIconEngine(self._svg_bytes, self._color_provider, self._trailing_gap)
 
 
-def _read_svg(name: str) -> bytes:
+def read_svg(name: str) -> bytes:
     path = files("ert.gui").joinpath(f"resources/eds/icons/{name}")
     if not path.is_file():
         path = files("ert.gui").joinpath(f"resources/gui/img/{name}")
@@ -70,7 +70,7 @@ def _read_svg(name: str) -> bytes:
 def load_icon(name: str, color: str | None = None) -> QIcon:
     """Load an SVG icon tinted for the current colour theme."""
     color = color or ("white" if is_dark_mode() else "#3d3d3d")
-    return QIcon(SvgIconEngine(_read_svg(name), lambda _mode, _state: color))
+    return QIcon(SvgIconEngine(read_svg(name), lambda _mode, _state: color))
 
 
 def load_stateful_icon(
@@ -93,4 +93,4 @@ def load_stateful_icon(
             return disabled
         return active if state == QIcon.State.On else resting
 
-    return QIcon(SvgIconEngine(_read_svg(name), color_for, trailing_gap))
+    return QIcon(SvgIconEngine(read_svg(name), color_for, trailing_gap))

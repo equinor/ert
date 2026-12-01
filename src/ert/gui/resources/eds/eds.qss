@@ -331,3 +331,17 @@ QLabel#source_chip[source="selected_ensemble"] {
     background-color: $BACKGROUND_WARNING_MUTED;
     color: $TEXT_ON_MUTED_WARNING;
 }
+
+/* Suggestor messages */
+QWidget#suggestor_message {
+    border-radius: 4px;
+}
+QWidget#suggestor_message[kind="error"] {
+    background-color: $RED_BACKGROUND;
+}
+QWidget#suggestor_message[kind="warning"] {
+    background-color: $YELLOW_BACKGROUND;
+}
+QWidget#suggestor_message[kind="deprecation"] {
+    background-color: $BLUE_BACKGROUND;
+}
