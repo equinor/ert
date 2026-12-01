@@ -364,3 +364,14 @@ QLabel#combobox_item_description {
 }
 QLabel#combobox_item_label:disabled,
 QLabel#combobox_item_description:disabled { color: $DARK_GREY; }
+
+/* Runpath creation progress */
+QProgressBar#runpath_progress_bar {
+    border: none;
+    border-radius: 4px;
+    background-color: $HEAVY_GREY;
+}
+QProgressBar#runpath_progress_bar::chunk {
+    border-radius: 4px;
+    background-color: $MEDIUM_GREEN;
+}
