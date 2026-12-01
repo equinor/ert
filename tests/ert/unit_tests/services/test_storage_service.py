@@ -312,7 +312,7 @@ def test_storage_logging(use_tmpdir):
     ) as server:
         assert server.wait_until_ready(), "StorageService failed to start"
 
-    logfiles = list(Path().glob("api-log-storage*.txt"))
+    logfiles = list(Path().glob("ert-server-log*.txt"))
     assert len(logfiles) == 1, "Expected exactly one log file"
     contents = logfiles[0].read_text(encoding="utf-8").splitlines()
 
