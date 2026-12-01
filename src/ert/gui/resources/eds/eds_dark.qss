@@ -70,6 +70,34 @@ QTableWidget#update_strategy_summary_widget QComboBox QAbstractItemView {
     outline: none;
 }
 
+QFrame#side_frame {
+    background-color: $WHITE;
+    border-right: 2px solid $LIGHT_GREY;
+}
+
+/* Sidebar, mirrors the EDS SideBar.Link states */
+QFrame#side_frame QToolButton {
+    background-color: transparent;
+    color: $TEXT_DEFAULT;
+    border: 2px solid transparent;
+    border-bottom-color: $LIGHT_GREY;
+    border-radius: 0px;
+    padding-top: 5px;
+    padding-bottom: 10px;
+}
+QFrame#side_frame QToolButton:hover { background-color: $HEAVY_GREY; }
+QFrame#side_frame QToolButton:checked,
+QFrame#side_frame QToolButton:checked:hover {
+    background-color: $SELECTED_HIGHLIGHT;
+    color: $MEDIUM_GREEN;
+}
+QFrame#side_frame QToolButton:focus { border: 2px dashed $MEDIUM_GREEN; }
+QFrame#side_frame QToolButton:disabled {
+    background-color: $MEDIUM_GREY;
+    color: $DARK_GREY;
+}
+QFrame#side_frame QToolButton::menu-indicator { right: 10px; bottom: 5px; }
+
 /* Contained (primary) button */
 QToolButton#run_experiment {
     background-color: $MEDIUM_GREEN;

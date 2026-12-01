@@ -12,11 +12,9 @@ from PyQt6.QtCore import pyqtSlot as Slot
 from PyQt6.QtGui import (
     QAction,
     QCloseEvent,
-    QColor,
     QCursor,
     QIcon,
     QMouseEvent,
-    QPalette,
 )
 from PyQt6.QtWidgets import (
     QButtonGroup,
@@ -42,32 +40,11 @@ from ert.gui.tools.workflows import WorkflowsTool
 from ert.plugins import ErtRuntimePlugins
 from ert.trace import get_trace_id
 
-from .detect_mode import is_dark_mode
-from .eds_colors import DARK_GREY, MEDIUM_GREEN, TEXT_DEFAULT
+from .eds_theme import theme_colors
 from .experiments import ExperimentPanel, RunDialog
 from .icon_utils import load_stateful_icon
 
 logger = logging.getLogger(__name__)
-BUTTON_STYLE_SHEET: str = """
-    QToolButton {
-        border-radius: 10px;
-        background-color: rgba(255, 255, 255, 0);
-        padding-top: 5px;
-        padding-bottom: 10px;
-    }
-    QToolButton::menu-indicator {
-        right: 10px; bottom: 5px;
-    }
-"""
-
-BUTTON_STYLE_SHEET_DARK: str = (
-    BUTTON_STYLE_SHEET
-    + """
-    QToolButton:hover {background-color: rgba(20, 20, 20, 90);}
-    QToolButton:checked {background-color: rgba(20, 20, 20, 150);}
-    QToolButton:disabled {color: #738696;}
-    """
-)
 
 
 def _clicked_help_link(menu_label: str, link: str) -> None:
@@ -116,30 +93,11 @@ class ErtMainWindow(QMainWindow):
         self.button_group = QButtonGroup(self.side_frame)
         self._external_plot_windows: list[PlotWindow] = []
 
-        if is_dark_mode():
-            self.side_frame.setStyleSheet("background-color: rgb(64, 64, 64);")
-            logger.info("Running Ert with dark mode")
-        else:
-            palette = self.palette()
-            for role in (
-                QPalette.ColorRole.WindowText,
-                QPalette.ColorRole.Text,
-                QPalette.ColorRole.ButtonText,
-            ):
-                palette.setColor(QPalette.ColorGroup.Active, role, QColor(TEXT_DEFAULT))
-                palette.setColor(
-                    QPalette.ColorGroup.Inactive, role, QColor(TEXT_DEFAULT)
-                )
-                palette.setColor(QPalette.ColorGroup.Disabled, role, QColor(DARK_GREY))
-            self.setPalette(palette)
-            self.side_frame.setObjectName("side_frame")
-            logger.info("Running Ert with light mode")
+        self.side_frame.setObjectName("side_frame")
 
         self.vbox_layout = QVBoxLayout(self.side_frame)
-        if not is_dark_mode():
-            # EDS sidebar items span the full width with no gaps between them.
-            self.vbox_layout.setContentsMargins(0, 0, 2, 0)
-            self.vbox_layout.setSpacing(0)
+        self.vbox_layout.setContentsMargins(0, 0, 2, 0)
+        self.vbox_layout.setSpacing(0)
         self.side_frame.setLayout(self.vbox_layout)
 
         self.central_panels_map: dict[str, QWidget] = {}
@@ -334,12 +292,12 @@ class ErtMainWindow(QMainWindow):
 
     @staticmethod
     def _sidebar_icon(name: str) -> QIcon:
-        if is_dark_mode():
-            return load_stateful_icon(
-                name, resting="white", active="white", disabled="#738696"
-            )
+        colors = theme_colors()
         return load_stateful_icon(
-            name, resting=TEXT_DEFAULT, active=MEDIUM_GREEN, disabled=DARK_GREY
+            name,
+            resting=colors["TEXT_DEFAULT"],
+            active=colors["MEDIUM_GREEN"],
+            disabled=colors["DARK_GREY"],
         )
 
     def _add_sidebar_button(self, name: str, icon: QIcon) -> SidebarToolButton:
@@ -348,18 +306,9 @@ class ErtMainWindow(QMainWindow):
         button.setFixedSize(85, 95)
         button.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
 
-        if is_dark_mode():
-            button.setStyleSheet(BUTTON_STYLE_SHEET_DARK)
-        else:
-            # Only show the focus outline for keyboard focus, like :focus-visible.
-            button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-
-        if is_dark_mode():
-            pad = 45
-            icon_size = QSize(button.size().width() - pad, button.size().height() - pad)
-        else:
-            icon_size = QSize(32, 32)
-        button.setIconSize(icon_size)
+        # Only show the focus outline for keyboard focus, like :focus-visible.
+        button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        button.setIconSize(QSize(32, 32))
         button.setIcon(icon)
         button.setToolTip(name)
         objname = name.replace(" ", "_")
