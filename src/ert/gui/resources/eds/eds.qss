@@ -419,3 +419,17 @@ QLabel#parameters_title {
 QLabel#parameters_column_header {
     font-weight: bold;
 }
+
+/* Suggestor messages */
+QWidget#suggestor_message {
+    border-radius: 4px;
+}
+QWidget#suggestor_message[kind="error"] {
+    background-color: $RED_BACKGROUND;
+}
+QWidget#suggestor_message[kind="warning"] {
+    background-color: $YELLOW_BACKGROUND;
+}
+QWidget#suggestor_message[kind="deprecation"] {
+    background-color: $BLUE_BACKGROUND;
+}
