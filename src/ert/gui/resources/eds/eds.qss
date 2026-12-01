@@ -345,3 +345,28 @@ QWidget#suggestor_message[kind="warning"] {
 QWidget#suggestor_message[kind="deprecation"] {
     background-color: $BLUE_BACKGROUND;
 }
+
+/* Items in the experiment type drop-down */
+QLabel#combobox_group_title {
+    padding: 5px;
+    background: transparent;
+    font-style: italic;
+    font-size: 14px;
+}
+QWidget#combobox_item { background: transparent; }
+QLabel#combobox_item_label {
+    padding-top: 5px;
+    padding-left: 10px;
+    background: transparent;
+    font-weight: bold;
+    font-size: 13px;
+}
+QLabel#combobox_item_description {
+    padding-bottom: 10px;
+    padding-left: 15px;
+    background: transparent;
+    font-style: italic;
+    font-size: 12px;
+}
+QLabel#combobox_item_label:disabled,
+QLabel#combobox_item_description:disabled { color: $DARK_GREY; }
