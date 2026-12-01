@@ -386,3 +386,13 @@ QProgressBar#runpath_progress_bar::chunk {
 
 /* Realization grid in the run dialog */
 QListView#realization_list_view { background-color: transparent; }
+
+/* Disk usage bar, coloured by how full the disk is */
+QProgressBar#disk_space_bar {
+    border: 1px solid $HEAVY_GREY;
+    border-radius: 2px;
+    text-align: center;
+}
+QProgressBar#disk_space_bar::chunk { background-color: $SUCCESS_FILL; }
+QProgressBar#disk_space_bar[level="warning"]::chunk { background-color: $WARNING_FILL; }
+QProgressBar#disk_space_bar[level="critical"]::chunk { background-color: $DANGER_FILL; }

@@ -15,10 +15,6 @@ from PyQt6.QtWidgets import (
 
 from ert.shared.status.utils import byte_with_unit
 
-CRITICAL_RED = "#e74c3c"
-WARNING_YELLOW = "#f1c40f"
-NORMAL_GREEN = "#2ecc71"
-
 
 class MountType(Enum):
     RUNPATH = 1
@@ -57,6 +53,7 @@ class DiskSpaceWidget(QWidget):
         self.progress_bar.setTextVisible(True)
         self.progress_bar.setFixedWidth(100)
         self.progress_bar.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.progress_bar.setObjectName("disk_space_bar")
 
         mount_label = f"{mount_point.name.capitalize()}: {self.mount_path.resolve()}"
         self.progress_bar.setToolTip(mount_label)
@@ -80,24 +77,16 @@ class DiskSpaceWidget(QWidget):
             self.progress_bar.setValue(int(usage))
             self.progress_bar.setFormat(f"{usage:.1f}%")
 
-            color = NORMAL_GREEN
-
+            level = "normal"
             if usage >= 90:
-                color = CRITICAL_RED
+                level = "critical"
             elif usage >= 70:
-                color = WARNING_YELLOW
-
-            self.progress_bar.setStyleSheet(f"""
-                QProgressBar {{
-                    border: 1px solid #ccc;
-                    border-radius: 2px;
-                    text-align: center;
-                }}
-
-                QProgressBar::chunk {{
-                    background-color: {color};
-                }}
-            """)
+                level = "warning"
+            self.progress_bar.setProperty("level", level)
+            style = self.progress_bar.style()
+            assert style is not None
+            style.unpolish(self.progress_bar)
+            style.polish(self.progress_bar)
 
             self.space_left_label.setText(f"{space_left} free")
 
