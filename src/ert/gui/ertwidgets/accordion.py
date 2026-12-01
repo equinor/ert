@@ -10,8 +10,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from ert.gui.detect_mode import is_dark_mode
-from ert.gui.eds_colors import DARK_GREY, MEDIUM_GREEN
+from ert.gui.eds_theme import theme_colors
 from ert.gui.icon_utils import load_stateful_icon
 
 _ICON_SIZE = 24
@@ -49,19 +48,20 @@ class Accordion(QWidget):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
         )
         self.header.setIconSize(QSize(_ICON_SIZE + _EXTRA_ICON_GAP, _ICON_SIZE))
-        icon_color = "white" if is_dark_mode() else MEDIUM_GREEN
+        colors = theme_colors()
+        icon_color = colors["MEDIUM_GREEN"]
         self._expand_icon = load_stateful_icon(
             "chevron_down.svg",
             resting=icon_color,
             active=icon_color,
-            disabled=DARK_GREY,
+            disabled=colors["DARK_GREY"],
             trailing_gap=_EXTRA_ICON_GAP / _ICON_SIZE,
         )
         self._collapse_icon = load_stateful_icon(
             "chevron_up.svg",
             resting=icon_color,
             active=icon_color,
-            disabled=DARK_GREY,
+            disabled=colors["DARK_GREY"],
             trailing_gap=_EXTRA_ICON_GAP / _ICON_SIZE,
         )
 
