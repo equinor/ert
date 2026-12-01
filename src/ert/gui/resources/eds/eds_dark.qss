@@ -325,3 +325,6 @@ QProgressBar#runpath_progress_bar::chunk {
 /* Update progress bar, coloured by the outcome of the update */
 QProgressBar[state="finished"]::chunk { background: $MEDIUM_GREEN; }
 QProgressBar[state="failed"]::chunk { background: $RED_TEXT; }
+
+/* Realization grid in the run dialog */
+QListView#realization_list_view { background-color: transparent; }
