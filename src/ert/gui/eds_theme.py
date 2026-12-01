@@ -5,6 +5,7 @@ from string import Template
 from types import ModuleType
 
 from PyQt6.QtCore import QDir
+from PyQt6.QtGui import QColor, QPalette
 from PyQt6.QtWidgets import QApplication
 
 from ert.gui import eds_colors
@@ -21,15 +22,36 @@ def _colors(*modules: ModuleType) -> dict[str, str]:
     }
 
 
-def render_eds_stylesheet() -> str:
-    template = files("ert.gui").joinpath("resources/eds/eds.qss").read_text("utf-8")
+def theme_colors() -> dict[str, str]:
+    """The colour tokens of the active (light or dark) EDS colour scheme."""
     colors = _colors(eds_colors, suggestor_colors)
     if is_dark_mode():
         colors |= eds_colors.DARK_COLORS
-    return Template(template).substitute(colors)
+    return colors
+
+
+def render_eds_stylesheet() -> str:
+    template = files("ert.gui").joinpath("resources/eds/eds.qss").read_text("utf-8")
+    return Template(template).substitute(theme_colors())
+
+
+def _eds_palette(palette: QPalette) -> QPalette:
+    colors = theme_colors()
+    for role in (
+        QPalette.ColorRole.WindowText,
+        QPalette.ColorRole.Text,
+        QPalette.ColorRole.ButtonText,
+    ):
+        for group in (QPalette.ColorGroup.Active, QPalette.ColorGroup.Inactive):
+            palette.setColor(group, role, QColor(colors["TEXT_DEFAULT"]))
+        palette.setColor(
+            QPalette.ColorGroup.Disabled, role, QColor(colors["DARK_GREY"])
+        )
+    return palette
 
 
 def apply_eds_theme(app: QApplication) -> None:
     """Style the application like the Equinor Design System."""
     QDir.addSearchPath("img", str(files("ert.gui").joinpath("resources/eds/icons")))
+    app.setPalette(_eds_palette(app.palette()))
     app.setStyleSheet(render_eds_stylesheet())
