@@ -25,9 +25,7 @@ class CustomDateEdit(QWidget):
         self._calendar_button.setFixedSize(26, 26)
         self._calendar_button.setAutoRaise(True)
         self._calendar_button.setIcon(load_icon("calendar_date_range.svg"))
-        self._calendar_button.setStyleSheet(
-            "QToolButton::menu-indicator { image: none; }"
-        )
+        self._calendar_button.setObjectName("calendar_button")
 
         tool_menu = QMenu(self._calendar_button)
         self._calendar_widget = QCalendarWidget(tool_menu)

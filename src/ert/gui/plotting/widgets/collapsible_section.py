@@ -15,11 +15,7 @@ class CollapsibleSection(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
 
         self._toggle_button = QToolButton()
-        self._toggle_button.setStyleSheet(
-            "QToolButton { border: none; text-align: left; padding: 4px 2px;"
-            " font-style: italic; }"
-            "QToolButton:hover { background-color: rgba(128, 128, 128, 40); }"
-        )
+        self._toggle_button.setObjectName("collapsible_section_toggle")
         self._toggle_button.setToolButtonStyle(
             Qt.ToolButtonStyle.ToolButtonTextBesideIcon
         )

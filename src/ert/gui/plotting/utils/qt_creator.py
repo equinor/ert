@@ -26,7 +26,7 @@ def create_group_layout(widgets: list[QWidget] | None = None) -> QVBoxLayout:
 
 def create_group_box(title: str, layout: QVBoxLayout) -> QGroupBox:
     group_box = QGroupBox(title)
-    group_box.setStyleSheet("QGroupBox { font-style: italic; }")
+    group_box.setObjectName("plot_group_box")
     group_box.setLayout(layout)
     return group_box
 

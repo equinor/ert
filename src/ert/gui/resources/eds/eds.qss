@@ -429,3 +429,28 @@ QWidget#suggestor_message[kind="warning"] {
 QWidget#suggestor_message[kind="deprecation"] {
     background-color: $BLUE_BACKGROUND;
 }
+
+/* Plotting */
+QGroupBox#plot_group_box {
+    font-style: italic;
+    background-color: transparent;
+    border: 1px solid $HEAVY_GREY;
+    margin-top: 1ex;
+    padding-top: 2ex;
+}
+QGroupBox#plot_group_box::title {
+    subcontrol-origin: margin;
+    left: 8px;
+}
+QToolButton#collapsible_section_toggle {
+    border: none;
+    text-align: left;
+    padding: 4px 2px;
+    font-style: italic;
+}
+QToolButton#collapsible_section_toggle:hover {
+    background-color: $HEAVY_GREY;
+}
+QToolButton#calendar_button::menu-indicator {
+    image: none;
+}
