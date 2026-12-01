@@ -67,15 +67,6 @@ class EnsembleInformationFilterPanel(ExperimentConfigPanel):
             warning_label.setObjectName("enif_warning_panel")
             warning_label.setWordWrap(True)
             warning_label.setTextFormat(Qt.TextFormat.RichText)
-            warning_label.setStyleSheet(
-                "QLabel#enif_warning_panel {"
-                " background-color: #fff3cd;"
-                " color: #664d03;"
-                " border: 1px solid #ffe69c;"
-                " border-radius: 4px;"
-                " padding: 8px;"
-                "}"
-            )
             layout.addRow(warning_label)
 
         self._experiment_name_field = create_experiment_name_field(
