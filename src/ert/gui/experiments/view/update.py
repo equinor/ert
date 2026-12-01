@@ -8,7 +8,7 @@ from typing import override
 import humanize
 from PyQt6.QtCore import Qt
 from PyQt6.QtCore import pyqtSlot as Slot
-from PyQt6.QtGui import QColor, QKeyEvent, QKeySequence
+from PyQt6.QtGui import QKeyEvent, QKeySequence
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -30,7 +30,6 @@ from PyQt6.QtWidgets import (
 
 from ert.analysis.event import DataSection
 from ert.analysis.snapshots import ObservationStatus
-from ert.ensemble_evaluator import state
 from ert.run_models import (
     RunModelEvent,
     RunModelStatusEvent,
@@ -248,6 +247,13 @@ class UpdateWidget(QWidget):
     ) -> None:
         self._insert_table_tab("Report", data, ReportLogTable)
 
+    def _set_progress_state(self, progress_state: str) -> None:
+        self._progress_bar.setProperty("state", progress_state)
+        style = self._progress_bar.style()
+        assert style is not None
+        style.unpolish(self._progress_bar)
+        style.polish(self._progress_bar)
+
     @Slot(RunModelUpdateBeginEvent)
     def begin(self, event: RunModelUpdateBeginEvent) -> None:
         self._start_time = time.perf_counter()
@@ -258,10 +264,7 @@ class UpdateWidget(QWidget):
         self._progress_msg.setText(
             f"Update completed ({humanize.precisedelta(seconds_spent)})"
         )
-        self._progress_bar.setStyleSheet(
-            f"QProgressBar::chunk {{ background: "
-            f"{QColor(*state.COLOR_FINISHED).name()}; }}"
-        )
+        self._set_progress_state("finished")
         self._progress_bar.setMinimum(0)
         self._progress_bar.setMaximum(1)
         self._progress_bar.setValue(1)
@@ -292,10 +295,7 @@ class UpdateWidget(QWidget):
         self._progress_msg.setText(
             f"Update failed ({humanize.precisedelta(seconds_spent)})"
         )
-        self._progress_bar.setStyleSheet(
-            f"QProgressBar::chunk {{ "
-            f"background: {QColor(*state.COLOR_FAILED).name()}; }}"
-        )
+        self._set_progress_state("failed")
         self._progress_bar.setMinimum(0)
         self._progress_bar.setMaximum(1)
         self._progress_bar.setValue(1)

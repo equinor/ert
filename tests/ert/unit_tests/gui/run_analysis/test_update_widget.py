@@ -1,3 +1,4 @@
+from unittest.mock import MagicMock
 from uuid import uuid4
 
 import numpy as np
@@ -35,6 +36,17 @@ def test_update_widget(qtbot: QtBot):
     assert table is not None
     assert (table.columnCount(), table.rowCount()) == (2, 2)
     assert table.item(1, 1).text() == "4"
+
+
+def test_that_progress_bar_state_is_finished_when_update_ends(qtbot: QtBot):
+    widget = UpdateWidget(0)
+    qtbot.addWidget(widget)
+    widget.begin(MagicMock())
+    widget._insert_report_tab = MagicMock()
+
+    widget.end(MagicMock())
+
+    assert widget._progress_bar.property("state") == "finished"
 
 
 @pytest.mark.parametrize(
