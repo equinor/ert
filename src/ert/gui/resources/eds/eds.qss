@@ -397,3 +397,13 @@ QLabel#combobox_item_description {
 }
 QLabel#combobox_item_label:disabled,
 QLabel#combobox_item_description:disabled { color: $DARK_GREY; }
+
+/* Validation */
+QTextEdit[invalid="true"], QLineEdit[invalid="true"] {
+    background-color: $RED_BACKGROUND;
+    border: 1px solid $RED_TEXT;
+}
+QLabel#validation_error_popup {
+    background-color: $RED_BACKGROUND;
+    border: 1px solid $RED_TEXT;
+}
