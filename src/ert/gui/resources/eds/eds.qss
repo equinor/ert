@@ -396,3 +396,13 @@ QProgressBar#disk_space_bar {
 QProgressBar#disk_space_bar::chunk { background-color: $SUCCESS_FILL; }
 QProgressBar#disk_space_bar[level="warning"]::chunk { background-color: $WARNING_FILL; }
 QProgressBar#disk_space_bar[level="critical"]::chunk { background-color: $DANGER_FILL; }
+
+/* Validation */
+QTextEdit[invalid="true"], QLineEdit[invalid="true"] {
+    background-color: $RED_BACKGROUND;
+    border: 1px solid $RED_TEXT;
+}
+QLabel#validation_error_popup {
+    background-color: $RED_BACKGROUND;
+    border: 1px solid $RED_TEXT;
+}
