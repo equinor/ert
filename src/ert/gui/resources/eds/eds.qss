@@ -383,3 +383,7 @@ QProgressBar#runpath_progress_bar::chunk {
     border-radius: 4px;
     background-color: $MEDIUM_GREEN;
 }
+
+/* Update progress bar, coloured by the outcome of the update */
+QProgressBar[state="finished"]::chunk { background: $MEDIUM_GREEN; }
+QProgressBar[state="failed"]::chunk { background: $RED_TEXT; }
