@@ -144,7 +144,7 @@ class ParametersSummary(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.title = QLabel()
-        self.title.setStyleSheet("font-size: 16px; font-weight: bold;")
+        self.title.setObjectName("parameters_title")
         layout.addWidget(self.title)
         # 8px is the EDS small spacing.
         layout.addSpacing(8)
@@ -161,7 +161,7 @@ class ParametersSummary(QWidget):
         ):
             column = QVBoxLayout()
             label = QLabel(header)
-            label.setStyleSheet("font-weight: bold;")
+            label.setObjectName("parameters_column_header")
             column.addWidget(label)
             column.addWidget(tree, 1)
             columns.addLayout(column)

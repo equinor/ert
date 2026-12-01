@@ -406,3 +406,12 @@ QLabel#validation_error_popup {
     background-color: $RED_BACKGROUND;
     border: 1px solid $RED_TEXT;
 }
+
+/* Parameters summary */
+QLabel#parameters_title {
+    font-size: 16px;
+    font-weight: bold;
+}
+QLabel#parameters_column_header {
+    font-weight: bold;
+}
