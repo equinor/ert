@@ -18,6 +18,7 @@ from ert.gui.ertwidgets import ErtSummary, ParametersSummary
 from ert.gui.ertwidgets.card import Card
 from ert.gui.ertwidgets.chip import DataSource, SourceChip
 from ert.gui.ertwidgets.models.ertsummary import ObservationCount
+from ert.gui.ertwidgets.parameterviewer import parameter_count
 from ert.gui.experiments._design_matrix_panel import DesignMatrixPanel
 
 if TYPE_CHECKING:
@@ -226,13 +227,15 @@ class SummaryPanel(QFrame):
         observations = summary.getObservations()
         observations_count = sum(e["count"] for e in observations)
 
-        _, _, parameter_count = summary.get_parameters()
+        number_of_parameters = parameter_count(
+            self.config.parameter_configurations_with_design_matrix
+        )
 
         logger.info(
             f"Experiment summary:\n"
             f"Runmodel: {run_model}\n"
             f"Realizations: {num_realizations}\n"
-            f"Parameters: {parameter_count}\n"
+            f"Parameters: {number_of_parameters}\n"
             f"Observations: {observations_count}"
         )
 
