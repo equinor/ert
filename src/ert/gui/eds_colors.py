@@ -24,6 +24,11 @@ FOCUS = "#5cade5"
 # background.non-interactive.accent-muted, text.on-muted.accent
 BACKGROUND_ACCENT_MUTED = "#eefbfd"
 TEXT_ON_MUTED_ACCENT = "#20474b"
+# Mid-tone fills for status bars that carry text, from the EDS
+# success, warning and danger scales
+SUCCESS_FILL = "#85dd80"
+WARNING_FILL = "#ffa955"
+DANGER_FILL = "#ff8086"
 BACKGROUND_WARNING_MUTED = "#fff5e7"
 TEXT_ON_MUTED_WARNING = "#603204"
 
@@ -53,6 +58,9 @@ DARK_COLORS = {
     "FOCUS": "#2d8bc5",
     "BACKGROUND_ACCENT_MUTED": "#171a1a",
     "TEXT_ON_MUTED_ACCENT": "#d7fafd",
+    "SUCCESS_FILL": "#227e22",
+    "WARNING_FILL": "#a64c00",
+    "DANGER_FILL": "#c6002d",
     "BACKGROUND_WARNING_MUTED": "#1d1916",
     "TEXT_ON_MUTED_WARNING": "#ffe7c3",
     "BLUE_BACKGROUND": "#171a1c",
