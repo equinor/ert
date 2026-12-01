@@ -8,10 +8,9 @@ from typing import TYPE_CHECKING
 from PyQt6.QtCore import QSize
 from PyQt6.QtWidgets import QFileDialog, QHBoxLayout, QLineEdit, QToolButton, QWidget
 
-from ert.gui.detect_mode import is_dark_mode
 from ert.gui.icon_utils import load_icon
 
-from .validationsupport import ValidationSupport
+from .validationsupport import ValidationSupport, set_invalid
 
 if TYPE_CHECKING:
     from .models.path_model import PathModel
@@ -49,10 +48,6 @@ class PathChooser(QWidget):
         dialog_button.setIconSize(QSize(16, 16))
         dialog_button.clicked.connect(self.selectPath)
         layout.addWidget(dialog_button)
-
-        self.valid_color = self._path_line.palette().color(
-            self._path_line.backgroundRole()
-        )
 
         self._path_line.setText(str(Path.cwd()))
         self._editing = False
@@ -105,26 +100,13 @@ class PathChooser(QWidget):
 
     def validatePath(self) -> None:
         """Called whenever the path is modified"""
-        palette = self._path_line.palette()
-
         valid, message = self.isPathValid(self.getPath())
 
         validity_type = ValidationSupport.WARNING
 
-        if is_dark_mode():
-            color = (
-                ValidationSupport.DARKMODE_ERROR_COLOR
-                if not valid
-                else self.valid_color
-            )
-        else:
-            color = ValidationSupport.ERROR_COLOR if not valid else self.valid_color
-
         self._validation_support.setValidationMessage(message, validity_type)
         self._path_line.setToolTip(message)
-        palette.setColor(self._path_line.backgroundRole(), color)
-
-        self._path_line.setPalette(palette)
+        set_invalid(self._path_line, not valid)
 
     def getPath(self) -> str:
         """Returns the path"""
