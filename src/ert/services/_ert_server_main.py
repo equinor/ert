@@ -27,7 +27,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from uvicorn.supervisors import ChangeReload
 
-from ert.logging import STORAGE_LOG_CONFIG
+from ert.logging import ERT_SERVER_LOG_CONFIG
 from ert.plugins import setup_site_logging
 from ert.services import ErtServerExit, raise_ert_server_exit_on_signal
 from ert.shared import __file__ as ert_shared_path
@@ -276,7 +276,7 @@ def main() -> None:
     }
 
     logging_conf = yaml.safe_load(
-        Path(args.logging_config or STORAGE_LOG_CONFIG).read_text(encoding="utf-8")
+        Path(args.logging_config or ERT_SERVER_LOG_CONFIG).read_text(encoding="utf-8")
     )
     logging.config.dictConfig(logging_conf)
     config_args.update(log_config=logging_conf)

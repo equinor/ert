@@ -158,7 +158,7 @@ platforms = ["all"]
 ert = [
     "gui/resources/**/*",
     "logging/logger.conf",
-    "logging/storage_log.conf",
+    "logging/ert_server_log.conf",
     "resources/**/*",
 ]
 everest = ["data/**/*", "*.tmpl", "everserver/jobs/everserver"]
@@ -347,7 +347,7 @@ ignore-names-in-files = [
     # lark calls transformer methods by grammar rule name
     "src/ert/config/parsing/lark_parser.py",
     "src/ert/config/parsing/observations_parser.py",
-    # referenced from logger.conf and storage_log.conf
+    # referenced from logger.conf and ert_server_log.conf
     "src/ert/logging/__init__.py",
 ]
 ignore-names = [

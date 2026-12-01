@@ -45,16 +45,16 @@ def test_create_connection_string(monkeypatch):
 
 
 @pytest.mark.slow
-def test_that_storage_log_config_keeps_loggers_created_before_it_is_applied(
+def test_that_ert_server_log_config_keeps_loggers_created_before_it_is_applied(
     use_tmpdir, monkeypatch
 ):
     monkeypatch.delenv("ERT_LOG_DIR", raising=False)
     script = (
         "import logging, logging.config, yaml\n"
-        "from ert.logging import STORAGE_LOG_CONFIG\n"
+        "from ert.logging import ERT_SERVER_LOG_CONFIG\n"
         "logger = logging.getLogger('ert.storage.local_storage')\n"
         "logging.config.dictConfig("
-        "yaml.safe_load(STORAGE_LOG_CONFIG.read_text(encoding='utf-8')))\n"
+        "yaml.safe_load(ERT_SERVER_LOG_CONFIG.read_text(encoding='utf-8')))\n"
         "print(logger.disabled)\n"
     )
     result = subprocess.run(
@@ -299,7 +299,7 @@ def test_that_server_lock_file_is_deleted_when_the_server_fails_to_start(
 
 
 @pytest.mark.slow
-def test_storage_logging(use_tmpdir):
+def test_that_ert_server_writes_timestamped_log_file(use_tmpdir):
     """
     This is a regression test for a bug where the storage service
     would log everything twice
