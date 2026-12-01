@@ -42,17 +42,7 @@ class RunpathProgressWidget(QWidget):
         self._bar.setValue(0)
         self._bar.setTextVisible(False)
         self._bar.setFixedHeight(8)
-        self._bar.setStyleSheet("""
-            QProgressBar {
-                border: none;
-                border-radius: 4px;
-                background-color: rgba(128, 128, 128, 0.2);
-            }
-            QProgressBar::chunk {
-                border-radius: 4px;
-                background-color: #43A047;
-            }
-        """)
+        self._bar.setObjectName("runpath_progress_bar")
 
         spinner_row = QHBoxLayout()
         spinner_row.setSpacing(6)

@@ -354,6 +354,17 @@ QSplitter#run_dialog_splitter::handle {
         stop: 0.1 transparent, stop: 0.5 $DARK_GREY, stop: 0.9 transparent);
 }
 
+/* Runpath creation progress */
+QProgressBar#runpath_progress_bar {
+    border: none;
+    border-radius: 4px;
+    background-color: $HEAVY_GREY;
+}
+QProgressBar#runpath_progress_bar::chunk {
+    border-radius: 4px;
+    background-color: $MEDIUM_GREEN;
+}
+
 /* Warning banner */
 QLabel#enif_warning_panel {
     background-color: $BACKGROUND_WARNING_MUTED;
