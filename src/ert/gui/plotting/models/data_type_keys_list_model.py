@@ -4,7 +4,8 @@ from typing import Any, overload, override
 from PyQt6.QtCore import QAbstractItemModel, QModelIndex, QObject, Qt
 from PyQt6.QtGui import QColor, QFont
 
-from ert.gui.detect_mode import is_dark_mode
+from ert.gui import eds_colors
+from ert.gui.eds_theme import theme_colors
 from ert.gui.icon_utils import load_icon
 from ert.gui.plotting.plot_api import PlotApiKeyDefinition
 
@@ -72,23 +73,15 @@ class DataTypeKeysListModel(QAbstractItemModel):
                     font.setBold(True)
                     return font
                 if role == Qt.ItemDataRole.ForegroundRole:
-                    return (
-                        QColor(Qt.GlobalColor.white)
-                        if is_dark_mode()
-                        else QColor(Qt.GlobalColor.black)
-                    )
+                    return QColor(theme_colors()["TEXT_DEFAULT"])
                 return None
 
             if role == Qt.ItemDataRole.DisplayRole:
                 return item.key
             if role == Qt.ItemDataRole.BackgroundRole and item.observations:
                 return self.HAS_OBSERVATIONS
-            if (
-                role == Qt.ItemDataRole.ForegroundRole
-                and item.observations
-                and is_dark_mode()
-            ):
-                return QColor(Qt.GlobalColor.black)
+            if role == Qt.ItemDataRole.ForegroundRole and item.observations:
+                return QColor(eds_colors.TEXT_DEFAULT)
 
         return None
 
