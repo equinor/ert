@@ -532,6 +532,48 @@ def test_that_parameters_analysis_set_var_sets_strategy_per_parameter_type():
     assert all(isinstance(key, ParameterType) for key in strategies)
 
 
+def test_that_legacy_localization_true_selects_adaptive_strategies_and_warns():
+    with pytest.warns(ConfigWarning, match="LOCALIZATION has been removed") as warnings:
+        analysis_config = AnalysisConfig.from_dict(
+            {
+                ConfigKeys.ANALYSIS_SET_VAR: [
+                    ["STD_ENKF", "LOCALIZATION", "TRUE"],
+                ],
+            }
+        )
+
+    assert warnings[0].message.info.is_deprecation
+    assert analysis_config.parameter_type_update_strategies == {
+        ParameterType.FIELD: LocalizationType.ADAPTIVE,
+        ParameterType.SURFACE: LocalizationType.ADAPTIVE,
+        ParameterType.GEN_KW: LocalizationType.ADAPTIVE,
+    }
+
+
+def test_that_legacy_localization_false_selects_no_strategies_or_warning(recwarn):
+    analysis_config = AnalysisConfig.from_dict(
+        {
+            ConfigKeys.ANALYSIS_SET_VAR: [
+                ["STD_ENKF", "LOCALIZATION", "FALSE"],
+            ],
+        }
+    )
+
+    assert analysis_config.parameter_type_update_strategies == {}
+    assert len(recwarn) == 0
+
+
+def test_that_invalid_legacy_localization_value_raises_validation_error():
+    with pytest.raises(ConfigValidationError, match="Invalid LOCALIZATION value"):
+        AnalysisConfig.from_dict(
+            {
+                ConfigKeys.ANALYSIS_SET_VAR: [
+                    ["STD_ENKF", "LOCALIZATION", "INVALID"],
+                ],
+            }
+        )
+
+
 @pytest.mark.parametrize(
     ("parameter_type", "localization_type"),
     [(ParameterType.GEN_KW, LocalizationType.DISTANCE)],
