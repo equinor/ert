@@ -1,7 +1,7 @@
 import pytest
 from PyQt6.QtGui import QIcon
 
-from ert.gui import main_window
+from ert.gui import eds_theme
 from ert.gui.main_window import ErtMainWindow
 
 DISABLED_DARK = "#738696"
@@ -21,7 +21,7 @@ def _opaque_colors(icon: QIcon, mode: QIcon.Mode) -> set[str]:
 def test_that_disabled_sidebar_icon_in_dark_mode_uses_the_eds_disabled_color(
     monkeypatch,
 ):
-    monkeypatch.setattr(main_window, "is_dark_mode", lambda: True)
+    monkeypatch.setattr(eds_theme, "is_dark_mode", lambda: True)
     icon = ErtMainWindow._sidebar_icon("in_progress.svg")
 
     assert _opaque_colors(icon, QIcon.Mode.Disabled) == {DISABLED_DARK}
