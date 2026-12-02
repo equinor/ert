@@ -70,7 +70,7 @@ class ConditionalAxisFormatter(mticker.Formatter):
 class PlotTools:
     @staticmethod
     def show_no_data(axes: Axes, message: str) -> None:
-        axes.text(0.5, 0.5, message, ha="center", va="center")
+        axes.text(0.5, 0.5, message, ha="center", va="center", transform=axes.transAxes)
         axes.set_axis_off()
 
     @staticmethod
