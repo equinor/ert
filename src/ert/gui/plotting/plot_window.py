@@ -173,7 +173,6 @@ class PlotWindow(QMainWindow):
         self.setMinimumHeight(650)
         self.setWindowTitle(f"Plotting - {config_file}")
         self.activateWindow()
-        self._preferred_ensemble_x_axis_format = PlotContext.INDEX_AXIS
         self._api = PlotApi(ens_path)
 
         self.local_version = get_storage_api_version()
@@ -421,9 +420,6 @@ class PlotWindow(QMainWindow):
         )
         current_widget._canvas.draw()
 
-    def get_plot_api_version(self) -> str:
-        return self._api.api_version
-
     def _apply_ensemble_selection_policy_for_tab(self, tab_name: str) -> None:
         if not self.is_everest:
             if tab_name in {MAPS, WATERFALL}:
@@ -619,7 +615,6 @@ class PlotWindow(QMainWindow):
                         log_scale_valid_values = False
                         break
 
-            plot_widget._log_scale_valid_values = log_scale_valid_values
             observations = pd.DataFrame()
             if key_def.observations and selected_ensembles:
                 try:
@@ -771,13 +766,6 @@ class PlotWindow(QMainWindow):
 
             if key_def.response is not None and key_def.response.type == "seismic":
                 plot_context.deactivate_date_support()
-
-            for untransposed_data in ensemble_to_data_map.values():
-                data = untransposed_data.T
-
-                if not data.empty and data.index.inferred_type == "datetime64":
-                    self._preferred_ensemble_x_axis_format = PlotContext.DATE_AXIS
-                    break
 
             plot_widget.update_plot(
                 plot_context,
