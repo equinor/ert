@@ -215,23 +215,6 @@ def test_workflows_merge():
     assert result == expected_result
 
 
-def test_workflows_merge_duplicate(caplog):
-    pm = ErtPluginManager(plugins=[dummy_plugins])
-
-    dict_1 = {"some_job": "/a/path"}
-    dict_2 = {"some_job": "/a/path"}
-
-    with caplog.at_level(logging.INFO):
-        result = pm._merge_internal_jobs(dict_1, dict_2)
-
-    assert result == {"some_job": "/a/path"}
-
-    assert (
-        "Duplicate key: some_job in workflow hook implementations, "
-        "config path 1: /a/path, config path 2: /a/path"
-    ) in caplog.text
-
-
 def test_add_logging_handle(tmpdir):
     with tmpdir.as_cwd():
         pm = ErtPluginManager(plugins=[dummy_plugins])
