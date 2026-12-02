@@ -190,10 +190,6 @@ class ErtClient:
     def conn_info(self) -> ErtClientConnectionInfo:
         return self._client.conn_info
 
-    def clear_cache(self) -> None:
-        with self._cache_lock:
-            self._cache.clear()
-
     # <-------------- General ------------------->
 
     def server_is_running(self, *, timeout: float | None = None) -> bool:

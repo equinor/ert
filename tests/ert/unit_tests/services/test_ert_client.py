@@ -280,15 +280,6 @@ def test_that_ert_response_observations_always_reach_the_server(api, client):
     assert client.count_requests("/ensembles/ens_1/response") == 3
 
 
-def test_that_clear_cache_makes_the_next_call_refetch(api, client):
-    api.gradient("1", "2")  # Add to cache
-    api.gradient("1", "2")  # Cache hit, request is never made
-    api.clear_cache()  # Cache cleared
-    api.gradient("1", "2")  # Cache miss, request is made again
-
-    assert client.count_requests("/ensembles/1/gradients/") == 2
-
-
 def test_that_least_recently_used_entries_are_evicted_beyond_cache_size(client):
     api = ErtClient(client, cache_size=2)
 
