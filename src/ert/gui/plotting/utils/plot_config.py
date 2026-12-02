@@ -57,10 +57,6 @@ class PlotConfig:
         self._distribution_style = PlotStyle(
             name="Distribution", line_style="", marker="o", alpha=0.5, size=10.0
         )
-        self._distribution_line_style = PlotStyle(
-            name="Distribution lines", line_style="-", alpha=0.25, width=1.0
-        )
-        self._distribution_line_style.set_enabled(False)
         self._current_color: tuple[str, float] | None = None
 
         self._legend_enabled = True
@@ -194,12 +190,6 @@ class PlotConfig:
     def is_legend_enabled(self) -> bool:
         return self._legend_enabled
 
-    def is_distribution_line_enabled(self) -> bool:
-        return self._distribution_line_style.is_enabled()
-
-    def set_distribution_line_enabled(self, enabled: bool) -> None:
-        self._distribution_line_style.set_enabled(enabled)
-
     def set_standard_deviation_factor(self, value: int) -> None:
         self._std_dev_factor = value
 
@@ -215,13 +205,6 @@ class PlotConfig:
     def set_grid_enabled(self, enabled: bool) -> None:
         self._grid_enabled = enabled
 
-    def set_statistics_style(self, statistic: str, style: PlotStyle) -> None:
-        statistics_style = self._statistics_style[statistic]
-        statistics_style.line_style = style.line_style
-        statistics_style.marker = style.marker
-        statistics_style.width = style.width
-        statistics_style.size = style.size
-
     def get_statistics_style(self, statistic: str) -> PlotStyle:
         style = self._statistics_style[statistic]
         copy_style = PlotStyle(style.name)
@@ -231,63 +214,3 @@ class PlotConfig:
 
     def set_observations_color(self, color_tuple: tuple[str, float]) -> None:
         self._observations_style.color, self._observations_style.alpha = color_tuple
-
-    def set_default_style(self, style: PlotStyle) -> None:
-        self._default_style.line_style = style.line_style
-        self._default_style.marker = style.marker
-        self._default_style.width = style.width
-        self._default_style.size = style.size
-
-    def copy_config_from(self, other: PlotConfig) -> None:
-        self._default_style.copy_style_from(
-            other._default_style, copy_enabled_state=True
-        )
-        self._history_style.copy_style_from(
-            other._history_style, copy_enabled_state=True
-        )
-        self._histogram_style.copy_style_from(
-            other._histogram_style, copy_enabled_state=True
-        )
-        self._observations_style.copy_style_from(
-            other._observations_style, copy_enabled_state=True
-        )
-        self._distribution_style.copy_style_from(
-            other._distribution_style, copy_enabled_state=True
-        )
-        self._distribution_line_style.copy_style_from(
-            other._distribution_line_style, copy_enabled_state=True
-        )
-
-        self._statistics_style["mean"].copy_style_from(
-            other._statistics_style["mean"], copy_enabled_state=True
-        )
-        self._statistics_style["p50"].copy_style_from(
-            other._statistics_style["p50"], copy_enabled_state=True
-        )
-        self._statistics_style["min-max"].copy_style_from(
-            other._statistics_style["min-max"], copy_enabled_state=True
-        )
-        self._statistics_style["p10-p90"].copy_style_from(
-            other._statistics_style["p10-p90"], copy_enabled_state=True
-        )
-        self._statistics_style["p33-p67"].copy_style_from(
-            other._statistics_style["p33-p67"], copy_enabled_state=True
-        )
-        self._statistics_style["std"].copy_style_from(
-            other._statistics_style["std"], copy_enabled_state=True
-        )
-
-        self._std_dev_factor = other._std_dev_factor
-        self._legend_enabled = other._legend_enabled
-        self._grid_enabled = other._grid_enabled
-
-        self.set_line_color_cycle(other._line_color_cycle_colors)
-
-        self._legend_items = other._legend_items[:]
-        self._legend_labels = other._legend_labels[:]
-
-        self._x_label = other._x_label
-        self._y_label = other._y_label
-
-        if other._title is not None:
-            self._title = other._title
