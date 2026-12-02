@@ -42,6 +42,7 @@ in errors during validation of the configuration:
 - Missing or invalid values in the design matrix
   (see :ref:`accepted cell values <design_matrix_cell_values>`)
 - Duplicate parameter names in the design matrix
+- Parameter names containing whitespace in the design or default sheet
 - Design sheet is empty
 - REAL column must only contain unique, positive integers
 

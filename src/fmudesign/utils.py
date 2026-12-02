@@ -53,6 +53,7 @@ def read_default_values(
     defaults: dict[str, str | float | int | bool] = {}
     empty_cells: list[str] = []
     duplicate_names: set[str] = set()
+    whitespace_names: set[str] = set()
     for row_number, row in enumerate(
         rows[int(has_header) :], start=1 + int(has_header)
     ):
@@ -73,6 +74,8 @@ def read_default_values(
             if str(cell).lower() in DISALLOWED_CELL_VALUES
             or (isinstance(cell, float) and not math.isfinite(cell))
         )
+        if any(char.isspace() for char in name):
+            whitespace_names.add(f"'{name}'")
         if name in defaults:
             duplicate_names.add(name)
         defaults[name] = value
@@ -81,6 +84,11 @@ def read_default_values(
         raise ValueError(
             "Default sheet contains empty cells or cells with a "
             f"disallowed value {empty_cells}"
+        )
+    if whitespace_names:
+        raise ValueError(
+            f"Default sheet '{sheet_name}' contains parameter names with "
+            f"whitespace: {', '.join(sorted(whitespace_names))}"
         )
     if duplicate_names:
         raise ValueError(
