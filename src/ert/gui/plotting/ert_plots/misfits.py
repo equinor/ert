@@ -25,6 +25,13 @@ UPPER_PERCENTILE_FOR_WHISKERS = 95
 LOWER_PERCENTILE_FOR_WHISKERS = 5
 
 
+def add_signed_misfit(df: pl.DataFrame) -> pl.DataFrame:
+    residual = pl.col("response") - pl.col("observation")
+    return df.with_columns(
+        (residual.sign() * (residual / pl.col("error")).pow(2)).alias("misfit")
+    )
+
+
 def wide_pandas_to_long_polars_with_misfits(
     ensemble_to_data_map: dict[tuple[str, str], pd.DataFrame],
     observation_data: pd.DataFrame,
@@ -58,16 +65,7 @@ def wide_pandas_to_long_polars_with_misfits(
             )
             .with_columns(key_index_with_correct_dtype)
             .join(obs_df, on="key_index", how="inner")
-            .with_columns(
-                (pl.col("response") - pl.col("observation")).alias("residual")
-            )
-            .with_columns(
-                (
-                    pl.col("residual").sign()
-                    * (pl.col("residual") / pl.col("error")).pow(2)
-                ).alias("misfit")
-            )
-            .drop("residual")
+            .pipe(add_signed_misfit)
         )
         for ens_key, df in ensemble_to_data_map.items()
     }
