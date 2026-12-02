@@ -5,7 +5,6 @@ from logging import Logger
 
 from PyQt6.QtWidgets import (
     QCheckBox,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QSpinBox,
@@ -22,13 +21,6 @@ def create_group_layout(widgets: list[QWidget] | None = None) -> QVBoxLayout:
     for w in widgets or []:
         layout.addWidget(w)
     return layout
-
-
-def create_group_box(title: str, layout: QVBoxLayout) -> QGroupBox:
-    group_box = QGroupBox(title)
-    group_box.setStyleSheet("QGroupBox { font-style: italic; }")
-    group_box.setLayout(layout)
-    return group_box
 
 
 def create_checkbox_with_tooltip(
