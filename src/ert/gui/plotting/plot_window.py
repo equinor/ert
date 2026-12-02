@@ -29,7 +29,10 @@ from PyQt6.QtWidgets import (
 from ert.config import BreakthroughConfig
 from ert.config.field import Field
 from ert.gui.ertwidgets import CopyButton, showWaitCursorWhileWaiting, wait_cursor
-from ert.gui.plotting.ert_plots.misfits import wide_pandas_to_long_polars_with_misfits
+from ert.gui.plotting.ert_plots.cross import _join_obs_with_response_data
+from ert.gui.plotting.ert_plots.misfits import (
+    add_signed_misfit,
+)
 from ert.gui.plotting.utils.plot_maps import (
     CROSS_ENSEMBLE_STATISTICS,
     CROSSPLOT,
@@ -704,16 +707,17 @@ class PlotWindow(QMainWindow):
                                 response_key=key,
                                 filter_on=key_def.filter_on,
                             )
-                        misfits = wide_pandas_to_long_polars_with_misfits(
-                            {
-                                (
-                                    initial_ensemble.name,
-                                    initial_ensemble.id,
-                                ): initial_ensemble_data
-                            },
+                        if initial_ensemble_data.empty:
+                            raise ValueError(
+                                "No data available for the initial ensemble"
+                            )
+                        misfits = _join_obs_with_response_data(
+                            initial_ensemble_data.rename_axis("realization"),
                             observations,
                             "seismic",
-                        )[initial_ensemble.name, initial_ensemble.id]
+                            key_def=key_def,
+                        )
+                        misfits = add_signed_misfit(misfits)
                         if not misfits.is_empty():
                             mean = misfits.group_by(["EAST", "NORTH"]).agg(
                                 pl.col("misfit").mean()

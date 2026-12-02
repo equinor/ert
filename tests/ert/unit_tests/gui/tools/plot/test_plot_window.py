@@ -1465,9 +1465,9 @@ def _plot_window_with_seismic_prior_and_posterior(
     mock_plot_api.get_all_ensembles.return_value = ensembles
     mock_plot_api.observations_for_key.return_value = pd.DataFrame(
         data={
-            0: [1.0, 10.0, "0", 100.0, 200.0],
-            1: [1.0, 20.0, "5", 150.0, 250.0],
-            2: [1.0, 30.0, "8", 200.0, 100.0],
+            0: [1.0, 10.0, "100.0,200.0", 100.0, 200.0],
+            1: [1.0, 20.0, "150.0,250.0", 150.0, 250.0],
+            2: [1.0, 30.0, "200.0,100.0", 200.0, 100.0],
         },
         index=["STD", "OBS", "key_index", "EAST", "NORTH"],
     )
@@ -1475,11 +1475,19 @@ def _plot_window_with_seismic_prior_and_posterior(
     def _data_for_response(ensemble_id, **_):
         if ensemble_id == first_ensemble.id:
             return pd.DataFrame(
-                data={"0": [12.0, 12.0], "5": [24.0, 23.0], "8": [36.0, 36.0]},
+                data={
+                    "100.01,199.99": [12.0, 12.0],
+                    "150.01,249.99": [24.0, 23.0],
+                    "200.01,99.99": [36.0, 36.0],
+                },
                 index=pd.Index([0, 1], name="Realization"),
             )
         return pd.DataFrame(
-            data={"0": [11.0, 12.0], "5": [22.0, 21.0], "8": [33.0, 32.0]},
+            data={
+                "100.01,199.99": [11.0, 12.0],
+                "150.01,249.99": [22.0, 21.0],
+                "200.01,99.99": [33.0, 32.0],
+            },
             index=pd.Index([0, 1], name="Realization"),
         )
 

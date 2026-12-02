@@ -9,9 +9,9 @@ from ert.gui.plotting.ert_plots.maps import MISFIT_MAP_TITLE, OBSERVATIONS_MAP_T
 def observation_data_with_locations() -> pd.DataFrame:
     return pd.DataFrame(
         data={
-            0: [1.0, 10.0, "0", 100.00, 200.00],
-            1: [1.0, 20.0, "5", 150.00, 250.00],
-            2: [1.0, 30.0, "8", 200.00, 100.00],
+            0: [1.0, 10.0, "100.0,200.0", 100.00, 200.00],
+            1: [1.0, 20.0, "150.0,250.0", 150.00, 250.00],
+            2: [1.0, 30.0, "200.0,100.0", 200.00, 100.00],
         },
         index=["STD", "OBS", "key_index", "EAST", "NORTH"],
     )
@@ -20,7 +20,11 @@ def observation_data_with_locations() -> pd.DataFrame:
 def responses_for(ensemble) -> dict:
     return {
         ensemble: pd.DataFrame(
-            data={"0": [1.0], "5": [2.0], "8": [3.0]},
+            data={
+                "100.01,199.99": [1.0],
+                "150.01,249.99": [2.0],
+                "200.01,99.99": [3.0],
+            },
             index=pd.Index([0], name="Realization"),
         )
     }
@@ -160,7 +164,7 @@ def test_that_misfit_map_shows_no_misfit_data_message_when_no_misfit_rows_produc
         key_def=make_key_def(key="SEISMIC_KEY", data_origin="seismic"),
         ensemble_to_data_map={
             ensemble: pd.DataFrame(
-                data={"99": [1.0], "100": [2.0]},
+                data={"99.0,99.0": [1.0], "100.0,100.0": [2.0]},
                 index=pd.Index([0], name="Realization"),
             )
         },
@@ -248,3 +252,45 @@ def test_that_observations_map_shows_no_data_message_when_observation_data_is_em
 
     observations_map_axes = axes_with_title(figure, OBSERVATIONS_MAP_TITLE)
     assert observations_map_axes.texts[0].get_text() == "No observation data available"
+
+
+def test_that_misfit_map_plots_means_at_observation_locations_with_tolerance(
+    make_plot_context, make_key_def, make_ensemble
+):
+    ensemble = make_ensemble("ensemble")
+    plot_context = make_plot_context([ensemble], key="SEISMIC_KEY")
+    plot_context.observations_map = False
+
+    responses = pd.DataFrame(
+        {
+            "100.01,199.99": [11.0, 12.0],
+            "150.01,249.99": [19.0, 18.0],
+            "200.01,99.99": [29.0, 31.0],
+        },
+        index=pd.Index([0, 1], name="Realization"),
+    )
+    figure = plot_maps(
+        plot_context,
+        make_key_def(key="SEISMIC_KEY", data_origin="seismic"),
+        {ensemble: responses},
+        observation_data_with_locations(),
+    )
+
+    tripcolor = axes_with_title(figure, MISFIT_MAP_TITLE).collections[0]
+    values = tripcolor.get_array()
+    assert values is not None
+    drawn = {
+        (east, north): value
+        for east, north, value in zip(
+            tripcolor._triangulation.x,
+            tripcolor._triangulation.y,
+            values,
+            strict=True,
+        )
+    }
+
+    assert drawn == {
+        (100.0, 200.0): 2.5,
+        (150.0, 250.0): -2.5,
+        (200.0, 100.0): 0.0,
+    }
