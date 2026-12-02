@@ -55,23 +55,6 @@ class SummaryTemplate:
             style = "text-indent: 5px;"
             self.text += f'<div style="{style}">{value}</div>'
 
-    def addColumn(self, header: str, items: list[Any]) -> None:
-        if not self.__finished:
-            header_style = "font-weight: bold; padding: 0px 10px 0px 5px;"
-            row_style = "padding: 0px 10px 0px 5px;"
-            cell = f'<div style="{header_style}">{header}</div>'
-            for item in items:
-                cell += f'<div style="{row_style}">{item}</div>'
-            self.text += f'<td style="vertical-align: top;">{cell}</td>'
-
-    def startColumns(self) -> None:
-        if not self.__finished:
-            self.text += "<table><tr>"
-
-    def endColumns(self) -> None:
-        if not self.__finished:
-            self.text += "</tr></table>"
-
     def endGroup(self) -> None:
         if not self.__finished:
             self.text += "</div></br>\n"
