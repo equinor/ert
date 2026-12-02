@@ -133,12 +133,6 @@ class ParameterConfig(BaseModel, extra="forbid"):
     def cardinality(self) -> ParameterCardinality:
         return ParameterCardinality.one_config_per_realization_dataset
 
-    def save_experiment_data(
-        self,
-        experiment_path: Path,
-    ) -> None:
-        pass
-
     @property
     def group_name(self) -> str | None:
         return self.name

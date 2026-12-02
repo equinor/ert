@@ -160,13 +160,6 @@ class EnsembleConfig(BaseModel, extra="forbid"):
             return config
         raise KeyError(f"The key:{key} is not in the ensemble configuration")
 
-    def get_keylist_gen_kw(self) -> list[str]:
-        return [
-            val.name
-            for val in self.parameter_configuration
-            if isinstance(val, GenKwConfig)
-        ]
-
     def get_all_gen_kw_parameter_names(self) -> list[str]:
         return [
             parameter_key
