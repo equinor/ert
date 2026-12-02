@@ -18,7 +18,7 @@ from ert.gui.tools.manage_experiments.ensemble_widget import (
     EnsembleWidget,
     _EnsembleWidgetTabs,
 )
-from ert.run_models.event import FullSnapshotEvent, status_event_to_json
+from ert.run_models.event import FullSnapshotEvent
 from tests.ert.defaults_generator import (
     create_breakthrough_observation_dict,
     create_general_observation_dict,
@@ -897,7 +897,7 @@ def _persist_full_snapshot(experiment, iteration: int) -> None:
     event = _build_run_status_snapshot(iteration)
     path = experiment.status_snapshot_path(iteration)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(status_event_to_json(event), encoding="utf-8")
+    path.write_text(event.model_dump_json(), encoding="utf-8")
 
 
 def test_that_run_status_tab_shows_persisted_realizations_for_ensemble(qtbot, storage):

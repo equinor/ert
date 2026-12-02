@@ -26,7 +26,6 @@ from ert.run_models.event import (
     WorkflowEvent,
     load_status_snapshot_event,
     status_event_from_json,
-    status_event_to_json,
 )
 from ert.workflow_runner import WorkflowJobStatus
 from tests.ert.utils import SnapshotBuilder
@@ -214,7 +213,7 @@ METADATA = EnsembleSnapshotMetadata(
     ],
 )
 def test_status_event_serialization(event):
-    json_res = status_event_to_json(event)
+    json_res = event.model_dump_json()
     round_trip_event = status_event_from_json(json_res)
     assert event == round_trip_event
 
@@ -231,7 +230,7 @@ def test_that_update_table_with_numpy_rows_can_be_sent_over_websocket():
     )
 
     assert jsonable_encoder(event)["data"]["data"] == [["OBS", 1.5]]
-    restored = status_event_from_json(status_event_to_json(event))
+    restored = status_event_from_json(event.model_dump_json())
     assert isinstance(restored, RunModelDataEvent)
     assert restored.data.data == [["OBS", 1.5]]
 
@@ -281,7 +280,7 @@ def _build_full_snapshot_event() -> FullSnapshotEvent:
 def test_that_persisted_snapshot_is_loaded_back_into_a_full_snapshot_event(tmp_path):
     event = _build_full_snapshot_event()
     path = tmp_path / "snapshot_0.json"
-    path.write_bytes(status_event_to_json(event).encode("utf-8"))
+    path.write_bytes(event.model_dump_json().encode("utf-8"))
 
     loaded = load_status_snapshot_event(path)
 
@@ -303,7 +302,7 @@ def test_that_loading_an_unparseable_snapshot_raises_corrupt_error(tmp_path):
 def test_that_loading_a_snapshot_of_the_wrong_event_type_raises_corrupt_error(tmp_path):
     path = tmp_path / "snapshot_0.json"
     path.write_text(
-        status_event_to_json(EndEvent(failed=False, msg="done")), encoding="utf-8"
+        EndEvent(failed=False, msg="done").model_dump_json(), encoding="utf-8"
     )
 
     with pytest.raises(CorruptStatusSnapshotError, match="FullSnapshotEvent"):
