@@ -12,7 +12,6 @@ import numpy as np
 import polars as pl
 import xarray as xr
 from pydantic import ValidationError
-from typing_extensions import TypedDict
 
 from ert.config._get_update_from_options import get_update_from_options
 
@@ -35,12 +34,6 @@ if TYPE_CHECKING:
 # Each element is either a plain string, an EXISTING_PATH_INLINE tuple
 # (resolved_path, file_contents), or the trailing options dict.
 type GenKwConfigList = list[str | tuple[str, str] | dict[str, str]]
-
-
-class PriorDict(TypedDict):
-    key: str
-    function: str
-    parameters: dict[str, float]
 
 
 @overload
@@ -350,16 +343,6 @@ class GenKwConfig(ParameterConfig):
                 }
             ),
         )
-
-    def get_priors(self) -> list[PriorDict]:
-        dist_json = self.distribution.model_dump(exclude={"name"})
-        return [
-            {
-                "key": self.name,
-                "function": self.distribution.name.upper(),
-                "parameters": {k.upper(): v for k, v in dist_json.items()},
-            }
-        ]
 
     def transform_numpy(self, x: npt.NDArray[np.floating]) -> npt.NDArray[np.floating]:
         return self.distribution.transform_numpy(x)
