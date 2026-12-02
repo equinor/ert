@@ -161,11 +161,6 @@ class PlotConfig:
         style.color, style.alpha = self.current_color()
         return style
 
-    def distributionLineStyle(self) -> PlotStyle:
-        style = PlotStyle("Distribution line style")
-        style.copy_style_from(self._distribution_line_style)
-        return style
-
     def x_label(self) -> str | None:
         return self._x_label
 
@@ -234,20 +229,8 @@ class PlotConfig:
         copy_style.color, copy_style.alpha = self.current_color()
         return copy_style
 
-    def set_history_style(self, style: PlotStyle) -> None:
-        self._history_style.line_style = style.line_style
-        self._history_style.marker = style.marker
-        self._history_style.width = style.width
-        self._history_style.size = style.size
-
     def set_observations_color(self, color_tuple: tuple[str, float]) -> None:
         self._observations_style.color, self._observations_style.alpha = color_tuple
-
-    def set_observations_style(self, style: PlotStyle) -> None:
-        self._observations_style.line_style = style.line_style
-        self._observations_style.marker = style.marker
-        self._observations_style.width = style.width
-        self._observations_style.size = style.size
 
     def set_default_style(self, style: PlotStyle) -> None:
         self._default_style.line_style = style.line_style
@@ -308,9 +291,3 @@ class PlotConfig:
 
         if other._title is not None:
             self._title = other._title
-
-    @classmethod
-    def create_copy(cls, other: PlotConfig) -> PlotConfig:
-        copy = PlotConfig(other._plot_settings)
-        copy.copy_config_from(other)
-        return copy
