@@ -271,18 +271,18 @@ class SchemaItem:
     ) -> T | ContextValue | ContextList[T | ContextValue]:
         errors: list[ErrorInfo | ConfigValidationError] = []
         args_with_context: ContextList[T | Any] = ContextList(token=keyword)
-        for i, x in enumerate(args):
-            if isinstance(x, FileContextToken):
+        for i, arg in enumerate(args):
+            if isinstance(arg, FileContextToken):
                 try:
                     value_with_context = self.token_to_value_with_context(
-                        x, i, keyword, cwd
+                        arg, i, keyword, cwd
                     )
                     args_with_context.append(value_with_context)
                 except ConfigValidationError as err:
                     errors.append(err)
                     continue
             else:
-                args_with_context.append(x)
+                args_with_context.append(arg)
 
         if len(args) < self.argc_min:
             errors.append(
