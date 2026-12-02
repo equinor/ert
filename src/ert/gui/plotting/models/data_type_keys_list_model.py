@@ -15,9 +15,7 @@ class DataTypeSeparator:
 
 
 class DataTypeKeysListModel(QAbstractItemModel):
-    DEFAULT_DATA_TYPE = QColor(255, 255, 255)
     HAS_OBSERVATIONS = QColor(237, 218, 116)
-    GROUP_ITEM = QColor(64, 64, 64)
 
     def __init__(self, keys: list[PlotApiKeyDefinition | DataTypeSeparator]) -> None:
         QAbstractItemModel.__init__(self)
