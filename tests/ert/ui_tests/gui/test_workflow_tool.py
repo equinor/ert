@@ -3,19 +3,20 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from textwrap import dedent
+from typing import Any, override
 from unittest.mock import Mock
 
 import pytest
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import QMessageBox
 
-from ert.config import ErtConfig
+from ert.config import ErtConfig, ErtPlugin, ErtScriptWorkflow
 from ert.gui.ertwidgets import ClosableDialog
 from ert.gui.main import _setup_main_window
 from ert.gui.main_window import ErtMainWindow
 from ert.gui.tools.event_viewer import GUILogHandler
 from ert.gui.tools.workflows import RunWorkflowWidget
-from ert.plugins import get_site_plugins
+from ert.plugins import ErtRuntimePlugins, get_site_plugins
 from ert.run_models import EnsembleExperiment
 from ert.storage import Storage
 
@@ -174,6 +175,74 @@ def test_that_workflow_tool_dialog_shows_error_of_job_that_stopped_workflow(
         (
             "The workflow 'failing_workflow' was stopped. "
             "The following jobs failed:\nFAIL: ValueError: boom"
+        )
+    ]
+    gui.close()
+
+
+class DummyPlugin(ErtPlugin):
+    @override
+    def getName(self) -> str:
+        return "Dummy plugin"
+
+    @override
+    def getDescription(self) -> str:
+        return "Writes a marker file"
+
+    @override
+    def getArguments(self) -> list[Any]:
+        return ["marker.txt", "hello"]
+
+    def run(self, file_name: str, content: str) -> str:
+        Path(file_name).write_text(content, encoding="utf-8")
+        return "wrote marker"
+
+
+def test_that_site_installed_plugin_in_plugins_menu_runs_and_notifies_on_completion(
+    qtbot, tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "config.ert").write_text("NUM_REALIZATIONS 1\n")
+
+    shown_messages: list[tuple[str, str]] = []
+
+    def record_message(msg_box: QMessageBox) -> int:
+        shown_messages.append((msg_box.text(), msg_box.informativeText()))
+        return 0
+
+    monkeypatch.setattr(QMessageBox, "exec", record_message)
+
+    ert_config = ErtConfig.with_plugins(
+        ErtRuntimePlugins(
+            installed_workflow_jobs={
+                "DUMMY_PLUGIN": ErtScriptWorkflow(
+                    name="DUMMY_PLUGIN", ert_script=DummyPlugin
+                )
+            }
+        )
+    ).from_file("config.ert")
+    args_mock = Mock()
+    args_mock.config = "config.ert"
+    handler = GUILogHandler()
+    gui = _setup_main_window(ert_config, args_mock, handler, ert_config.ens_path)
+
+    plugins_tool = gui.plugins_tool
+    assert plugins_tool is not None
+    assert plugins_tool.isEnabled()
+    (action,) = plugins_tool.get_menu().actions()
+    assert action.text() == "Dummy plugin"
+    assert action.toolTip() == "Writes a marker file"
+
+    ert_changes: list[bool] = []
+    gui.notifier.ertChanged.connect(lambda: ert_changes.append(True))
+    action.trigger()
+
+    qtbot.waitUntil(lambda: len(shown_messages) > 0 and len(ert_changes) > 0)
+    assert (tmp_path / "marker.txt").read_text(encoding="utf-8") == "hello"
+    assert shown_messages == [
+        (
+            "Job completed!",
+            "The job 'Dummy plugin' was completed successfully!",
         )
     ]
     gui.close()
