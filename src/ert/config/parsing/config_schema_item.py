@@ -83,7 +83,7 @@ class SchemaItem:
         )
 
     def token_to_value_with_context(
-        self, token: FileContextToken, index: int, keyword: FileContextToken, cwd: str
+        self, token: FileContextToken, index: int, cwd: str
     ) -> ContextValue | ContextList[ContextValue] | None:
         """
         Converts a FileContextToken to a value with context that
@@ -92,7 +92,6 @@ class SchemaItem:
 
         :param token: the token to be converted
         :param index: the index of the token
-        :param keyword: the keyword it pertains to
         :param cwd: the current working directory of the file being parsed
 
         :return: The token as a value with context of itself and its keyword
@@ -274,9 +273,7 @@ class SchemaItem:
         for i, arg in enumerate(args):
             if isinstance(arg, FileContextToken):
                 try:
-                    value_with_context = self.token_to_value_with_context(
-                        arg, i, keyword, cwd
-                    )
+                    value_with_context = self.token_to_value_with_context(arg, i, cwd)
                     args_with_context.append(value_with_context)
                 except ConfigValidationError as err:
                     errors.append(err)
