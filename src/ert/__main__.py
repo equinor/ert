@@ -45,7 +45,6 @@ from ert.storage import ErtStorageException, ErtStoragePermissionError
 from ert.trace import trace, tracer
 from ert.utils import DEFAULT_TARGET_ENSEMBLE_FORMAT
 from ert.validation import (
-    IntegerArgument,
     NumberListStringArgument,
     ProperNameArgument,
     ProperNameFormatArgument,
@@ -129,14 +128,6 @@ def valid_ensemble(user_input: str) -> str | UUID:
     if user_input.startswith("UUID="):
         return UUID(user_input[5:])
     return valid_name(user_input)
-
-
-def valid_num_iterations(user_input: str) -> str:
-    validator = IntegerArgument(from_value=1)
-    validated = validator.validate(user_input)
-    if validated.failed():
-        strip_error_message_and_raise_exception(validated)
-    return user_input
 
 
 def _attempt_int_conversion(val: str) -> int:
