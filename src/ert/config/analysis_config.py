@@ -52,7 +52,6 @@ class AnalysisConfig:
     observation_settings: ObservationSettings = field(
         default_factory=ObservationSettings
     )
-    num_iterations: int = 1
     design_matrix: DesignMatrix | None = None
     parameter_type_update_strategies: dict[ParameterType, LocalizationType] = field(
         default_factory=dict
