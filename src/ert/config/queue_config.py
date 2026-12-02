@@ -16,7 +16,6 @@ from typing import (
 
 import pydantic
 from pydantic import Field, TypeAdapter, field_validator
-from pydantic.dataclasses import dataclass
 from pydantic_core.core_schema import ValidationInfo
 
 from ert.base_model_context import BaseModelWithContextSupport
@@ -274,26 +273,6 @@ KnownQueueOptionsAdapter: TypeAdapter[KnownQueueOptions] = TypeAdapter(
     ]
 )
 
-
-@dataclass
-class QueueMemoryStringFormat:
-    suffixes: list[str]
-
-    def validate(self, mem_str_format: str | None) -> bool:
-        if mem_str_format is None:
-            return True
-        return (
-            re.match(
-                r"\d+(" + "|".join(self.suffixes) + ")$",
-                mem_str_format,
-            )
-            is not None
-        )
-
-
-torque_memory_usage_format: QueueMemoryStringFormat = QueueMemoryStringFormat(
-    suffixes=["kb", "mb", "gb", "KB", "MB", "GB"]
-)
 
 valid_options: dict[str, list[str]] = {
     QueueSystem.LOCAL: [field.upper() for field in LocalQueueOptions.model_fields],

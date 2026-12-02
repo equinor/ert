@@ -44,7 +44,6 @@ logger = logging.getLogger(__name__)
 type Point = tuple[float, float, float]
 # Index to a cell in a grid
 type GridIndex = tuple[int, int, int]
-type ZoneName = str
 type WellName = str
 type DateString = str
 type RFTProperty = str
