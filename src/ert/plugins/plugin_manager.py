@@ -202,22 +202,6 @@ class ErtPluginManager(pluggy.PluginManager):
         return self._get_config_workflow_jobs()
 
     @staticmethod
-    def _merge_internal_jobs(
-        config_jobs: dict[str, str],
-        hooked_jobs: dict[str, str],
-    ) -> dict[str, str]:
-        conflicting_keys = set(config_jobs.keys()) & set(hooked_jobs.keys())
-        for ck in conflicting_keys:
-            logger.info(
-                f"Duplicate key: {ck} in workflow hook implementations, "
-                f"config path 1: {config_jobs[ck]}, "
-                f"config path 2: {hooked_jobs[ck]}"
-            )
-        merged_jobs = config_jobs.copy()
-        merged_jobs.update(hooked_jobs)
-        return merged_jobs
-
-    @staticmethod
     def _add_plugin_info_to_dict(
         d: dict[K, V], plugin_response: PluginResponse[Any]
     ) -> dict[K, tuple[V, PluginMetadata]]:
