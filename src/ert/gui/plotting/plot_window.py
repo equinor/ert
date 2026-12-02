@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import re
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Protocol, cast, runtime_checkable
@@ -998,18 +997,3 @@ class PlotWindow(QMainWindow):
                 plotter_factory(),
                 enabled=name != FIELD_UPDATE_PLOT,
             )
-
-
-def make_seismic_y_label(s: str) -> str:
-    pattern = (
-        r"^[a-zA-Z0-9]+"
-        r"--([a-zA-Z0-9]+)"
-        r"_[a-zA-Z0-9]+"
-        r"_([a-zA-Z0-9]+)"
-        r"_depth--[a-zA-Z0-9_]+$"
-    )
-    match = re.match(pattern, s)
-    if not match:
-        return "Value"
-    attribute, calc = match.group(1), match.group(2)
-    return f"{calc.capitalize()} {attribute.capitalize()}"
