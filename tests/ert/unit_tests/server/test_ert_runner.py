@@ -1,5 +1,7 @@
+import asyncio
 import json
 import shutil
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 from queue import SimpleQueue
@@ -415,6 +417,37 @@ async def test_that_cancellation_before_start_does_not_start_simulations(
     assert state.events == [
         EndEvent(failed=True, msg="Experiment cancelled before start.")
     ]
+
+
+@pytest.mark.asyncio
+async def test_that_run_model_is_cancelled_when_runner_task_is_cancelled(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    model = Mock(spec=RunModel)
+    model.queue_config = SimpleNamespace(queue_system=QueueSystem.LOCAL)
+    state = ert_runner.ErtExperimentRunnerState(
+        run_model=model, status_queue=SimpleQueue()
+    )
+    monkeypatch.setitem(_experiments, str(uuid4()), state)
+    simulation_started = threading.Event()
+    model_cancelled = threading.Event()
+
+    def simulate_until_cancelled(
+        evaluator_config: EvaluatorServerConfig, *, rerun_failed_realizations: bool
+    ):
+        simulation_started.set()
+        model_cancelled.wait(timeout=10)
+
+    model.start_simulations_thread.side_effect = simulate_until_cancelled
+    model.cancel.side_effect = model_cancelled.set
+
+    runner_task = asyncio.create_task(ert_runner.run_ert(state))
+    await asyncio.to_thread(simulation_started.wait, 10)
+    runner_task.cancel()
+
+    with pytest.raises(asyncio.CancelledError):
+        await runner_task
+    model.cancel.assert_called_once_with()
 
 
 @pytest.mark.asyncio
