@@ -1,17 +1,21 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
+import numpy as np
 import polars as pl
 from matplotlib.collections import TriMesh
+from matplotlib.ticker import EngFormatter
+from matplotlib.transforms import offset_copy
 
 from ert.gui.plotting.ert_plots.cross import _join_obs_with_response_data
-from ert.gui.plotting.ert_plots.misfits import add_signed_misfit
+from ert.gui.plotting.ert_plots.misfits import (
+    add_signed_misfit,
+)
 from ert.gui.plotting.utils.plot_tools import PlotTools
 
 if TYPE_CHECKING:
-    import numpy as np
     import numpy.typing as npt
     import pandas as pd
     from matplotlib.axes import Axes
@@ -21,12 +25,18 @@ if TYPE_CHECKING:
     from ert.gui.plotting.utils import PlotContext
     from ert.gui.plotting.utils.plot_types import ObservationPlotLocations
 
-MISFIT_MAP_TITLE = "Mean signed χ² Misfit Map"
-OBSERVATIONS_MAP_TITLE = "Observations Map"
+MISFIT_MAP_TITLE = "Mean signed χ² Misfit"
+OBSERVATIONS_MAP_TITLE = "Observations"
+MEAN_SIMULATED_RESPONSE_MAP_TITLE = "Mean Simulated Response"
 NO_MAP_SELECTED_MESSAGE = (
     "No map selected."
     "\n\nFrom the Map options (on the right-side panel),"
     "\nplease select at least one of the map options."
+)
+NOT_ENOUGH_LOCATIONS_MESSAGE = (
+    "Not enough locations to draw a map"
+    "\n\n At least three matched locations that do not lie"
+    "\non a single line are required."
 )
 
 
@@ -45,6 +55,20 @@ class MapsPlot:
         obs_loc: ObservationPlotLocations | None,
         key_def: PlotApiKeyDefinition | None = None,
     ) -> None:
+        assert key_def is not None, "key_def must be provided"
+        response_type = key_def.metadata["data_origin"]
+        plot_context.deactivate_date_support()
+        if observation_data.empty:
+            figure.text(
+                0.5,
+                0.5,
+                "No observation data available",
+                ha="center",
+                va="center",
+                fontsize=12,
+            )
+            return
+
         maps: list[tuple[str, Callable[[Axes], None]]] = []
         if plot_context.observations_map:
             maps.append(
@@ -57,7 +81,6 @@ class MapsPlot:
             )
 
         if plot_context.misfit_map:
-            assert key_def is not None
             maps.append(
                 (
                     MISFIT_MAP_TITLE,
@@ -67,6 +90,23 @@ class MapsPlot:
                         plot_context,
                         ensemble_to_data_map,
                         observation_data,
+                        response_type,
+                        key_def,
+                    ),
+                )
+            )
+
+        if plot_context.mean_simulated_response_map:
+            maps.append(
+                (
+                    MEAN_SIMULATED_RESPONSE_MAP_TITLE,
+                    lambda axes: draw_mean_simulated_response_map(
+                        figure,
+                        axes,
+                        plot_context,
+                        ensemble_to_data_map,
+                        observation_data,
+                        response_type,
                         key_def,
                     ),
                 )
@@ -83,11 +123,18 @@ class MapsPlot:
             )
             return
 
-        gridspec = figure.add_gridspec(1, len(maps))
+        first_axes: Axes | None = None
+        gridspec = figure.add_gridspec(
+            2, len(maps), height_ratios=(0.8, 0.2), wspace=0.1
+        )
         for column, (title, draw) in enumerate(maps):
-            axes = figure.add_subplot(gridspec[0, column])
+            axes = figure.add_subplot(gridspec[0, column], sharey=first_axes)
+            first_axes = first_axes or axes
             draw(axes)
             axes.set_title(title)
+            if column > 0:
+                axes.tick_params(axis="y", labelleft=False)
+                axes.set_ylabel("")
 
         figure_title = plot_context.plotConfig().title()
         if figure_title is not None:
@@ -100,13 +147,14 @@ def draw_observations_map(
     plot_context: PlotContext,
     observation_data: pd.DataFrame,
 ) -> None:
-    if observation_data.empty:
-        PlotTools.show_no_data(axes, "No observation data available")
-        return
 
     observation = pl.from_pandas(observation_data.T)
     east = observation.get_column("EAST").to_numpy()
     north = observation.get_column("NORTH").to_numpy()
+    if not _locations_can_be_triangulated(east, north):
+        PlotTools.show_no_data(axes, NOT_ENOUGH_LOCATIONS_MESSAGE)
+        return
+
     observation_values = observation.get_column("OBS").to_numpy()
 
     observation_tripcolor = axes.tripcolor(
@@ -121,43 +169,18 @@ def draw_misfit_map(
     plot_context: PlotContext,
     ensemble_to_data_map: dict[EnsembleObject, pd.DataFrame],
     observation_data: pd.DataFrame,
+    response_type: Literal["seismic"],
     key_def: PlotApiKeyDefinition,
 ) -> None:
-    if not ensemble_to_data_map:
-        PlotTools.show_no_data(axes, "No ensemble data available")
-        return
-
-    if len(ensemble_to_data_map) > 1:
-        PlotTools.show_no_data(
-            axes, "Multiple ensembles selected; misfit map supports one at a time"
-        )
-        return
-
-    if observation_data.empty:
-        PlotTools.show_no_data(axes, "No observation data available")
-        return
-
-    _, ensemble_data = next(iter(ensemble_to_data_map.items()))
-    if ensemble_data.empty:
-        PlotTools.show_no_data(axes, "No misfit data available")
-        return
-
-    misfits_by_realization = add_signed_misfit(
-        _join_obs_with_response_data(
-            ensemble_data, observation_data, "seismic", key_def
-        )
+    misfits_by_realization = _preprocess_ensemble_data(
+        ensemble_to_data_map, observation_data, axes, "misfit", response_type, key_def
     )
-
-    if misfits_by_realization.is_empty():
-        PlotTools.show_no_data(axes, "No misfit data available")
+    if misfits_by_realization is None:
         return
 
-    mean_misfits = misfits_by_realization.group_by(["EAST", "NORTH"]).agg(
-        pl.col("misfit").mean()
-    )
-    east = mean_misfits["EAST"].to_numpy()
-    north = mean_misfits["NORTH"].to_numpy()
-    misfit_values = mean_misfits["misfit"].to_numpy()
+    east = misfits_by_realization["EAST"].to_numpy()
+    north = misfits_by_realization["NORTH"].to_numpy()
+    misfit_values = misfits_by_realization["misfit"].to_numpy()
 
     vmin, vmax = (None, None)
     if plot_context.colorbar_range is not None:
@@ -174,19 +197,62 @@ def draw_misfit_map(
     _finalize_map(figure, axes, misfit_tripcolor, plot_context)
 
 
+def draw_mean_simulated_response_map(
+    figure: Figure,
+    axes: Axes,
+    plot_context: PlotContext,
+    ensemble_to_data_map: dict[EnsembleObject, pd.DataFrame],
+    observation_data: pd.DataFrame,
+    response_type: Literal["seismic"],
+    key_def: PlotApiKeyDefinition,
+) -> None:
+
+    responses_by_realization = _preprocess_ensemble_data(
+        ensemble_to_data_map, observation_data, axes, "response", response_type, key_def
+    )
+
+    if responses_by_realization is None:
+        return
+
+    responses_tripcolor = axes.tripcolor(
+        responses_by_realization["EAST"].to_numpy(),
+        responses_by_realization["NORTH"].to_numpy(),
+        responses_by_realization["response"].to_numpy(),
+        shading="gouraud",
+        cmap="viridis",
+    )
+
+    _finalize_map(figure, axes, responses_tripcolor, plot_context)
+
+
+def _locations_can_be_triangulated(
+    east: npt.NDArray[np.float64], north: npt.NDArray[np.float64]
+) -> bool:
+    locations = np.unique(np.column_stack([east, north]), axis=0)
+    if len(locations) < 3:
+        return False
+    return bool(np.linalg.matrix_rank(locations - locations.mean(axis=0)) == 2)
+
+
 def _finalize_map(
     figure: Figure, axes: Axes, tripcolor: TriMesh, plot_context: PlotContext
 ) -> None:
+    # Anchor the top edge so increasing map height grows the colorbar downward.
+    colorbar_axes = axes.inset_axes(
+        (0, -0.025, 1, 0.025),
+        transform=offset_copy(axes.transAxes, fig=figure, y=-0.65, units="inches"),
+    )
+    colorbar_axes.set_in_layout(False)
     cbar = figure.colorbar(
         tripcolor,
-        ax=axes,
+        cax=colorbar_axes,
         orientation="horizontal",
-        aspect=40,
     )
 
     cbar.ax.set_visible(plot_context.plotConfig().is_legend_enabled())
     cbar.ax.ticklabel_format(useOffset=False, style="plain")
-    axes.ticklabel_format(useOffset=False, style="plain")
+    axes.xaxis.set_major_formatter(EngFormatter(sep=""))
+    axes.yaxis.set_major_formatter(EngFormatter(sep=""))
     axes.set_aspect("equal")
     axes.set_anchor("C")
     PlotTools.finalize_plot(
@@ -196,3 +262,49 @@ def _finalize_map(
         default_x_label="east coordinate",
         default_y_label="north coordinate",
     )
+
+
+def _preprocess_ensemble_data(
+    ensemble_to_data_map: dict[EnsembleObject, pd.DataFrame],
+    observation_data: pd.DataFrame,
+    axes: Axes,
+    column: Literal["misfit", "response"],
+    response_type: Literal["seismic"],
+    key_def: PlotApiKeyDefinition,
+) -> pl.DataFrame | None:
+
+    if not ensemble_to_data_map:
+        PlotTools.show_no_data(axes, "No ensemble data available")
+        return None
+
+    if len(ensemble_to_data_map) > 1:
+        PlotTools.show_no_data(
+            axes, "Multiple ensembles selected; this map supports one at a time"
+        )
+        return None
+
+    _, ensemble_data = next(iter(ensemble_to_data_map.items()))
+    if ensemble_data.empty:
+        PlotTools.show_no_data(axes, f"No {column} data available")
+        return None
+    ensemble_by_realization = _join_obs_with_response_data(
+        ensemble_data.rename_axis("realization"),
+        observation_data,
+        response_type,
+        key_def,
+    )
+    if column == "misfit":
+        ensemble_by_realization = add_signed_misfit(ensemble_by_realization)
+    if ensemble_by_realization.is_empty():
+        PlotTools.show_no_data(axes, f"No {column} data available")
+        return None
+
+    aggregated = ensemble_by_realization.group_by(["EAST", "NORTH"]).agg(
+        pl.col(column).mean()
+    )
+    if not _locations_can_be_triangulated(
+        aggregated["EAST"].to_numpy(), aggregated["NORTH"].to_numpy()
+    ):
+        PlotTools.show_no_data(axes, NOT_ENOUGH_LOCATIONS_MESSAGE)
+        return None
+    return aggregated
