@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 
 
 _BLOB_URI_PATTERN = re.compile(r"^[0-9a-f]{8}\.blob$")
-_LOCAL_STORAGE_VERSION = 44
+_LOCAL_STORAGE_VERSION = 45
 
 
 def open_storage(
@@ -683,6 +683,7 @@ class LocalStorage(BaseMode):
             to42,
             to43,
             to44,
+            to45,
         )
 
         try:  # ruff: ignore[too-many-statements-in-try-clause]
@@ -756,6 +757,7 @@ class LocalStorage(BaseMode):
                     41: to42,
                     42: to43,
                     43: to44,
+                    44: to45,
                 }
                 for from_version in range(version, _LOCAL_STORAGE_VERSION):
                     migrations[from_version].migrate(self.path)
