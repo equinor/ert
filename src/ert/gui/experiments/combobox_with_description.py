@@ -23,14 +23,7 @@ COLOR_HIGHLIGHT_DARK = QColor(60, 60, 60, 255)
 class _ComboBoxGroupWidget(QLabel):
     def __init__(self, title: str) -> None:
         super().__init__(title)
-        self.setStyleSheet(
-            """
-            padding: 5px 5px 5px 5px;
-            background: rgba(0,0,0,0);
-            font-style: italic;
-            font-size: 14px;
-            """
-        )
+        self.setObjectName("combobox_group_title")
 
 
 class _ComboBoxItemWidget(QWidget):
@@ -43,32 +36,14 @@ class _ComboBoxItemWidget(QWidget):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
+        self.setObjectName("combobox_item")
+        self.setEnabled(enabled)
         layout = QVBoxLayout()
         layout.setSpacing(5)
-        self.setStyleSheet("background: rgba(0,0,0,1);")
         self.label = QLabel(label)
-        color = "color: rgba(192,192,192,80);" if not enabled else ";"
-        self.label.setStyleSheet(
-            f"""
-            {color}
-            padding-top: 5px;
-            padding-left: 10px;
-            background: rgba(0,0,0,0);
-            font-weight: bold;
-            font-size: 13px;
-        """
-        )
+        self.label.setObjectName("combobox_item_label")
         self.description = QLabel(description)
-        self.description.setStyleSheet(
-            f"""
-            {color}
-            padding-bottom: 10px;
-            padding-left: 15px;
-            background: rgba(0,0,0,0);
-            font-style: italic;
-            font-size: 12px;
-        """
-        )
+        self.description.setObjectName("combobox_item_description")
         layout.addWidget(self.label)
         layout.addWidget(self.description)
         layout.setContentsMargins(0, 0, 0, 1)
