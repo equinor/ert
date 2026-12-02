@@ -133,26 +133,36 @@ class AnalysisConfig:
                     "strategy for each parameter type instead."
                 )
 
-            if var_name == "LOCALIZATION" and value.upper() == "TRUE":
-                parameter_type_update_strategies[ParameterType.FIELD] = (
-                    LocalizationType.ADAPTIVE
-                )
-                parameter_type_update_strategies[ParameterType.SURFACE] = (
-                    LocalizationType.ADAPTIVE
-                )
-                parameter_type_update_strategies[ParameterType.GEN_KW] = (
-                    LocalizationType.ADAPTIVE
-                )
+            if module_name == "STD_ENKF" and var_name == "LOCALIZATION":
+                if value.upper() == "TRUE":
+                    parameter_type_update_strategies[ParameterType.FIELD] = (
+                        LocalizationType.ADAPTIVE
+                    )
+                    parameter_type_update_strategies[ParameterType.SURFACE] = (
+                        LocalizationType.ADAPTIVE
+                    )
+                    parameter_type_update_strategies[ParameterType.GEN_KW] = (
+                        LocalizationType.ADAPTIVE
+                    )
 
-                ConfigWarning.deprecation_warn(
-                    "LOCALIZATION has been removed, and is equivalent to:\n"
-                    "ANALYSIS_SET_VAR PARAMETERS FIELD ADAPTIVE\n"
-                    "ANALYSIS_SET_VAR PARAMETERS GEN_KW ADAPTIVE\n"
-                    "ANALYSIS_SET_VAR PARAMETERS SURFACE ADAPTIVE\n"
-                    "Note that for other parameter types than GEN_KW other localization"
-                    " options are preferred, see: "
-                    "https://ert.readthedocs.io/en/latest/reference/configuration/keywords.html#parameters"
-                )
+                    ConfigWarning.deprecation_warn(
+                        "LOCALIZATION has been removed, and is equivalent to:\n"
+                        "ANALYSIS_SET_VAR PARAMETERS FIELD ADAPTIVE\n"
+                        "ANALYSIS_SET_VAR PARAMETERS GEN_KW ADAPTIVE\n"
+                        "ANALYSIS_SET_VAR PARAMETERS SURFACE ADAPTIVE\n"
+                        "Note that for other parameter types than GEN_KW other "
+                        "localization"
+                        " options are preferred, see: "
+                        "https://ert.readthedocs.io/en/latest/reference/configuration/keywords.html#parameters"
+                    )
+                elif value.upper() != "FALSE":
+                    all_errors.append(
+                        ConfigValidationError(
+                            f"Invalid LOCALIZATION value {value!r}; "
+                            "expected TRUE or FALSE"
+                        )
+                    )
+                continue
 
             if module_name == "PARAMETERS":
                 parameter_type_name = var_name
