@@ -16,7 +16,7 @@ from ert.config.queue_config import LocalQueueOptions, LsfQueueOptions
 from ert.ensemble_evaluator import EvaluatorServerConfig
 from ert.plugins import ErtRuntimePlugins, get_site_plugins
 from ert.run_models import StatusEvents
-from ert.run_models.event import status_event_from_json, status_event_to_json
+from ert.run_models.event import status_event_from_json
 from ert.run_models.everest_run_model import EverestRunModel
 from ert.services import SharedClient
 from everest.config import (
@@ -225,7 +225,7 @@ def cached_example(pytestconfig, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
             events_list = []
             while not status_queue.empty():
                 event = status_queue.get()
-                events_list.append(status_event_to_json(event))
+                events_list.append(event.model_dump_json())
 
             cache.set(
                 f"cached_example:{test_data_case}",

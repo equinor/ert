@@ -174,10 +174,6 @@ def status_event_from_json(raw_msg: str | bytes) -> StatusEvents:
     return StatusEventAdapter.validate_json(raw_msg)
 
 
-def status_event_to_json(event: StatusEvents) -> str:
-    return event.model_dump_json()
-
-
 class CorruptStatusSnapshotError(Exception):
     """Raised when a persisted status snapshot exists but cannot be loaded."""
 
