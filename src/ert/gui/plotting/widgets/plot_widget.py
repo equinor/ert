@@ -147,7 +147,6 @@ class PlotWidget(QWidget):
         vbox.addSpacing(8)
         self.setLayout(vbox)
 
-        self._log_scale_valid_values = True
         self.resetPlot()
 
     def resetPlot(self) -> None:
