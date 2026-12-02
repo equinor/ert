@@ -345,3 +345,13 @@ QWidget#suggestor_message[kind="warning"] {
 QWidget#suggestor_message[kind="deprecation"] {
     background-color: $BLUE_BACKGROUND;
 }
+
+/* Validation */
+QTextEdit[invalid="true"], QLineEdit[invalid="true"] {
+    background-color: $RED_BACKGROUND;
+    border: 1px solid $RED_TEXT;
+}
+QLabel#validation_error_popup {
+    background-color: $RED_BACKGROUND;
+    border: 1px solid $RED_TEXT;
+}

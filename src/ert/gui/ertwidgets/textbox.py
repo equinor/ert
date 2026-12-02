@@ -3,12 +3,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QSize
-from PyQt6.QtGui import QPalette
 from PyQt6.QtWidgets import QTextEdit
 
-from ert.gui.detect_mode import is_dark_mode
-
-from .validationsupport import ValidationSupport
+from .validationsupport import ValidationSupport, set_invalid
 
 if TYPE_CHECKING:
     from ert.validation import StringDefinition
@@ -41,7 +38,6 @@ class TextBox(QTextEdit):
         self.textChanged.connect(self.textBoxChanged)
         self.textChanged.connect(self.validateString)
 
-        self._valid_color = self.palette().color(self.backgroundRole())
         self.setText(default_string)
 
         self._model.valueChanged.connect(self.modelChanged)
@@ -53,24 +49,12 @@ class TextBox(QTextEdit):
             if self._validator is not None:
                 status = self._validator.validate(string_to_validate)
 
-                palette = QPalette()
+                set_invalid(self, not status)
                 if not status:
-                    if is_dark_mode():
-                        palette.setColor(
-                            self.backgroundRole(),
-                            ValidationSupport.DARKMODE_ERROR_COLOR,
-                        )
-                    else:
-                        palette.setColor(
-                            self.backgroundRole(), ValidationSupport.ERROR_COLOR
-                        )
-                    self.setPalette(palette)
                     self._validation.setValidationMessage(
                         str(status), ValidationSupport.EXCLAMATION
                     )
                 else:
-                    palette.setColor(self.backgroundRole(), self._valid_color)
-                    self.setPalette(palette)
                     self._validation.setValidationMessage("")
 
     def textBoxChanged(self) -> None:
