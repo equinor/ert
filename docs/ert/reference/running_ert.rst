@@ -78,3 +78,17 @@ Workflow
    :func: get_ert_parser
    :prog: ert
    :path: workflow
+
+Auth
+~~~~
+
+Log in or out with the auth provider installed by a site plugin, see
+:doc:`../getting_started/howto/plugin_system`. Fails if no auth provider is installed.
+If the auth provider fails, its error message is shown and the full traceback is
+written to the log. Press Ctrl-C to cancel.
+
+.. argparse::
+   :module: ert.__main__
+   :func: get_ert_parser
+   :prog: ert
+   :path: auth
