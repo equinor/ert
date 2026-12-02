@@ -138,7 +138,6 @@ def test_that_history_observations_are_converted_to_summary_observations():
 
     assert result is not None
     assert Path(result.obs_config_path) == Path("./observations.txt").absolute()
-    assert Path(result.refcase_path) == Path("./REFCASE").absolute()
     assert len(result.history_changes) == 1
 
     history_change = result.history_changes[0]
@@ -369,7 +368,6 @@ SUMMARY_OBSERVATION SUM_OBS_2 {
 
     assert result is not None
     assert Path(result.obs_config_path).name == "observations.txt"
-    assert Path(result.refcase_path).name == "REFCASE"
 
     assert len(result.history_changes) == 2
     assert [change.source_observation.name for change in result.history_changes] == [

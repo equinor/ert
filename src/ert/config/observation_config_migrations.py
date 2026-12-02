@@ -245,7 +245,6 @@ class _SummaryObservationChange:
 @dataclass(frozen=True)
 class _TimeMapAndRefcaseRemovalInfo:
     obs_config_path: str
-    refcase_path: str | None
     time_map_path: str | None
     history_changes: list[_SummaryFromHistoryChange]
     general_obs_changes: list[_GeneralObservationChange]
@@ -661,7 +660,6 @@ def remove_refcase_and_time_map_dependence_from_obs_config(
 
     return _TimeMapAndRefcaseRemovalInfo(
         obs_config_path=str(obs_config_file),
-        refcase_path=config_dict.get("REFCASE", None),
         time_map_path=time_map_path,
         history_changes=history_changes,
         general_obs_changes=general_obs_changes,
