@@ -52,21 +52,18 @@ from ert.services import ErtServerController
 EVEREST_KEY_DEFS = [
     PlotApiKeyDefinition(
         "obj1",
-        index_type="VALUE",
         metadata={"data_origin": "everest_objectives"},
         observations=False,
         dimensionality=2,
     ),
     PlotApiKeyDefinition(
         "ctrl1",
-        index_type=None,
         metadata={"data_origin": "everest_parameters"},
         observations=False,
         dimensionality=1,
     ),
     PlotApiKeyDefinition(
         "con1",
-        index_type="VALUE",
         metadata={"data_origin": "everest_constraints"},
         observations=False,
         dimensionality=2,
@@ -76,7 +73,6 @@ EVEREST_KEY_DEFS = [
 OBSERVATION_KEY_DEFS = [
     PlotApiKeyDefinition(
         "obs1",
-        index_type="VALUE",
         metadata={"data_origin": "everest_observations"},
         observations=True,
         dimensionality=2,
@@ -231,7 +227,6 @@ def test_that_plotting_gen_kw_parameter_with_negative_values_hides_log_scale_che
     """
     plot_api_key_def_positive = PlotApiKeyDefinition(
         "gen_kw_a",
-        index_type=None,
         metadata={"data_origin": "GEN_KW"},
         observations=False,
         dimensionality=1,
@@ -241,7 +236,6 @@ def test_that_plotting_gen_kw_parameter_with_negative_values_hides_log_scale_che
     )
     plot_api_key_def_negative = PlotApiKeyDefinition(
         "gen_kw_b",
-        index_type=None,
         metadata={"data_origin": "GEN_KW"},
         observations=False,
         dimensionality=1,
@@ -340,7 +334,6 @@ def test_that_history_and_observations_checkboxes_match_data_availability(
 
     key_def = PlotApiKeyDefinition(
         key,
-        index_type="TIME",
         metadata={"data_origin": "SUMMARY"},
         observations=observations_available,
         dimensionality=1,
@@ -379,7 +372,6 @@ def test_that_history_and_observations_checkbox_state_update_when_switching_keys
     key_defs = [
         PlotApiKeyDefinition(
             "summary",
-            index_type="TIME",
             metadata={"data_origin": "SUMMARY"},
             observations=True,
             dimensionality=1,
@@ -387,7 +379,6 @@ def test_that_history_and_observations_checkbox_state_update_when_switching_keys
         ),
         PlotApiKeyDefinition(
             "summaryH",
-            index_type="TIME",
             metadata={"data_origin": "SUMMARY"},
             observations=False,
             dimensionality=1,
@@ -455,7 +446,6 @@ def test_that_general_option_checkboxes_change_rendered_plot(
 
     key_def = PlotApiKeyDefinition(
         "summary",
-        index_type="TIME",
         metadata={"data_origin": "SUMMARY"},
         observations=True,
         dimensionality=2,
@@ -588,7 +578,6 @@ def test_that_log_scale_state_is_preserved_when_switching_plot_tabs(
 
     key_def = PlotApiKeyDefinition(
         "gen_kw",
-        index_type=None,
         metadata={"data_origin": "GEN_KW"},
         observations=False,
         dimensionality=1,
@@ -662,7 +651,6 @@ def _plot_window_with_response_and_gen_kw_keys(
     mock_plot_api.responses_api_key_defs = [
         PlotApiKeyDefinition(
             "POLY_RES",
-            index_type="VALUE",
             metadata={"data_origin": "gen_data"},
             observations=False,
             dimensionality=2,
@@ -672,7 +660,6 @@ def _plot_window_with_response_and_gen_kw_keys(
     mock_plot_api.parameters_api_key_defs = [
         PlotApiKeyDefinition(
             "gen_kw",
-            index_type=None,
             metadata={"data_origin": "GEN_KW"},
             observations=False,
             dimensionality=1,
@@ -764,7 +751,6 @@ def test_that_density_tabs_show_log_scale_only_for_valid_gen_kw_values(
 
     key_def = PlotApiKeyDefinition(
         "gen_kw",
-        index_type=None,
         metadata={"data_origin": "GEN_KW"},
         observations=False,
         dimensionality=1,
@@ -821,7 +807,6 @@ def test_that_plot_window_ignores_negative_check_for_non_numeric_columns(
 
     plot_api_key_def = PlotApiKeyDefinition(
         "animal_type",
-        index_type=None,
         metadata={"data_origin": "GEN_KW"},
         observations=False,
         dimensionality=1,
@@ -1252,7 +1237,6 @@ def test_that_clearing_custom_title_restores_key_title_when_rendering(
     mock_plot_api.parameters_api_key_defs = [
         PlotApiKeyDefinition(
             "some_key",
-            index_type=None,
             metadata={"data_origin": "GEN_KW"},
             observations=False,
             dimensionality=1,
@@ -1297,7 +1281,6 @@ def test_that_breakthrough_response_title_keeps_the_breakthrough_prefix(
     mock_plot_api.responses_api_key_defs = [
         PlotApiKeyDefinition(
             "BREAKTHROUGH:WWCT:OP1",
-            index_type=None,
             metadata={"data_origin": "summary"},
             observations=False,
             dimensionality=2,
@@ -1434,7 +1417,6 @@ def _plot_window_with_seismic_prior_and_posterior(
     mock_plot_api.responses_api_key_defs = [
         PlotApiKeyDefinition(
             "SEISMIC",
-            index_type="VALUE",
             observations=True,
             dimensionality=2,
             metadata={"data_origin": "seismic"},
@@ -1535,7 +1517,6 @@ def _plot_window_with_observed_seismic_and_gen_data_keys(
     mock_plot_api.responses_api_key_defs = [
         PlotApiKeyDefinition(
             "SEISMIC",
-            index_type="VALUE",
             observations=True,
             dimensionality=2,
             metadata={"data_origin": "seismic"},
@@ -1543,7 +1524,6 @@ def _plot_window_with_observed_seismic_and_gen_data_keys(
         ),
         PlotApiKeyDefinition(
             "POLY_RES",
-            index_type="VALUE",
             observations=False,
             dimensionality=1,
             metadata={"data_origin": "gen_data"},
@@ -1734,7 +1714,6 @@ def test_that_realization_selection_group_is_visible_only_when_cross_plot_tab_is
 
     seismic_key_def = PlotApiKeyDefinition(
         "seismic_key",
-        index_type="VALUE",
         metadata={"data_origin": "seismic"},
         observations=True,
         dimensionality=2,
@@ -1786,7 +1765,6 @@ def test_that_cross_plot_tab_is_enabled_only_for_observed_seismic_keys(
 
     key_def = PlotApiKeyDefinition(
         "observed_key",
-        index_type="VALUE",
         metadata={"data_origin": data_origin},
         observations=True,
         dimensionality=2,

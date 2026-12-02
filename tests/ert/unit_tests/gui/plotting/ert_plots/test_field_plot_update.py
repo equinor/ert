@@ -28,7 +28,6 @@ def test_that_field_update_shows_posterior_mean_minus_prior_mean():
     )
     key_def = PlotApiKeyDefinition(
         key="PORO",
-        index_type=None,
         observations=False,
         dimensionality=3,
         metadata={"data_origin": "field"},

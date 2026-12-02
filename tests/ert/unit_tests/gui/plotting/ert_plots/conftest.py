@@ -43,7 +43,6 @@ def make_key_def():
     def _make(*, key: str = "FOPR", data_origin: str) -> PlotApiKeyDefinition:
         return PlotApiKeyDefinition(
             key,
-            index_type=None,
             metadata={"data_origin": data_origin},
             observations=True,
             dimensionality=2,
