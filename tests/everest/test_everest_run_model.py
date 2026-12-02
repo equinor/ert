@@ -405,6 +405,9 @@ def test_that_general_user_queue_options_overrides_site_queue_options_via_runmod
         ([(GradientResults, True)], True),
         ([(GradientResults, False)], False),
         ([(FunctionResults, True), (GradientResults, False)], False),
+        ([(FunctionResults, False), (GradientResults, True)], False),
+        ([(FunctionResults, True), (GradientResults, True)], True),
+        ([(FunctionResults, False), (GradientResults, False)], False),
     ],
 )
 def test_that_optimizer_results_mark_batch_success(
