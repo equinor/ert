@@ -14,7 +14,6 @@ from ert.gui.plotting.utils.plot_config import PlotConfig
 def make_plot_api():
     return PlotApiKeyDefinition(
         key="FOPR",
-        index_type=None,
         observations=True,
         dimensionality=2,
         metadata={"data_origin": "seismic"},
