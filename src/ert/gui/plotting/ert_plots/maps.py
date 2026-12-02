@@ -6,7 +6,8 @@ from typing import TYPE_CHECKING
 import polars as pl
 from matplotlib.collections import TriMesh
 
-from ert.gui.plotting.ert_plots.misfits import wide_pandas_to_long_polars_with_misfits
+from ert.gui.plotting.ert_plots.cross import _join_obs_with_response_data
+from ert.gui.plotting.ert_plots.misfits import add_signed_misfit
 from ert.gui.plotting.utils.plot_tools import PlotTools
 
 if TYPE_CHECKING:
@@ -56,6 +57,7 @@ class MapsPlot:
             )
 
         if plot_context.misfit_map:
+            assert key_def is not None
             maps.append(
                 (
                     MISFIT_MAP_TITLE,
@@ -65,6 +67,7 @@ class MapsPlot:
                         plot_context,
                         ensemble_to_data_map,
                         observation_data,
+                        key_def,
                     ),
                 )
             )
@@ -118,6 +121,7 @@ def draw_misfit_map(
     plot_context: PlotContext,
     ensemble_to_data_map: dict[EnsembleObject, pd.DataFrame],
     observation_data: pd.DataFrame,
+    key_def: PlotApiKeyDefinition,
 ) -> None:
     if not ensemble_to_data_map:
         PlotTools.show_no_data(axes, "No ensemble data available")
@@ -133,12 +137,16 @@ def draw_misfit_map(
         PlotTools.show_no_data(axes, "No observation data available")
         return
 
-    ensemble, ensemble_data = next(iter(ensemble_to_data_map.items()))
-    misfits_by_realization = wide_pandas_to_long_polars_with_misfits(
-        {(ensemble.name, ensemble.id): ensemble_data},
-        observation_data,
-        "seismic",
-    )[ensemble.name, ensemble.id]
+    _, ensemble_data = next(iter(ensemble_to_data_map.items()))
+    if ensemble_data.empty:
+        PlotTools.show_no_data(axes, "No misfit data available")
+        return
+
+    misfits_by_realization = add_signed_misfit(
+        _join_obs_with_response_data(
+            ensemble_data, observation_data, "seismic", key_def
+        )
+    )
 
     if misfits_by_realization.is_empty():
         PlotTools.show_no_data(axes, "No misfit data available")
