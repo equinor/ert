@@ -17,10 +17,6 @@ KNOWN_ERT_SIMULATION_RESPONSE_TYPES = (
     RFTConfig,
     SeismicConfig,
 )
-KNOWN_ERT_DERIVED_RESPONSE_TYPES = (BreakthroughConfig,)
-KNOWN_ERT_RESPONSE_TYPES = (
-    KNOWN_ERT_SIMULATION_RESPONSE_TYPES + KNOWN_ERT_DERIVED_RESPONSE_TYPES
-)
 KnownResponseTypes = (
     KnownErtResponseTypes | EverestConstraintsConfig | EverestObjectivesConfig
 )

@@ -12,7 +12,6 @@ class Namespace(argparse.Namespace):
     mode: str
     config: str
     verbose: bool
-    experimental_mode: bool
     logdir: str
     experiment_name: str | None = None
     func: Callable[[Namespace, ErtRuntimePlugins | None], None]

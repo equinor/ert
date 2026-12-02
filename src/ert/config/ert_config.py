@@ -883,7 +883,6 @@ class ErtConfig(BaseModel, extra="forbid"):
     PREINSTALLED_WORKFLOWS: ClassVar[dict[str, WorkflowJob]] = {}
     PREINSTALLED_ECOSYSTEM_PLUGINS: ClassVar[Mapping[str, EcosystemPlugin]] = {}
     ENV_PR_FM_STEP: ClassVar[dict[str, dict[str, Any]]] = {}
-    ENV_VARIABLES: ClassVar[dict[str, str]] = {}
     QUEUE_OPTIONS: ClassVar[KnownQueueOptions | None] = None
     RESERVED_KEYWORDS: ClassVar[list[str]] = RESERVED_KEYWORDS
     ENV_VARS: ClassVar[dict[str, str]] = {}
