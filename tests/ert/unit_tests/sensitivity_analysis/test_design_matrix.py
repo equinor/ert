@@ -611,6 +611,23 @@ def test_reading_default_sheet_validation(tmp_path, data, error_msg):
         )
 
 
+def test_that_whitespace_param_names_from_default_sheet_raises_config_error(
+    use_tmpdir,
+):
+    design_path = "design_matrix.xlsx"
+    design_matrix_df = pl.DataFrame({"REAL": [0, 1], "a": [1, 2]})
+    default_sheet_df = pl.DataFrame([["b c", 1], ["d", 2]], orient="row")
+    _create_design_matrix(design_path, design_matrix_df, default_sheet_df)
+
+    with pytest.raises(
+        ConfigValidationError,
+        match=r"parameter names with whitespace: 'b c'",
+    ):
+        DesignMatrix.from_config(
+            DesignMatrixConfig(design_path, "DesignSheet", "DefaultSheet")
+        )
+
+
 def test_default_values_used(tmp_path):
     design_path = tmp_path / "design_matrix.xlsx"
     design_matrix_df = pl.DataFrame(

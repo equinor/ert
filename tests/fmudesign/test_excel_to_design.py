@@ -272,6 +272,27 @@ def test_that_excel_to_design_rejects_duplicate_default_names_after_trimming(
         excel_to_config(input_path)
 
 
+def test_that_whitespace_param_names_from_default_sheet_raises_fmudesign_error(
+    use_tmpdir,
+):
+    input_path = _write_config_workbook(
+        "designinput.xlsx",
+        defaultvalues=pd.DataFrame(
+            [
+                ["parametername", "value"],
+                ["a", 1],
+                ["b c", 2],
+            ]
+        ),
+    )
+
+    with pytest.raises(
+        FmudesignError,
+        match=r"parameter names with whitespace: 'b c'",
+    ):
+        excel_to_config(input_path)
+
+
 def test_that_mixed_sensitivity_types_raise_value_error(use_tmpdir):
     mock_erroneous_designinput = pd.DataFrame(
         data=[
