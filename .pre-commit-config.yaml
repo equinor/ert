@@ -23,6 +23,14 @@ repos:
       args: [ --fix ]
     - id: ruff-format
 
+-   repo: https://github.com/albertas/deadcode
+    rev: v2.7.0
+    hooks:
+    - id: deadcode
+      args: [src, tests]
+      pass_filenames: false
+      stages: [manual] # only run in CI
+
 -   repo: https://github.com/astral-sh/uv-pre-commit
     rev: 0.13.9
     hooks:
