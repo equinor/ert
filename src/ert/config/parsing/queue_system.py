@@ -1,4 +1,5 @@
 from enum import StrEnum, auto
+from typing import override
 
 
 def _ignore_case(enum: type[StrEnum], value: str) -> StrEnum | None:
@@ -16,6 +17,7 @@ class QueueSystem(StrEnum):
     SLURM = auto()
 
     @classmethod
+    @override
     def _missing_(cls, value: object) -> StrEnum | None:
         assert isinstance(value, str)
         return _ignore_case(cls, value)

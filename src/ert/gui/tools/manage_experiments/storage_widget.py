@@ -1,7 +1,7 @@
 import logging
 import re
 from collections.abc import Callable
-from typing import cast
+from typing import cast, override
 
 from PyQt6.QtCore import (
     QAbstractItemModel,
@@ -65,6 +65,7 @@ class _SortingProxyModel(QSortFilterProxyModel):
         super().__init__()
         self.setSourceModel(model)
 
+    @override
     def lessThan(self, left: QModelIndex, right: QModelIndex) -> bool:
         left_display = left.data(Qt.ItemDataRole.DisplayRole)
         right_display = right.data(Qt.ItemDataRole.DisplayRole)
