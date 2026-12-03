@@ -972,11 +972,18 @@ to read summary data from forward model, do:
     @model_validator(mode="after")
     def validate_simulation_folder_is_writeable(self) -> Self:
         simulation_folder = Path(self.simulation_dir)
-        nearest_existing = next(
-            path
-            for path in (simulation_folder, *simulation_folder.parents)
-            if Path(path).exists(follow_symlinks=False)
-        )
+        try:
+            nearest_existing = next(
+                path
+                for path in (simulation_folder, *simulation_folder.parents)
+                if Path(path).exists(follow_symlinks=False)
+            )
+        except PermissionError as err:
+            raise ValueError(
+                f"Cannot create simulation folder '{simulation_folder}': "
+                "a parent directory is not accessible"
+            ) from err
+
         if not Path(nearest_existing).is_dir():
             raise ValueError(
                 f"Cannot create simulation folder '{simulation_folder}': "
