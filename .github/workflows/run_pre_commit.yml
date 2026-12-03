@@ -64,3 +64,8 @@ jobs:
       if: ${{ always() }}
       run: |
         SKIP=no-commit-to-branch uv run pre-commit run --all-files --hook-stage pre-push --show-diff-on-failure
+
+    - name: Check for unused code
+      if: ${{ always() }}
+      run: |
+        uv run pre-commit run deadcode --all-files --hook-stage manual

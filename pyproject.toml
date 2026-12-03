@@ -289,6 +289,9 @@ ignore = [
 # Allow EN DASH (U+2013)
 allowed-confusables = ["–"]
 
+# Keep noqa comments for deadcode
+external = ["DC"]
+
 [tool.ruff.lint.extend-per-file-ignores]
 "tests/*" = [
     "global-statement",
@@ -323,6 +326,46 @@ extend-immutable-calls = ["fastapi.Depends"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "os.chdir".msg = "Use monkeypatch.chdir or the use_tmpdir fixture so the working directory is restored on teardown."
+
+[tool.deadcode]
+ignore-rules = [
+    "DC01", # variable
+    "DC06", # name
+    "DC07", # import
+    "DC12", # commented out code
+]
+ignore-names-if-decorated-with = [
+    "@app.*",
+    "@field_serializer*",
+    "@field_validator*",
+    "@model_serializer*",
+    "@model_validator*",
+    "@router.*",
+]
+ignore-names-in-files = [
+    "tests/*",
+    # lark calls transformer methods by grammar rule name
+    "src/ert/config/parsing/lark_parser.py",
+    "src/ert/config/parsing/observations_parser.py",
+    # referenced from logger.conf and storage_log.conf
+    "src/ert/logging/__init__.py",
+]
+ignore-names = [
+    "__repr__", # on a metaclass, which deadcode takes for a function
+    # attributes read by third-party libraries
+    "curve_publickey",
+    "curve_secretkey",
+    "curve_server",
+    "curve_serverkey",
+    "default_flow_style",
+    "preserve_quotes",
+    "tracebacklimit",
+    "xy",
+    # known unused code, to be dropped from this list when resolved
+    "_rerun_failed_realizations",
+    "_validation_type",
+    "install_job_directories",
+]
 
 [tool.pyright]
 include = ["src"]
