@@ -396,6 +396,13 @@ async def run_ert(
                 break
             run.publish(event)
 
+    except asyncio.CancelledError:
+        # The simulation thread outlives this task and holds the storage lock
+        logging.getLogger(__name__).info(
+            "Experiment runner was cancelled, cancelling the experiment"
+        )
+        model.cancel()
+        raise
     except Exception as error:
         logging.getLogger(__name__).exception("Experiment failed")
         terminal_event = EndEvent(failed=True, msg=str(error))
