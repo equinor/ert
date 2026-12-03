@@ -975,7 +975,7 @@ to read summary data from forward model, do:
         nearest_existing = next(
             path
             for path in (simulation_folder, *simulation_folder.parents)
-            if os.path.lexists(path)
+            if Path(path).exists(follow_symlinks=False)
         )
         if not Path(nearest_existing).is_dir():
             raise ValueError(
