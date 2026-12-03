@@ -50,13 +50,20 @@ class EverestMain:
     @classmethod
     def methods_help(cls) -> str:
         """Return documentation of the public methods in this class"""
-        pubmets = ["run", "monitor", "kill", "lint", "render", "branch", "results"]
-        maxlen = max(len(m) for m in pubmets)
-        docstrs = [getattr(cls, m).__doc__ for m in pubmets]
-        doclist = [
-            m.ljust(maxlen + 2) + d for m, d in zip(pubmets, docstrs, strict=False)
+        commands = [
+            cls.run,
+            cls.monitor,
+            cls.kill,
+            cls.lint,
+            cls.render,
+            cls.branch,
+            cls.results,
         ]
-        return "\n".join(doclist)
+        maxlen = max(len(command.__name__) for command in commands)
+        return "\n".join(
+            command.__name__.ljust(maxlen + 2) + (command.__doc__ or "")
+            for command in commands
+        )
 
     def run(self, args: list[str]) -> None:
         """Start an optimization run"""
