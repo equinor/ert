@@ -10,7 +10,6 @@ import sys
 import warnings
 from argparse import ArgumentParser
 from collections.abc import Callable
-from importlib.resources import files
 from io import BytesIO, StringIO
 from pathlib import Path
 from textwrap import dedent
@@ -23,8 +22,6 @@ import resfo
 from hypothesis import HealthCheck, settings
 from hypothesis import strategies as st
 from lark import Token
-from PyQt6.QtCore import QDir
-from PyQt6.QtWidgets import QApplication
 from starlette.testclient import TestClient
 from xlsxwriter import Workbook
 
@@ -36,7 +33,6 @@ from ert.config import ConfigWarning, ErtConfig
 from ert.config.parsing.file_context_token import FileContextToken
 from ert.config.rft_config import _get_zonemap, _read_egrid
 from ert.ensemble_evaluator.config import EvaluatorServerConfig
-from ert.gui.eds_theme import apply_eds_theme
 from ert.mode_definitions import (
     ENIF_MODE,
     ENSEMBLE_EXPERIMENT_MODE,
@@ -110,19 +106,6 @@ def _clear_rft_caches():
     yield
     _read_egrid.cache_clear()
     _get_zonemap.cache_clear()
-
-
-@pytest.fixture
-def _qt_add_search_paths(qapp):
-    "Ensure that icons and such are found by the tests"
-    QDir.addSearchPath("img", str(files("ert.gui").joinpath("resources/gui/img")))
-
-
-@pytest.fixture
-def _qt_apply_eds_theme(qapp):
-    "Style the tested GUI as ert.gui.main does"
-    if not qapp.styleSheet():
-        apply_eds_theme(qapp)
 
 
 # Timeout settings are unreliable both on CI and
@@ -414,38 +397,6 @@ def symlink_heat_equation_storage_enif(
 @pytest.fixture
 def copy_minimum_case(copy_case):
     copy_case("simple_config")
-
-
-@pytest.fixture(scope="session", autouse=True)
-def hide_window(request):
-    if request.config.getoption("--show-gui"):
-        yield
-        return
-
-    old_value = os.environ.get("QT_QPA_PLATFORM")
-    os.environ["QT_QPA_PLATFORM"] = "offscreen"
-    yield
-    if old_value is None:
-        os.environ.pop("QT_QPA_PLATFORM", None)
-    else:
-        os.environ["QT_QPA_PLATFORM"] = old_value
-
-
-@pytest.fixture
-def _qt_excepthook(monkeypatch):
-    """Hook into Python's unhandled exception handler and quit Qt if it's
-    running. This will prevent a stall in the event that a Python exception
-    occurs inside a Qt slot.
-
-    """
-    next_excepthook = sys.excepthook
-
-    def excepthook(cls, exc, tb):
-        if app := QApplication.instance():
-            app.quit()
-        next_excepthook(cls, exc, tb)
-
-    monkeypatch.setattr(sys, "excepthook", excepthook)
 
 
 def _run_snake_oil(source_root: Path, monkeypatch: pytest.MonkeyPatch):

@@ -1,12 +1,62 @@
 import gc
 import logging
 import os
+import sys
 from datetime import UTC, datetime
+from importlib.resources import files
 from unittest.mock import Mock, patch
 
 import pytest
+from PyQt6.QtCore import QDir
+from PyQt6.QtWidgets import QApplication
 
+from ert.gui.eds_theme import apply_eds_theme
 from ert.plugins import ErtRuntimePlugins
+
+
+@pytest.fixture
+def _qt_add_search_paths(qapp):
+    "Ensure that icons and such are found by the tests"
+    QDir.addSearchPath("img", str(files("ert.gui").joinpath("resources/gui/img")))
+
+
+@pytest.fixture
+def _qt_apply_eds_theme(qapp):
+    "Style the tested GUI as ert.gui.main does"
+    if not qapp.styleSheet():
+        apply_eds_theme(qapp)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def hide_window(request):
+    if request.config.getoption("--show-gui"):
+        yield
+        return
+
+    old_value = os.environ.get("QT_QPA_PLATFORM")
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    yield
+    if old_value is None:
+        os.environ.pop("QT_QPA_PLATFORM", None)
+    else:
+        os.environ["QT_QPA_PLATFORM"] = old_value
+
+
+@pytest.fixture
+def _qt_excepthook(monkeypatch):
+    """Hook into Python's unhandled exception handler and quit Qt if it's
+    running. This will prevent a stall in the event that a Python exception
+    occurs inside a Qt slot.
+
+    """
+    next_excepthook = sys.excepthook
+
+    def excepthook(cls, exc, tb):
+        if app := QApplication.instance():
+            app.quit()
+        next_excepthook(cls, exc, tb)
+
+    monkeypatch.setattr(sys, "excepthook", excepthook)
 
 
 @pytest.fixture
