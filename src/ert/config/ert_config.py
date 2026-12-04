@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import datetime as dt
 import inspect
 import logging
 import os
@@ -293,7 +294,13 @@ def create_forward_model_json(
         "jobList": job_list,
         "run_id": run_id,
         "ert_pid": str(os.getpid()),
+        "utc_offset_seconds": _local_utc_offset_seconds(),
     }
+
+
+def _local_utc_offset_seconds() -> int:
+    offset = dt.datetime.now().astimezone().utcoffset()
+    return int(offset.total_seconds()) if offset is not None else 0
 
 
 def check_non_utf_chars(file_path: str) -> None:

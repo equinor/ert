@@ -2,7 +2,6 @@ import datetime as dt
 import logging
 import os
 import socket
-import time
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
@@ -50,6 +49,7 @@ class File(Reporter):
     def __init__(self) -> None:
         self.status_dict: StatusDict = {}
         self.node = socket.gethostname()
+        self.tz: dt.tzinfo = dt.UTC
 
     def report(self, msg: Message) -> None:
         fm_step_status: StepDict = {}
@@ -59,6 +59,8 @@ class File(Reporter):
 
         if isinstance(msg, Init):
             logger.debug("Init message instance")
+            if msg.utc_offset_seconds is not None:
+                self.tz = dt.timezone(dt.timedelta(seconds=msg.utc_offset_seconds))
             self._delete_old_status_files()
             self._init_status_file()
             self.status_dict = self._init_step_status_dict(
@@ -152,7 +154,7 @@ class File(Reporter):
 
     def _start_status_file(self, msg: Start) -> None:
         assert msg.step is not None
-        timestamp = msg.timestamp.strftime(TIME_FORMAT)
+        timestamp = self._format_time(msg.timestamp)
         step_name = msg.step.name()
         self._write_status_file(f"{step_name:32}: {timestamp} .... ")
         logger.info(
@@ -162,7 +164,7 @@ class File(Reporter):
     def _complete_status_file(self, msg: Start | Exited) -> None:
         assert msg.step is not None
         status: str = ""
-        timestamp = msg.timestamp.strftime(TIME_FORMAT)
+        timestamp = self._format_time(msg.timestamp)
         if not msg.success():
             # There was no status code in the case of STARTUP_ERROR, so use
             # an arbitrary code less than -9.
@@ -171,20 +173,23 @@ class File(Reporter):
             logger.error(f"{msg.step.name()} step, {timestamp} {status}")
         self._write_status_file(f"{timestamp}  {status}\n")
 
-    @staticmethod
-    def _add_log_line(step: "ForwardModelStep") -> None:
+    def _format_time(self, timestamp: dt.datetime) -> str:
+        return timestamp.astimezone(self.tz).strftime(TIME_FORMAT)
+
+    def _add_log_line(self, step: "ForwardModelStep") -> None:
         with Path(LOG_file).open("a", encoding="utf-8") as f:
             assert step.step_data["argList"] is not None
             args = " ".join(step.step_data["argList"])
-            time_str = time.strftime(TIME_FORMAT, time.localtime())
+            time_str = self._format_time(dt.datetime.now(tz=dt.UTC))
             f.write(f"{time_str}  Calling: {step.step_data['executable']} {args}\n")
 
-    @staticmethod
-    def _dump_error_file(fm_step: "ForwardModelStep", error_msg: str | None) -> None:
+    def _dump_error_file(
+        self, fm_step: "ForwardModelStep", error_msg: str | None
+    ) -> None:
         with Path(ERROR_file).open("w", encoding="utf-8") as file:
             file.write("<error>\n")
             file.write(
-                f"  <time>{time.strftime(TIME_FORMAT, time.localtime())}</time>\n"
+                f"  <time>{self._format_time(dt.datetime.now(tz=dt.UTC))}</time>\n"
             )
             file.write(f"  <step>{fm_step.name()}</step>\n")
             file.write(f"  <reason>{error_msg}</reason>\n")
@@ -216,10 +221,9 @@ class File(Reporter):
 
             file.write("</error>\n")
 
-    @staticmethod
-    def _dump_ok_file() -> None:
+    def _dump_ok_file(self) -> None:
         Path(OK_file).write_text(
-            f"All jobs complete {time.strftime(TIME_FORMAT, time.localtime())} \n",
+            f"All jobs complete {self._format_time(dt.datetime.now(tz=dt.UTC))} \n",
             encoding="utf-8",
         )
 
