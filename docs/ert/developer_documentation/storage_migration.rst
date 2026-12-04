@@ -24,6 +24,10 @@ Important Notes
 
 - We currently have no established way or practice for reverting storage migrations
 - The storage version and ERT version are not directly related
+- Version 45 converts legacy observation reports, including those left behind in
+  already-migrated version 44 storage. Their update algorithm was not recorded
+  and is shown as ``unknown``. Migration stops without removing reports if a
+  legacy report conflicts with another report; resolve duplicates before retrying.
 
 Ruleset
 -------
