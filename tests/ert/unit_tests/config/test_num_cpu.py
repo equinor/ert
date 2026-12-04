@@ -6,7 +6,8 @@ import pytest
 from hypothesis import given
 
 from ert.config import ConfigValidationError, ErtConfig
-from ert.config.parsing import ConfigKeys
+from ert.config._get_num_cpu import get_num_cpu_from_data_file
+from ert.config.parsing import ConfigKeys, ConfigWarning
 
 
 def test_default_num_cpu():
@@ -122,3 +123,18 @@ def test_that_invalid_num_cpu_raises_validation_error(num_cpu_value, error_msg):
         ErtConfig.from_file_contents(
             f"{ConfigKeys.NUM_REALIZATIONS} 1\n{ConfigKeys.NUM_CPU} {num_cpu_value}\n"
         )
+
+
+@pytest.mark.usefixtures("use_tmpdir")
+def test_that_num_cpu_parse_failure_warning_reports_the_one_based_line_number():
+    data_file = "dfile"
+    Path(data_file).write_text(
+        dedent("""\
+            -- a comment
+            PARALLEL
+            not_a_number /
+        """),
+        encoding="utf-8",
+    )
+    with pytest.warns(ConfigWarning, match=r"Failed to read NUM_CPU .* Line 3:"):
+        get_num_cpu_from_data_file(data_file)
