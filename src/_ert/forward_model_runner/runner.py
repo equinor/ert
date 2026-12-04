@@ -29,6 +29,7 @@ class ForwardModelRunner:
         self.ens_id = steps_data.get("ens_id")
         self.real_id = steps_data.get("real_id")
         self.ert_pid = steps_data.get("ert_pid")
+        self.utc_offset_seconds = steps_data.get("utc_offset_seconds")
         self.global_environment = steps_data.get("global_environment")
         if self.simulation_id is not None:
             os.environ["ERT_RUN_ID"] = self.simulation_id
@@ -87,6 +88,7 @@ class ForwardModelRunner:
             self.ens_id,
             self.real_id,
             self.experiment_id,
+            self.utc_offset_seconds,
         )
 
         unused = set(names_of_steps_to_run) - {step.name() for step in step_queue}
