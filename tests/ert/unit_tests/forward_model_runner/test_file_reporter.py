@@ -1,3 +1,4 @@
+import datetime as dt
 from pathlib import Path
 
 import pytest
@@ -247,3 +248,17 @@ def test_status_file_is_correct(reporter):
 
         # EOF
         assert not f.readline()
+
+
+@pytest.mark.usefixtures("use_tmpdir")
+def test_that_status_file_uses_utc_offset_given_in_init_message(reporter):
+    fmstep1 = ForwardModelStep(
+        {"name": "fmstep1", "argList": [], "executable": "/bin/sh"}, 0
+    )
+    reporter.report(Init([fmstep1], 1, 19, utc_offset_seconds=5 * 3600 + 1800))
+    start = Start(fmstep1)
+    start.timestamp = dt.datetime(2026, 1, 1, 23, 0, 0, tzinfo=dt.UTC)
+
+    reporter.report(start)
+
+    assert "04:30:00" in Path(STATUS_file).read_text(encoding="utf-8")
