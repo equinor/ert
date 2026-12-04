@@ -83,8 +83,10 @@ class Init(Message):
         ens_id: str | None = None,
         real_id: int | None = None,
         experiment_id: str | None = None,
+        utc_offset_seconds: int | None = None,
     ) -> None:
         super().__init__()
+        self.utc_offset_seconds = utc_offset_seconds
         self.steps = steps
         self.run_id = run_id
         self.ert_pid = ert_pid
