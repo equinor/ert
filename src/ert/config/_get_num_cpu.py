@@ -150,7 +150,7 @@ T = TypeVar("T")
 class _Parser:
     def __init__(self, line_iterator: Iterator[str]) -> None:
         self._line_iterator = line_iterator
-        self.line_number = 1
+        self.line_number = 0
 
     @overload
     def next_line(self) -> Iterator[str]: ...
