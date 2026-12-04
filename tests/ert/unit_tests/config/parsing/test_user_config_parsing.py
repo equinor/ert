@@ -8,6 +8,22 @@ from ert.config.parsing import (
 )
 
 
+def test_that_negative_seed_is_disallowed():
+    with pytest.raises(
+        ConfigValidationError,
+        match="'RANDOM_SEED' must have a non negative integer value as argument",
+    ):
+        parse_contents(
+            """
+            NUM_REALIZATIONS 1
+
+            RANDOM_SEED -1
+            """,
+            init_user_config_schema(),
+            "unused",
+        )
+
+
 def test_that_rft_entry_is_parsable():
     parsed = parse_contents(
         """

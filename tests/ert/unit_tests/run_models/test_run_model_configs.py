@@ -1,4 +1,5 @@
 from collections import defaultdict
+from contextlib import ExitStack as does_not_raise
 from pathlib import Path
 
 import pytest
@@ -81,6 +82,27 @@ def config_kwargs():
         }
 
     return kwargs_for
+
+
+@pytest.mark.parametrize("config_type", [*UPDATE_CONFIGS, *NON_UPDATE_CONFIGS])
+@pytest.mark.parametrize(
+    ("random_seed", "expectation"),
+    [
+        (0, does_not_raise()),
+        (1, does_not_raise()),
+        (-1, pytest.raises(ValidationError, match="greater than or equal to 0")),
+        (1.5, pytest.raises(ValidationError, match="valid integer")),
+        ("str", pytest.raises(ValidationError, match="valid integer")),
+        (None, pytest.raises(ValidationError, match="valid integer")),
+    ],
+)
+def test_that_random_seed_must_be_a_non_negative_integer(
+    config_kwargs, config_type, random_seed, expectation
+):
+    kwargs = config_kwargs(config_type)
+    kwargs["random_seed"] = random_seed
+    with expectation:
+        assert config_type(**kwargs).random_seed == random_seed
 
 
 @pytest.mark.parametrize("config_type", UPDATE_CONFIGS)

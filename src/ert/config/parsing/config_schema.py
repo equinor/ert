@@ -13,6 +13,7 @@ from .config_schema_item import (
     positive_int_keyword,
     single_arg_keyword,
     string_keyword,
+    whole_number_keyword,
 )
 from .history_source import HistorySource
 from .hook_runtime import HookRuntime
@@ -368,7 +369,7 @@ def init_user_config_schema() -> ConfigSchemaDict:
         existing_file_keyword(ConfigKeys.DATA_FILE),
         existing_file_keyword(ConfigKeys.GRID),
         path_keyword(ConfigKeys.REFCASE),
-        int_keyword(ConfigKeys.RANDOM_SEED),
+        whole_number_keyword(ConfigKeys.RANDOM_SEED),
         num_realizations_keyword(),
         run_template_keyword(),
         path_keyword(ConfigKeys.RUNPATH),

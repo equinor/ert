@@ -112,7 +112,11 @@ class SchemaItem:
                     f"{self.kw!r} must have a boolean value as argument {index + 1!r}",
                     token,
                 )
-            case SchemaItemType.POSITIVE_INT:
+            case (
+                SchemaItemType.POSITIVE_INT
+                | SchemaItemType.NON_NEGATIVE_INT
+                | SchemaItemType.INT
+            ):
                 try:
                     val = int(token)
                 except ValueError as e:
@@ -121,22 +125,19 @@ class SchemaItem:
                         f"value as argument {index + 1!r}",
                         token,
                     ) from e
-                if val > 0:
-                    return ContextInt(val, token)
-                raise ConfigValidationError.with_context(
-                    f"{self.kw!r} must have a positive integer "
-                    f"value as argument {index + 1!r}",
-                    token,
-                )
-            case SchemaItemType.INT:
-                try:
-                    return ContextInt(int(token), token)
-                except ValueError as e:
+                if val_type == SchemaItemType.POSITIVE_INT and val <= 0:
                     raise ConfigValidationError.with_context(
-                        f"{self.kw!r} must have an integer "
+                        f"{self.kw!r} must have a positive integer "
                         f"value as argument {index + 1!r}",
                         token,
-                    ) from e
+                    )
+                if val_type == SchemaItemType.NON_NEGATIVE_INT and val < 0:
+                    raise ConfigValidationError.with_context(
+                        f"{self.kw!r} must have a non negative integer "
+                        f"value as argument {index + 1!r}",
+                        token,
+                    )
+                return ContextInt(val, token)
             case SchemaItemType.FLOAT:
                 try:
                     return ContextFloat(float(token), token)
@@ -341,6 +342,10 @@ def int_keyword(keyword: str) -> SchemaItem:
 
 def positive_int_keyword(keyword: str) -> SchemaItem:
     return SchemaItem(kw=keyword, type_map=[SchemaItemType.POSITIVE_INT])
+
+
+def whole_number_keyword(keyword: str) -> SchemaItem:
+    return SchemaItem(kw=keyword, type_map=[SchemaItemType.NON_NEGATIVE_INT])
 
 
 def string_keyword(keyword: str) -> SchemaItem:
