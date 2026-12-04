@@ -123,13 +123,12 @@ def compute_waterfall_data(
 
     # Match the observation ordering and active-row filtering used by EnIF
     obs_resp_df = obs_resp_df.sort(by=["observation_key", "index"])
-    if "status" not in obs_resp_df.columns:
-        obs_resp_df = _compute_observation_statuses(
-            observations_and_responses=obs_resp_df,
-            active_realizations=available_cols,
-            global_std_scaling=1.0,
-            outlier_settings=None,
-        )
+    obs_resp_df = _compute_observation_statuses(
+        observations_and_responses=obs_resp_df,
+        active_realizations=available_cols,
+        global_std_scaling=1.0,
+        outlier_settings=None,
+    )
     obs_resp_df = obs_resp_df.filter(pl.col("status") == ObservationStatus.ACTIVE)
 
     observation_values = obs_resp_df["observations"].to_numpy()
@@ -154,6 +153,10 @@ def compute_waterfall_data(
     prior_flat = prior_values.astype(np.float64).flatten()
     posterior_flat = posterior_values.astype(np.float64).flatten()
     prior_mean_raw = float(prior_flat.mean())
+    # EnIF fits K on StandardScaler-transformed parameters, so K maps innovations
+    # to a shift in standard deviations. Multiply by the prior std (population
+    # std, and 1.0 for a constant parameter, as StandardScaler does) to express
+    # each contribution in the same raw units as posterior_mean - prior_mean.
     prior_std = (
         0.0 if prior_flat.max() == prior_flat.min() else float(prior_flat.std(ddof=0))
     )

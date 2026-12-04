@@ -388,7 +388,10 @@ def test_that_k_row_offset_selects_the_correct_parameter_row():
 
 
 def test_that_inactive_observations_are_excluded_by_status_filter():
-    """Rows with status != 'Active' are filtered out before contribution computation."""
+    """Rows with status != 'Active' are filtered out before contribution computation.
+
+    OBS_1 has a missing response in realization 0, so it gets MISSING_RESPONSE.
+    """
     # The K matrix is built from active observations only, so it has 1 column
     # matching the single active observation (OBS_0) that survives the filter.
     n_real = 4
@@ -402,8 +405,7 @@ def test_that_inactive_observations_are_excluded_by_status_filter():
             "index": ["0", "1"],
             "observation_key": ["OBS_0", "OBS_1"],
             "observations": [10.0, 20.0],
-            "status": ["Active", "Inactive"],
-            "0": [9.0, 19.0],
+            "0": [9.0, float("nan")],
             "1": [9.0, 19.0],
             "2": [9.0, 19.0],
             "3": [9.0, 19.0],
