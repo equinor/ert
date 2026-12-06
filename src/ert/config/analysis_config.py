@@ -330,9 +330,14 @@ class AnalysisConfig:
         ]
 
         fmu_design_configuration = config_dict.get(ConfigKeys.FMU_DESIGN, [])
-        if fmu_design_configuration:
+        if (num_occurrences := len(fmu_design_configuration)) > 1:
+            raise ConfigValidationError(
+                f"Only a single occurrence of the FMU_DESIGN "
+                f"keyword is supported, occurred '{num_occurrences}' times"
+            )
+        for config in fmu_design_configuration:
             dm_config = DesignMatrixConfig.from_config_list(
-                fmu_design_configuration, default_design_sheet="designinput"
+                config, default_design_sheet="designinput"
             )
             design_matrices.append(
                 DesignMatrix.from_fmu_design_config(

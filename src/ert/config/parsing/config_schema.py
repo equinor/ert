@@ -305,7 +305,6 @@ def install_job_directory_keyword() -> SchemaItem:
 
 def _design_matrix_schema(
     config_key: Literal[ConfigKeys.DESIGN_MATRIX, ConfigKeys.FMU_DESIGN],
-    multi_occurrence: bool,
 ) -> SchemaItem:
     return SchemaItem(
         kw=config_key,
@@ -317,16 +316,16 @@ def _design_matrix_schema(
             SchemaItemType.STRING,
         ],
         options_after=1,
-        multi_occurrence=multi_occurrence,
+        multi_occurrence=True,
     )
 
 
 def design_matrix_keyword() -> SchemaItem:
-    return _design_matrix_schema(ConfigKeys.DESIGN_MATRIX, multi_occurrence=True)
+    return _design_matrix_schema(ConfigKeys.DESIGN_MATRIX)
 
 
 def fmu_design_keyword() -> SchemaItem:
-    return _design_matrix_schema(ConfigKeys.FMU_DESIGN, multi_occurrence=False)
+    return _design_matrix_schema(ConfigKeys.FMU_DESIGN)
 
 
 def seismic_keyword() -> SchemaItem:
