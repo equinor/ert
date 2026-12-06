@@ -331,9 +331,12 @@ class AnalysisConfig:
 
         fmu_design_configuration = config_dict.get(ConfigKeys.FMU_DESIGN, [])
         if fmu_design_configuration:
+            dm_config = DesignMatrixConfig.from_config_list(
+                fmu_design_configuration, default_design_sheet="designinput"
+            )
             design_matrices.append(
                 DesignMatrix.from_fmu_design_config(
-                    fmu_design_configuration,
+                    dm_config,
                     config_dict.get(ConfigKeys.RANDOM_SEED),
                     parameter_type_update_strategies.get(ParameterType.GEN_KW),
                 )

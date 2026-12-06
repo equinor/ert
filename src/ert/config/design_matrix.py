@@ -20,7 +20,7 @@ from fmudesign.utils import DISALLOWED_CELL_VALUES, read_default_values
 from .dict_encoded_dataframe import SerializableDataFrame
 from .distribution import RawSettings
 from .gen_kw_config import DataSource, GenKwConfig
-from .parsing import ConfigKeys, ConfigValidationError, ErrorInfo
+from .parsing import ConfigValidationError, ErrorInfo
 
 if TYPE_CHECKING:
     from ert.config import ParameterConfig
@@ -98,30 +98,24 @@ class DesignMatrix:
     @classmethod
     def from_fmu_design_config(
         cls,
-        fmu_design_configuration: list,
+        config: DesignMatrixConfig,
         fallback_distribution_seed: int | None,
         gen_kw_update_strategy: LocalizationType | None = None,
     ) -> DesignMatrix:
-        fmu_design_file = fmu_design_configuration[0]
-        options = DesignMatrixOptions.from_config_list(
-            ConfigKeys.FMU_DESIGN, fmu_design_configuration
-        )
-        sheet_arguments = {
-            "design_input_sheet": options.design_sheet,
-            "default_val_sheet": options.default_sheet,
-        }
+        default_sheet = config.default_sheet or "defaultvalues"
         try:
             design = FmudesignDesignMatrix(
                 excel_to_config(
-                    fmu_design_file,
-                    **{k: v for k, v in sheet_arguments.items() if v is not None},
+                    input_filename=str(config.filename),
+                    design_input_sheet=config.design_sheet,
+                    default_val_sheet=default_sheet,
                     fallback_distribution_seed=fallback_distribution_seed,
                 )
             )
         except ValueError as err:
             raise ConfigValidationError(
                 f"Error when generating design matrix with FMU_DESIGN:\n{err}",
-                fmu_design_file,
+                str(config.filename),
             ) from err
 
         mix_typed_cols = [
@@ -132,11 +126,7 @@ class DesignMatrix:
         design_df = design.designvalues.convert_dtypes().astype(
             dict.fromkeys(mix_typed_cols, "string")
         )
-        origin = (
-            f"{Path(fmu_design_file).name} "
-            f"({sheet_arguments['design_input_sheet'] or 'designinput'} "
-            f"{sheet_arguments['default_val_sheet'] or 'defaultvalues'})"
-        )
+        origin = f"{config.filename.name} ({config.design_sheet} {default_sheet})"
         try:
             design_df = pl.from_pandas(design_df)
             design_df = _validate_design_values(
@@ -148,8 +138,8 @@ class DesignMatrix:
             return cls.from_dataframe(
                 design_matrix_df,
                 origin=origin,
-                priority_source=options.priority_source,
-                update=options.update,
+                priority_source=config.priority_source,
+                update=config.update,
                 gen_kw_update_strategy=gen_kw_update_strategy,
             )
         except ValueError as exc:
@@ -305,34 +295,53 @@ class DesignMatrix:
 
 
 @dataclass(frozen=True)
-class DesignMatrixOptions:
-    """The options shared by the DESIGN_MATRIX and FMU_DESIGN keywords."""
+class DesignMatrixConfig:
+    """A DESIGN_MATRIX keyword: a spreadsheet with a design matrix and its options."""
 
-    design_sheet: str | None
+    filename: Path
+    design_sheet: str
     default_sheet: str | None
     priority_source: str = DataSource.DESIGN_MATRIX
     update: bool = False
 
     @classmethod
     def from_config_list(
-        cls, keyword: str, config_list: list[str | dict[str, str]]
-    ) -> DesignMatrixOptions:
+        cls,
+        config_list: list[str | dict[str, str]],
+        default_design_sheet: str = "DesignSheet",
+    ) -> DesignMatrixConfig:
+        filename = Path(cast(str, config_list[0]))
         options = cast(dict[str, str], config_list[1])
         valid_options = ["DESIGN_SHEET", "DEFAULT_SHEET", "PRIORITY", "UPDATE"]
         option_errors = [
             ErrorInfo(
-                f"Option {option} is not a valid {keyword} option. "
+                f"Option {option} is not a valid option for DESIGN_MATRIX/FMU_DESIGN. "
                 f"Valid options are {', '.join(valid_options)}."
             ).set_context(config_list)
             for option in options
             if option not in valid_options
         ]
+
         if option_errors:
             raise ConfigValidationError.from_collected(option_errors)
 
+        design_sheet = options.get("DESIGN_SHEET", default_design_sheet)
+        default_sheet = options.get("DEFAULT_SHEET", None)
         priority_source = options.get("PRIORITY", DataSource.DESIGN_MATRIX)
         update_value = options.get("UPDATE", "FALSE").upper()
         errors = []
+        if filename.suffix != ".xlsx":
+            errors.append(
+                ErrorInfo(
+                    f"DESIGN_MATRIX must have file extension .xlsx; is '{filename}'"
+                ).set_context(config_list)
+            )
+        if design_sheet is not None and design_sheet == default_sheet:
+            errors.append(
+                ErrorInfo(
+                    "DESIGN_SHEET and DEFAULT_SHEET can not point to the same sheet."
+                ).set_context(config_list)
+            )
         if priority_source not in {DataSource.DESIGN_MATRIX, DataSource.SAMPLED}:
             errors.append(
                 ErrorInfo(
@@ -350,52 +359,11 @@ class DesignMatrixOptions:
             raise ConfigValidationError.from_collected(errors)
 
         return cls(
-            design_sheet=options.get("DESIGN_SHEET"),
-            default_sheet=options.get("DEFAULT_SHEET"),
-            priority_source=priority_source,
-            update=update_value == "TRUE",
-        )
-
-
-@dataclass(frozen=True)
-class DesignMatrixConfig:
-    """A DESIGN_MATRIX keyword: a spreadsheet with a design matrix and its options."""
-
-    filename: Path
-    design_sheet: str
-    default_sheet: str | None
-    priority_source: str = "design_matrix"
-    update: bool = False
-
-    @classmethod
-    def from_config_list(
-        cls, config_list: list[str | dict[str, str]]
-    ) -> DesignMatrixConfig:
-        filename = Path(cast(str, config_list[0]))
-        options = DesignMatrixOptions.from_config_list("DESIGN_MATRIX", config_list)
-        design_sheet = options.design_sheet or "DesignSheet"
-        errors = []
-        if filename.suffix != ".xlsx":
-            errors.append(
-                ErrorInfo(
-                    f"DESIGN_MATRIX must have file extension .xlsx; is '{filename}'"
-                ).set_context(config_list)
-            )
-        if design_sheet == options.default_sheet:
-            errors.append(
-                ErrorInfo(
-                    "DESIGN_SHEET and DEFAULT_SHEET can not point to the same sheet."
-                ).set_context(config_list)
-            )
-        if errors:
-            raise ConfigValidationError.from_collected(errors)
-
-        return cls(
             filename=filename,
             design_sheet=design_sheet,
-            default_sheet=options.default_sheet,
-            priority_source=options.priority_source,
-            update=options.update,
+            default_sheet=default_sheet,
+            priority_source=priority_source,
+            update=update_value == "TRUE",
         )
 
     @property

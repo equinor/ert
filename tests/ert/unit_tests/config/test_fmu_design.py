@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from pathlib import Path
 from textwrap import dedent
@@ -42,7 +43,9 @@ def write_fmu_design_workbook(
     workbook.save(path)
 
 
-def parse_ert_config_with_fmu_design(fmu_design_line: str) -> ErtConfig:
+def parse_ert_config_with_fmu_design(
+    fmu_design_line: str = "FMU_DESIGN design.xlsx",
+) -> ErtConfig:
     Path("config.ert").write_text(
         f"""
         NUM_REALIZATIONS 2
@@ -57,24 +60,11 @@ def test_that_a_fmu_design_config_workbook_is_parsed_to_design_matrix(use_tmpdir
     design_file = "design.xlsx"
     write_fmu_design_workbook(design_file)
 
-    ert_config = parse_ert_config_with_fmu_design("FMU_DESIGN design.xlsx")
+    ert_config = parse_ert_config_with_fmu_design()
 
     design_matrix = ert_config.analysis_config.design_matrix
     assert design_matrix is not None
     assert design_matrix.origin == f"{design_file} (designinput defaultvalues)"
-
-
-def test_that_origin_sheet_names_default_to_fmudesigns_default_sheet_names(use_tmpdir):
-    """This test is made to fail if the default sheet names of
-    fmudesign.excel_to_config are changed, as ert is currently hardcoding these
-    in analysis_config to avoid importing sheet names from fmudesign.
-    """
-    design_file = "design.xlsx"
-    write_fmu_design_workbook(design_file)
-    ert_config = parse_ert_config_with_fmu_design(f"FMU_DESIGN {design_file}")
-    design_matrix = ert_config.analysis_config.design_matrix
-
-    assert design_matrix.origin == "design.xlsx (designinput defaultvalues)"
 
 
 def test_that_sheet_names_can_be_provided_to_fmu_design_config_keyword(use_tmpdir):
@@ -100,12 +90,11 @@ def test_that_sheet_names_can_be_provided_to_fmu_design_config_keyword(use_tmpdi
 
 
 def test_that_missing_fmu_design_sheet_raises_config_validation_error(use_tmpdir):
-    design_file = "design.xlsx"
-    write_fmu_design_workbook(design_file)
+    write_fmu_design_workbook("design.xlsx")
 
     with pytest.raises(ConfigValidationError, match="nosuchsheet"):
         parse_ert_config_with_fmu_design(
-            f"FMU_DESIGN {design_file} DESIGN_SHEET:nosuchsheet"
+            "FMU_DESIGN design.xlsx DESIGN_SHEET:nosuchsheet"
         )
 
 
@@ -118,7 +107,7 @@ def test_that_realization_row_in_fmu_design_raises_config_validation_error(
     )
 
     with pytest.raises(ConfigValidationError, match="reserved internal keyword"):
-        parse_ert_config_with_fmu_design(f"FMU_DESIGN {design_file}")
+        parse_ert_config_with_fmu_design()
 
 
 def test_that_mix_typed_colum_in_fmu_design_design_matrix_is_cast_to_str(
@@ -130,7 +119,7 @@ def test_that_mix_typed_colum_in_fmu_design_design_matrix_is_cast_to_str(
         design_values="faults,,scenario,FAULT_POSITION,east,-1,west,west",
     )
 
-    ert_config = parse_ert_config_with_fmu_design(f"FMU_DESIGN {design_file}")
+    ert_config = parse_ert_config_with_fmu_design()
 
     design_matrix = ert_config.analysis_config.design_matrix
 
@@ -141,12 +130,11 @@ def test_that_mix_typed_colum_in_fmu_design_design_matrix_is_cast_to_str(
 
 
 def test_that_non_existing_design_file_raises_config_validation_error(use_tmpdir):
-    design_file = "design.xlsx"
-
     with pytest.raises(
-        ConfigValidationError, match=f'Cannot find file or directory "{design_file}"'
+        ConfigValidationError,
+        match=re.escape('Cannot find file or directory "design.xlsx"'),
     ):
-        parse_ert_config_with_fmu_design(f"FMU_DESIGN {design_file}")
+        parse_ert_config_with_fmu_design()
 
 
 def test_that_empty_fmu_design_file_raises_config_validation_error(use_tmpdir):
@@ -156,7 +144,7 @@ def test_that_empty_fmu_design_file_raises_config_validation_error(use_tmpdir):
     with pytest.raises(
         ConfigValidationError, match=f"{design_file}.* not a valid .xlsx file"
     ):
-        parse_ert_config_with_fmu_design(f"FMU_DESIGN {design_file}")
+        parse_ert_config_with_fmu_design()
 
 
 def test_that_invalid_fmu_design_file_extension_raises_config_validation_error(
@@ -168,7 +156,7 @@ def test_that_invalid_fmu_design_file_extension_raises_config_validation_error(
     with pytest.raises(
         ConfigValidationError, match=f"must have file extension .xlsx; .*{design_file}"
     ):
-        parse_ert_config_with_fmu_design(f"FMU_DESIGN {design_file}")
+        parse_ert_config_with_fmu_design("FMU_DESIGN design.txt")
 
 
 def test_that_whole_number_columns_in_fmu_design_design_matrix_are_int64(
@@ -182,7 +170,7 @@ def test_that_whole_number_columns_in_fmu_design_design_matrix_are_int64(
         ),
     )
 
-    ert_config = parse_ert_config_with_fmu_design(f"FMU_DESIGN {design_file}")
+    ert_config = parse_ert_config_with_fmu_design()
 
     fault_position = ert_config.analysis_config.design_matrix.design_matrix_df[
         "FAULT_POSITION"
@@ -203,7 +191,7 @@ def test_that_date_columns_in_fmu_design_are_converted_to_strings_with_warning(
     workbook.save(design_file)
 
     with pytest.warns(ConfigWarning, match="date/datetime columns"):
-        ert_config = parse_ert_config_with_fmu_design(f"FMU_DESIGN {design_file}")
+        ert_config = parse_ert_config_with_fmu_design()
 
     fault_position = ert_config.analysis_config.design_matrix.design_matrix_df[
         "FAULT_POSITION"
@@ -226,7 +214,7 @@ def test_that_multiword_parameter_name_in_fmu_design_raises_config_validation_er
         ConfigValidationError,
         match=f"Multiple words in parameter name .*{multiword_name}",
     ):
-        parse_ert_config_with_fmu_design(f"FMU_DESIGN {design_file}")
+        parse_ert_config_with_fmu_design()
 
 
 def test_that_generated_empty_cell_raises_config_validation_error(
@@ -243,7 +231,7 @@ def test_that_generated_empty_cell_raises_config_validation_error(
     )
 
     with pytest.raises(ConfigValidationError, match="empty cells"):
-        parse_ert_config_with_fmu_design(f"FMU_DESIGN {design_file}")
+        parse_ert_config_with_fmu_design()
 
 
 def test_that_fmu_design_samples_are_reproducible_with_ert_random_seed(use_tmpdir):
@@ -256,7 +244,7 @@ def test_that_fmu_design_samples_are_reproducible_with_ert_random_seed(use_tmpdi
 
     dm1, dm2 = (
         parse_ert_config_with_fmu_design(
-            f"FMU_DESIGN {design_file}\nRANDOM_SEED 123"
+            "FMU_DESIGN design.xlsx\nRANDOM_SEED 123"
         ).analysis_config.design_matrix.design_matrix_df
         for _ in range(2)
     )
@@ -276,5 +264,5 @@ def test_that_negative_random_seed_propagated_to_fmu_design_raises_config_error(
         match=f"must be a non-negative integer, was '{negative_random_seed}'",
     ):
         parse_ert_config_with_fmu_design(
-            f"FMU_DESIGN {design_file}\nRANDOM_SEED {negative_random_seed}"
+            f"FMU_DESIGN design.xlsx\nRANDOM_SEED {negative_random_seed}"
         )
