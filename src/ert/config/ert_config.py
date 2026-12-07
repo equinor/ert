@@ -1702,6 +1702,7 @@ def _substitutions_from_dict(config_dict: ConfigDict) -> dict[str, str]:
     for key, value in make_pre_defines():
         substitutions.setdefault(key, value)
     substitutions.setdefault("<USER>", os.environ.get("USER", "$USER"))
+    substitutions.setdefault("<SCRATCH>", "simulations")
     substitutions["<RUNPATH_FILE>"] = config_dict.get(
         ConfigKeys.RUNPATH_FILE, ErtConfig.DEFAULT_RUNPATH_FILE
     )
