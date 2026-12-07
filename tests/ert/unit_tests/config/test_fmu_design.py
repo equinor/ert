@@ -1,5 +1,7 @@
 import re
+import shutil
 import warnings
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from textwrap import dedent
@@ -7,8 +9,13 @@ from textwrap import dedent
 import openpyxl
 import polars as pl
 import pytest
+from polars.testing import assert_frame_equal
 
+import fmudesign
 from ert.config import ConfigValidationError, ConfigWarning, ErtConfig
+from fmudesign import DesignMatrix as FmudesignDesignMatrix
+from fmudesign import excel_to_config
+from fmudesign.fmudesignrunner import EXAMPLES
 
 
 def write_fmu_design_workbook(
@@ -271,3 +278,38 @@ def test_that_provided_seed_to_fmudesign_does_not_warn(use_tmpdir, dist_seed, er
         "RANDOM_SEED in the ert configuration was provided" in str(w.message)
         for w in recorded
     )
+
+
+@pytest.fixture(scope="module")
+def fmudesign_examples_dir(tmp_path_factory) -> Path:
+    examples_dir = tmp_path_factory.mktemp("fmudesign_examples")
+    shutil.copytree(
+        Path(fmudesign.__file__).parent / "examples", examples_dir, dirs_exist_ok=True
+    )
+    return examples_dir
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    "example", EXAMPLES, ids=[example.filename for example in EXAMPLES]
+)
+def test_that_fmudesign_examples_are_parsed_identical_by_fmudesign_and_design_matrix(
+    fmudesign_examples_dir, monkeypatch, example
+):
+    monkeypatch.chdir(fmudesign_examples_dir)
+    generated_file = f"generated_{example.filename}"
+    random_seed = 123
+    FmudesignDesignMatrix(
+        excel_to_config(example.filename, fallback_distribution_seed=random_seed)
+    ).to_xlsx(generated_file)
+
+    design_matrix = parse_ert_config_with_fmu_design(
+        f"DESIGN_MATRIX {generated_file} "
+        "DESIGN_SHEET:DesignSheet01 DEFAULT_SHEET:DefaultValues\n"
+    ).analysis_config.design_matrix
+    fmu_design = parse_ert_config_with_fmu_design(
+        f"FMU_DESIGN {example.filename}\nRANDOM_SEED {random_seed}"
+    ).analysis_config.design_matrix
+
+    assert_frame_equal(fmu_design.design_matrix_df, design_matrix.design_matrix_df)
+    assert replace(fmu_design, origin="") == replace(design_matrix, origin="")

@@ -129,6 +129,10 @@ class DesignMatrix:
             for col in design.designvalues.columns
             if design.designvalues[col].dropna().map(type).nunique() > 1
         ]
+        for col in mix_typed_cols:
+            design.designvalues[col] = design.designvalues[col].map(
+                lambda v: int(v) if isinstance(v, float) and v.is_integer() else v
+            )
         design_df = design.designvalues.convert_dtypes().astype(
             dict.fromkeys(mix_typed_cols, "string")
         )
