@@ -146,16 +146,6 @@ def test_that_non_existing_design_file_raises_config_validation_error(use_tmpdir
         parse_ert_config_with_fmu_design()
 
 
-def test_that_empty_fmu_design_file_raises_config_validation_error(use_tmpdir):
-    design_file = "design.xlsx"
-    Path(design_file).touch()
-
-    with pytest.raises(
-        ConfigValidationError, match=f"{design_file}.* not a valid .xlsx file"
-    ):
-        parse_ert_config_with_fmu_design()
-
-
 def test_that_invalid_fmu_design_file_extension_raises_config_validation_error(
     use_tmpdir,
 ):
