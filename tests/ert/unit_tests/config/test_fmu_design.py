@@ -235,7 +235,7 @@ def test_that_negative_random_seed_propagated_to_fmu_design_raises_config_error(
 
     with pytest.raises(
         ConfigValidationError,
-        match=f"must be a non-negative integer, was '{negative_random_seed}'",
+        match="must have a non negative integer value as argument",
     ):
         parse_ert_config_with_fmu_design(
             f"FMU_DESIGN design.xlsx\nRANDOM_SEED {negative_random_seed}"
