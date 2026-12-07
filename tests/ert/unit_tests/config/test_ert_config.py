@@ -437,6 +437,20 @@ def test_that_scratch_defaults_to_current_directory_and_is_the_default_runpath_b
     )
 
 
+def test_that_define_using_scratch_before_its_definition_uses_the_later_value():
+    ert_config = ErtConfig.from_file_contents(
+        "NUM_REALIZATIONS 1\n"
+        "DEFINE <SUMO_CASEPATH> <SCRATCH>/<USER>/<CASE_DIR>\n"
+        "DEFINE <SCRATCH> /scratch/test\n"
+        "DEFINE <USER> me\n"
+        "DEFINE <CASE_DIR> <CONFIG_FILE_BASE>\n"
+        "SETENV X <SUMO_CASEPATH>\n",
+        "my_config.ert",
+    )
+
+    assert ert_config.env_vars["X"] == "/scratch/test/me/my_config"
+
+
 def test_that_the_default_runpath_is_below_scratch():
     ert_config = ErtConfig.from_file_contents(
         "NUM_REALIZATIONS 1\nSCRATCH /my/scratch\n"
