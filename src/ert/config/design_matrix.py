@@ -104,14 +104,20 @@ class DesignMatrix:
     ) -> DesignMatrix:
         default_sheet = config.default_sheet or "defaultvalues"
         try:
-            design = FmudesignDesignMatrix(
-                excel_to_config(
-                    input_filename=str(config.filename),
-                    design_input_sheet=config.design_sheet,
-                    default_val_sheet=default_sheet,
-                    fallback_distribution_seed=fallback_distribution_seed,
-                )
+            fmudesign_config = excel_to_config(
+                input_filename=str(config.filename),
+                design_input_sheet=config.design_sheet,
+                default_val_sheet=default_sheet,
+                fallback_distribution_seed=fallback_distribution_seed,
             )
+            if fmudesign_config.distribution_seed is None:
+                ConfigWarning.warn(
+                    "Neither 'distribution_seed' in fmudesign general_input or "
+                    "RANDOM_SEED in the ert configuration was provided.\nConsider "
+                    "adding a random seed to make the fmudesign sampling reproducible.",
+                    config.filename,
+                )
+            design = FmudesignDesignMatrix(fmudesign_config)
         except ValueError as err:
             raise ConfigValidationError(
                 f"Error when generating design matrix with FMU_DESIGN:\n{err}",

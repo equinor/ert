@@ -1,4 +1,5 @@
 import re
+import warnings
 from datetime import date
 from pathlib import Path
 from textwrap import dedent
@@ -18,6 +19,7 @@ def write_fmu_design_workbook(
     design_values: str = "faults,,scenario,FAULT_POSITION,east,-1,west,1",
     default_values: str = "FAULT_POSITION,0\nOWC,2650",
     rms_seeds: str = "None",
+    distribution_seed: str = "None",
 ) -> None:
     sheets = {
         "general_input": dedent(
@@ -26,7 +28,7 @@ def write_fmu_design_workbook(
             repeats,1
             rms_seeds,{rms_seeds}
             background,None
-            distribution_seed,None"""
+            distribution_seed,{distribution_seed}"""
         ),
         design_sheet: (
             "sensname,numreal,type,param_name,senscase1,value1,senscase2,value2,"
@@ -258,3 +260,31 @@ def test_that_multiple_fmu_design_keywords_raises_config_validation_error(
 
     with pytest.raises(ConfigValidationError, match="occurred '2' times"):
         parse_ert_config_with_fmu_design("FMU_DESIGN design.xlsx\n" * 2)
+
+
+def test_that_missing_random_seed_in_fmudesign_and_ert_config_raises_warning(
+    use_tmpdir,
+):
+    write_fmu_design_workbook("design.xlsx")
+
+    with pytest.warns(
+        ConfigWarning, match="RANDOM_SEED in the ert configuration was provided"
+    ):
+        parse_ert_config_with_fmu_design()
+
+
+@pytest.mark.parametrize(
+    ("dist_seed", "ert_seed"), [("123", ""), ("", "123"), ("123", "123")]
+)
+def test_that_provided_seed_to_fmudesign_does_not_warn(use_tmpdir, dist_seed, ert_seed):
+    write_fmu_design_workbook("design.xlsx", distribution_seed=dist_seed or "None")
+    ert_config = "FMU_DESIGN design.xlsx\n" + (
+        f"RANDOM_SEED {ert_seed}" if ert_seed else ""
+    )
+    with warnings.catch_warnings(record=True) as recorded:
+        parse_ert_config_with_fmu_design(ert_config)
+
+    assert not any(
+        "RANDOM_SEED in the ert configuration was provided" in str(w.message)
+        for w in recorded
+    )
