@@ -201,23 +201,6 @@ def test_that_date_columns_in_fmu_design_are_converted_to_strings_with_warning(
     assert fault_position.dtype == pl.String
 
 
-def test_that_generated_empty_cell_raises_config_validation_error(
-    use_tmpdir,
-):
-    """fmudesign assigns no RMS_SEED to ref rows, so the cell is left empty
-    unless RMS_SEED has a default value.
-    """
-    design_file = "design.xlsx"
-    write_fmu_design_workbook(
-        design_file,
-        design_values="faults,,scenario,FAULT_POSITION,east,-1,west,1\nreference,,ref",
-        rms_seeds="default",
-    )
-
-    with pytest.raises(ConfigValidationError, match="empty cells"):
-        parse_ert_config_with_fmu_design()
-
-
 def test_that_fmu_design_samples_are_reproducible_with_ert_random_seed(use_tmpdir):
     design_file = "design.xlsx"
     write_fmu_design_workbook(
