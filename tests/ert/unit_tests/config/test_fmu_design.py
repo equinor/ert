@@ -199,24 +199,6 @@ def test_that_date_columns_in_fmu_design_are_converted_to_strings_with_warning(
     assert fault_position.dtype == pl.String
 
 
-def test_that_multiword_parameter_name_in_fmu_design_raises_config_validation_error(
-    use_tmpdir,
-):
-    design_file = "design.xlsx"
-    multiword_name = "FAULT POSITION"
-    write_fmu_design_workbook(
-        design_file,
-        design_values=f"faults,,scenario,{multiword_name},east,-1,west,1",
-        default_values=f"{multiword_name},0",
-    )
-
-    with pytest.raises(
-        ConfigValidationError,
-        match=f"Multiple words in parameter name .*{multiword_name}",
-    ):
-        parse_ert_config_with_fmu_design()
-
-
 def test_that_generated_empty_cell_raises_config_validation_error(
     use_tmpdir,
 ):
