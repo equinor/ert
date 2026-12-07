@@ -2791,8 +2791,8 @@ def test_that_invalid_option_name_in_design_matrix_raises_validation_error(
     with pytest.raises(
         ConfigValidationError,
         match=(
-            f"Option {misspelled_option} is not a valid DESIGN_MATRIX option. "
-            "Valid options are DESIGN_SHEET, DEFAULT_SHEET."
+            f"Option {misspelled_option} is not a valid option for "
+            f"DESIGN_MATRIX/FMU_DESIGN. Valid options are DESIGN_SHEET, DEFAULT_SHEET."
         ),
     ):
         _ = ErtConfig.from_file_contents(
