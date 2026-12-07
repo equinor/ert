@@ -21,6 +21,7 @@ from ert.plugins import ErtRuntimePlugins, get_site_plugins
 from ert.run_models.everest_run_model import EverestRunModel
 from ert.storage import open_storage
 from ert.storage.local_experiment import ExperimentType
+from ert.storage.realization_storage_state import RealizationStorageState
 from everest.config import EverestConfig
 from tests.everest.utils import everest_config_with_defaults
 
@@ -594,3 +595,92 @@ def test_that_optimizer_results_mark_batch_success(
         runmodel._handle_optimizer_results(tuple(results))
 
         assert ensemble.everest_batch_success is expected_success
+
+
+@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
+def test_that_copy_batches_to_replay_stops_at_the_first_unsuccessful_batch(
+    create_runmodel, tmp_path
+):
+    runmodel = create_runmodel()
+    experiment_config = runmodel.to_experiment_config()
+    source_path = tmp_path / "source"
+    with open_storage(source_path, mode="w") as storage:
+        source = storage.create_experiment(
+            experiment_config=experiment_config, name="source"
+        )
+        for iteration, successful in [(2, True), (1, False), (0, True)]:
+            ensemble = source.create_ensemble(
+                name=f"batch_{iteration}", ensemble_size=1, iteration=iteration
+            )
+            ensemble.save_everest_batch_success(successful)
+
+    with open_storage(tmp_path / "target", mode="w") as storage:
+        runmodel._experiment = storage.create_experiment(
+            experiment_config=experiment_config, name="target"
+        )
+        runmodel._copy_batches_to_replay(str(source_path))
+
+        assert runmodel._replayed_batch_ids == {0}
+        assert [ensemble.iteration for ensemble in runmodel._experiment.ensembles] == [
+            0
+        ]
+
+
+@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
+def test_that_replay_batch_restores_failures_and_returns_gathered_results(
+    create_runmodel, monkeypatch, tmp_path
+):
+    runmodel = create_runmodel()
+    experiment_config = runmodel.to_experiment_config()
+    source_path = tmp_path / "source"
+    with open_storage(source_path, mode="w") as storage:
+        source = storage.create_experiment(
+            experiment_config=experiment_config, name="source"
+        )
+        ensemble = source.create_ensemble(name="batch_0", ensemble_size=2, iteration=0)
+        ensemble.set_failure(1, RealizationStorageState.FAILURE_IN_CURRENT)
+        ensemble.save_everest_batch_success(True)
+
+    expected_results = (Mock(), Mock())
+    gather_results = Mock(return_value=expected_results)
+
+    def gather_simulation_results(self, ensemble):
+        return gather_results(ensemble)
+
+    monkeypatch.setattr(
+        EverestRunModel, "_gather_simulation_results", gather_simulation_results
+    )
+
+    with open_storage(tmp_path / "target", mode="w") as storage:
+        runmodel._experiment = storage.create_experiment(
+            experiment_config=experiment_config, name="target"
+        )
+        runmodel._copy_batches_to_replay(str(source_path))
+
+        assert runmodel._replay_batch() == expected_results
+        assert runmodel.active_realizations == [True, False]
+        gather_results.assert_called_once()
+
+
+@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
+def test_that_discard_replayed_batches_preserves_consumed_and_new_batches(
+    create_runmodel, tmp_path
+):
+    runmodel = create_runmodel()
+    with open_storage(tmp_path / "target", mode="w") as storage:
+        runmodel._experiment = storage.create_experiment(
+            experiment_config=runmodel.to_experiment_config(), name="target"
+        )
+        for iteration in range(4):
+            runmodel._experiment.create_ensemble(
+                name=f"batch_{iteration}", ensemble_size=1, iteration=iteration
+            )
+        runmodel._replayed_batch_ids = {0, 2, 3}
+
+        runmodel._discard_replayed_batches(from_batch=2)
+
+        assert {ensemble.iteration for ensemble in runmodel._experiment.ensembles} == {
+            0,
+            1,
+        }
+        assert runmodel._replayed_batch_ids == {0}
