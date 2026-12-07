@@ -354,3 +354,142 @@ def test_that_math_func_violating_input_constraints_has_a_result(
     run_model.run_experiment(evaluator_server_config)
     optimal_result = get_optimal_result(config.storage_dir)
     assert optimal_result is not None  # Feasible result
+
+
+@pytest.mark.slow
+@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
+@pytest.mark.xdist_group("math_func/config_minimal.yml")
+@pytest.mark.parametrize(
+    ("unsuccessful_batch", "expected_simulations"),
+    [(None, []), (1, ["batch_1", "batch_2"])],
+)
+def test_that_continue_from_replays_the_leading_successful_batches(
+    unsuccessful_batch, expected_simulations, cached_example
+):
+    cached_path, config_file, _, _ = cached_example("math_func/config_minimal.yml")
+    config_yaml = yaml.safe_load(Path(config_file).read_text("utf-8"))
+    old_config = EverestConfig.load_file(Path(cached_path) / config_file)
+    with open_storage(old_config.storage_dir, mode="r") as storage:
+        old_objectives = {
+            ensemble.iteration: ensemble.batch_objectives["distance"].to_list()
+            for ensemble in next(storage.experiments).ensembles
+            if ensemble.batch_objectives is not None
+        }
+    assert {0, 1, 2}.issubset(old_objectives)
+    if unsuccessful_batch is not None:
+        with open_storage(old_config.storage_dir, mode="w") as storage:
+            for ensemble in next(storage.experiments).ensembles:
+                if ensemble.iteration == unsuccessful_batch:
+                    ensemble.save_everest_batch_success(False)
+
+    new_config_dict = config_yaml | {
+        "optimization": {**config_yaml["optimization"], "max_batch_num": 3},
+        "environment": {
+            **config_yaml["environment"],
+            "output_folder": "new_output",
+            "continue_from": old_config.output_dir,
+        },
+    }
+    Path("config.yml").write_text(yaml.dump(new_config_dict), encoding="utf-8")
+    new_config = EverestConfig.load_file("config.yml")
+    site_plugins = get_site_plugins()
+    with use_runtime_plugins(site_plugins):
+        run_model = EverestRunModel.create(new_config, runtime_plugins=site_plugins)
+    try:
+        run_model.run_experiment(EvaluatorServerConfig())
+    finally:
+        run_model._storage.close()
+
+    with open_storage(new_config.storage_dir, mode="r") as storage:
+        new_objectives = {
+            ensemble.iteration: ensemble.batch_objectives["distance"].to_list()
+            for ensemble in next(storage.experiments).ensembles
+            if ensemble.batch_objectives is not None
+        }
+    assert sorted(new_objectives) == [0, 1, 2]
+    assert new_objectives[0] == old_objectives[0]
+    assert new_objectives[1] == old_objectives[1]
+
+    simulation_dir = Path(new_config.simulation_dir)
+    new_simulations = (
+        sorted(path.name for path in simulation_dir.iterdir())
+        if simulation_dir.exists()
+        else []
+    )
+    assert new_simulations == expected_simulations
+
+
+@pytest.mark.slow
+@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
+@pytest.mark.xdist_group("math_func/config_minimal.yml")
+def test_that_continue_from_discards_the_replayed_batches_that_are_not_used(
+    cached_example,
+):
+    cached_path, config_file, _, _ = cached_example("math_func/config_minimal.yml")
+    config_yaml = yaml.safe_load(Path(config_file).read_text("utf-8"))
+    old_config = EverestConfig.load_file(Path(cached_path) / config_file)
+    new_config_dict = config_yaml | {
+        "optimization": {**config_yaml["optimization"], "max_batch_num": 1},
+        "environment": {
+            **config_yaml["environment"],
+            "output_folder": "new_output",
+            "continue_from": old_config.output_dir,
+        },
+    }
+    Path("config.yml").write_text(yaml.dump(new_config_dict), encoding="utf-8")
+    new_config = EverestConfig.load_file("config.yml")
+    site_plugins = get_site_plugins()
+    with use_runtime_plugins(site_plugins):
+        run_model = EverestRunModel.create(new_config, runtime_plugins=site_plugins)
+    try:
+        run_model.run_experiment(EvaluatorServerConfig())
+    finally:
+        run_model._storage.close()
+
+    with open_storage(new_config.storage_dir, mode="r") as storage:
+        assert sorted(
+            ensemble.iteration for ensemble in next(storage.experiments).ensembles
+        ) == [0]
+
+
+@pytest.mark.slow
+@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
+@pytest.mark.xdist_group("math_func/config_minimal.yml")
+def test_that_continue_from_discards_the_replayed_batches_after_a_failure(
+    cached_example, monkeypatch
+):
+    cached_path, config_file, _, _ = cached_example("math_func/config_minimal.yml")
+    config_yaml = yaml.safe_load(Path(config_file).read_text("utf-8"))
+    old_config = EverestConfig.load_file(Path(cached_path) / config_file)
+
+    replay_batch = EverestRunModel._replay_batch
+
+    def failing_replay_batch(self):
+        if self._batch_id == 1:
+            raise RuntimeError("failure in batch 1")
+        return replay_batch(self)
+
+    monkeypatch.setattr(EverestRunModel, "_replay_batch", failing_replay_batch)
+    new_config_dict = config_yaml | {
+        "optimization": {**config_yaml["optimization"], "max_batch_num": 2},
+        "environment": {
+            **config_yaml["environment"],
+            "output_folder": "new_output",
+            "continue_from": old_config.output_dir,
+        },
+    }
+    Path("config.yml").write_text(yaml.dump(new_config_dict), encoding="utf-8")
+    new_config = EverestConfig.load_file("config.yml")
+    site_plugins = get_site_plugins()
+    with use_runtime_plugins(site_plugins):
+        run_model = EverestRunModel.create(new_config, runtime_plugins=site_plugins)
+    try:
+        with pytest.raises(RuntimeError, match="failure in batch 1"):
+            run_model.run_experiment(EvaluatorServerConfig())
+    finally:
+        run_model._storage.close()
+
+    with open_storage(new_config.storage_dir, mode="r") as storage:
+        assert sorted(
+            ensemble.iteration for ensemble in next(storage.experiments).ensembles
+        ) == [0]
