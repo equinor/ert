@@ -43,6 +43,7 @@ from ert.storage import ErtStorageException, ErtStoragePermissionError
 from ert.trace import trace, tracer
 from ert.utils import DEFAULT_TARGET_ENSEMBLE_FORMAT
 from ert.validation import (
+    ArgumentDefinition,
     NumberListStringArgument,
     ProperNameArgument,
     ProperNameFormatArgument,
@@ -82,6 +83,13 @@ def strip_error_message_and_raise_exception(validated: ValidationStatus) -> None
     raise ArgumentTypeError(error)
 
 
+def _validate_with(validator: ArgumentDefinition, user_input: str) -> str:
+    validated = validator.validate(user_input)
+    if validated.failed():
+        strip_error_message_and_raise_exception(validated)
+    return user_input
+
+
 def valid_file(fname: str) -> str:
     if not Path(fname).is_file():
         raise ArgumentTypeError(f"File was not found: {fname}")
@@ -91,35 +99,19 @@ def valid_file(fname: str) -> str:
 
 
 def valid_realizations(user_input: str) -> str:
-    validator = RangeStringArgument()
-    validated = validator.validate(user_input)
-    if validated.failed():
-        strip_error_message_and_raise_exception(validated)
-    return user_input
+    return _validate_with(RangeStringArgument(), user_input)
 
 
 def valid_weights(user_input: str) -> str:
-    validator = NumberListStringArgument()
-    validated = validator.validate(user_input)
-    if validated.failed():
-        strip_error_message_and_raise_exception(validated)
-    return user_input
+    return _validate_with(NumberListStringArgument(), user_input)
 
 
 def valid_name_format(user_input: str) -> str:
-    validator = ProperNameFormatArgument()
-    validated = validator.validate(user_input)
-    if validated.failed():
-        strip_error_message_and_raise_exception(validated)
-    return user_input
+    return _validate_with(ProperNameFormatArgument(), user_input)
 
 
 def valid_name(user_input: str) -> str:
-    validator = ProperNameArgument()
-    validated = validator.validate(user_input)
-    if validated.failed():
-        strip_error_message_and_raise_exception(validated)
-    return user_input
+    return _validate_with(ProperNameArgument(), user_input)
 
 
 def valid_ensemble(user_input: str) -> str | UUID:
