@@ -2,6 +2,7 @@ import json
 import math
 import re
 import threading
+import warnings
 from itertools import permutations
 from pathlib import Path
 from textwrap import dedent
@@ -145,7 +146,7 @@ def test_gen_kw_distribution_errors(tmpdir, distribution, mean, std, error):
             fh.writelines("MY_KEYWORD <MY_KEYWORD>")
 
         if distribution == "TRUNCATED_NORMAL":
-            distribution_line = f"MY_KEYWORD {distribution} {mean} {std} -1 1"
+            distribution_line = f"MY_KEYWORD {distribution} {mean} {std} -10 10"
         else:
             distribution_line = f"MY_KEYWORD {distribution} {mean} {std}"
 
@@ -176,6 +177,41 @@ def test_that_clamped_normal_sets_values_outside_the_limits_to_the_nearest_limit
     samples = parameter.transform_numpy(np.array([-2.0, 0.5, 2.0]))
 
     assert samples.tolist() == [-1, 0.5, 1]
+
+
+def test_that_truncated_normal_with_values_on_its_limits_announces_its_change():
+    priors = dedent(
+        """\
+        BOTH_TAILS TRUNCATED_NORMAL 0 1 -2.5 2.5
+        ON_LIMIT TRUNCATED_NORMAL 0 1 -5 0
+        DISTANT TRUNCATED_NORMAL 0 1 -3 3
+        """
+    )
+
+    with pytest.warns(ConfigWarning, match="CLAMPED_NORMAL") as announcements:
+        GenKwConfig.from_config_list(["GROUP", ("priors.txt", priors), {}])
+
+    (announcement,) = announcements
+    message = str(announcement.message)
+    assert "BOTH_TAILS 1%" in message
+    assert "ON_LIMIT 50%" in message
+    assert "DISTANT" not in message
+
+
+def test_that_truncated_normal_with_distant_limits_gives_no_warning():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        GenKwConfig.from_config_list(
+            ["GROUP", ("priors.txt", "A TRUNCATED_NORMAL 0 1 -3 3"), {}]
+        )
+
+
+def test_that_clamped_normal_with_values_on_its_limits_gives_no_warning():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        GenKwConfig.from_config_list(
+            ["GROUP", ("priors.txt", "A CLAMPED_NORMAL 0 1 -1 1"), {}]
+        )
 
 
 def test_that_high_mean_stddev_lognormal_gives_warning():

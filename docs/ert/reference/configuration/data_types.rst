@@ -122,7 +122,23 @@ Histogram from values sampled from a lognormal variable specified with log-mean 
 TRUNCATED_NORMAL: Truncated Normal Distribution
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The ``TRUNCATED_NORMAL`` keyword is utilized to assign a truncated normal distribution to a variable.
+.. warning::
+   ``TRUNCATED_NORMAL`` will change in a future release.
+   It currently works like ``CLAMPED_NORMAL``:
+   values drawn outside the interval are set to the nearest limit,
+   so several realizations can get exactly the value of min or max.
+   It will then sample a truncated normal distribution,
+   where values are distributed as if samples outside the interval
+   were discarded and drawn again.
+   This is the distribution fmudesign samples for ``normal`` with four parameters.
+
+   Replace ``TRUNCATED_NORMAL`` with ``CLAMPED_NORMAL`` to keep the current behaviour.
+   ERT warns about parameters where at least 1% of the realizations
+   are expected to be set to a limit.
+   With limits further from the mean the sampled values change less,
+   but an update that moves a parameter towards a limit can amplify the difference.
+
+The ``TRUNCATED_NORMAL`` keyword currently assigns a normal distribution clamped to an interval to a variable.
 This distribution works as follows:
 
    1. Draw a random variable :math:`X \sim N(\mu,\sigma)`.
