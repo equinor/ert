@@ -168,6 +168,16 @@ def test_gen_kw_distribution_errors(tmpdir, distribution, mean, std, error):
             GenKwConfig.from_config_list(config_list)
 
 
+def test_that_clamped_normal_sets_values_outside_the_limits_to_the_nearest_limit():
+    (parameter,) = GenKwConfig.from_config_list(
+        ["GROUP", ("priors.txt", "A CLAMPED_NORMAL 0 1 -1 1"), {}]
+    )
+
+    samples = parameter.transform_numpy(np.array([-2.0, 0.5, 2.0]))
+
+    assert samples.tolist() == [-1, 0.5, 1]
+
+
 def test_that_high_mean_stddev_lognormal_gives_warning():
     mean_log = 4
     stdev_log = 4

@@ -455,6 +455,7 @@ DISTRIBUTION_CLASSES: dict[str, type[DistributionSettings]] = {
     "UNIFORM": UnifSettings,
     "LOGUNIF": LogUnifSettings,
     "TRUNCATED_NORMAL": TruncNormalSettings,
+    "CLAMPED_NORMAL": TruncNormalSettings,
     "RAW": RawSettings,
     "CONST": ConstSettings,
     "DUNIF": DUnifSettings,

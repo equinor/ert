@@ -149,6 +149,41 @@ Example
 
 .. image:: fig/truncated_ok.png
 
+CLAMPED_NORMAL: Clamped Normal Distribution
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The ``CLAMPED_NORMAL`` keyword assigns a normal distribution clamped to an interval to a variable.
+This distribution works as follows:
+
+   1. Draw a random variable :math:`X \sim N(\mu,\sigma)`.
+   2. Clamp :math:`X` to the interval [min, max].
+
+Values drawn outside the interval are set to the nearest limit,
+so several realizations can get exactly the value of min or max.
+
+Syntax
+~~~~~~
+::
+
+  VAR CLAMPED_NORMAL <mean> <standard_deviation> <min> <max>
+
+Parameters
+~~~~~~~~~~
+- **<mean>**: The mean of the normal distribution before clamping.
+- **<standard_deviation>**: The standard deviation of the normal distribution before clamping.
+- **<min>**: The lower limit.
+- **<max>**: The upper limit.
+
+Example
+~~~~~~~
+With limits one standard deviation from the mean,
+about 16% of the realizations get the value of each limit:
+::
+
+   VAR CLAMPED_NORMAL 0 1 -1 1
+
+.. image:: fig/clamped_normal.png
+
 UNIFORM: Uniform Distribution
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
