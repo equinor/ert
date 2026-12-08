@@ -363,7 +363,6 @@ ignore-names = [
     "xy",
     # known unused code, to be dropped from this list when resolved
     "_rerun_failed_realizations",
-    "install_job_directories",
 ]
 
 [tool.pyright]
