@@ -469,9 +469,7 @@ def _write_everest_storage(output_dir: Path, simulation_dir: Path) -> None:
         experiment.create_ensemble(ensemble_size=1, name="batch_0")
 
 
-def test_that_everest_run_rejects_a_missing_continue_from_folder(
-    capsys, change_to_tmpdir
-):
+def test_that_everest_run_rejects_a_missing_continue_from_folder(capsys, use_tmpdir):
     everest_config_with_defaults(
         environment={"output_folder": "new", "continue_from": "old"}
     ).write_to_file("config.yml")
@@ -484,7 +482,7 @@ def test_that_everest_run_rejects_a_missing_continue_from_folder(
 
 
 def test_that_everest_run_rejects_a_continue_from_folder_without_everest_results(
-    capsys, change_to_tmpdir
+    capsys, use_tmpdir
 ):
     Path("old").mkdir()
     everest_config_with_defaults(
@@ -539,7 +537,7 @@ def test_that_everest_run_rejects_a_continue_from_folder_without_everest_results
     ],
 )
 def test_that_everest_run_rejects_continue_from_with_overlapping_folders(
-    continue_from, environment, old_simulation_dir, message, capsys, change_to_tmpdir
+    continue_from, environment, old_simulation_dir, message, capsys, use_tmpdir
 ):
     _write_everest_storage(Path(continue_from), Path.cwd() / old_simulation_dir)
     Path("link").symlink_to("old")
@@ -567,7 +565,7 @@ def test_that_everest_run_starts_when_continue_from_folders_do_not_overlap(
     get_server_context_from_conn_info_mock,
     start_server_mock,
     start_monitor_mock,
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     _write_everest_storage(
         Path("everest_output"), Path.cwd() / "everest_output" / "simulation_folder"
