@@ -3329,7 +3329,7 @@ def test_that_using_too_long_sheetname_in_design_matrix_raises_validation_error(
 
 
 def test_that_analysis_set_var_parameters_do_not_update_strategy_when_update_is_false(
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     Path("prior.txt").write_text("MY_PARAM NORMAL 0 1", encoding="utf-8")
     Path("config.ert").write_text(
@@ -3346,7 +3346,7 @@ def test_that_analysis_set_var_parameters_do_not_update_strategy_when_update_is_
 
 
 def test_that_analysis_set_var_parameters_updates_update_strategy_when_update_is_true(
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     Path("prior.txt").write_text("MY_PARAM NORMAL 0 1", encoding="utf-8")
     Path("config.ert").write_text(
@@ -3363,7 +3363,7 @@ def test_that_analysis_set_var_parameters_updates_update_strategy_when_update_is
 
 
 def test_that_analysis_set_var_parameters_do_not_override_const_gen_kw(
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     Path("prior.txt").write_text("MY_PARAM CONST 1", encoding="utf-8")
     Path("config.ert").write_text(
@@ -3379,7 +3379,7 @@ def test_that_analysis_set_var_parameters_do_not_override_const_gen_kw(
     assert param.update_strategy is None
 
 
-def test_that_gen_kw_defaults_to_global_without_analysis_set_var(change_to_tmpdir):
+def test_that_gen_kw_defaults_to_global_without_analysis_set_var(use_tmpdir):
     Path("prior.txt").write_text("MY_PARAM NORMAL 0 1", encoding="utf-8")
     Path("config.ert").write_text(
         dedent("""\
@@ -3393,7 +3393,7 @@ def test_that_gen_kw_defaults_to_global_without_analysis_set_var(change_to_tmpdi
     assert param.update_strategy == "global"
 
 
-def test_that_gen_kw_defaults_to_global_with_update_true(change_to_tmpdir):
+def test_that_gen_kw_defaults_to_global_with_update_true(use_tmpdir):
     Path("prior.txt").write_text("MY_PARAM NORMAL 0 1", encoding="utf-8")
     Path("config.ert").write_text(
         dedent("""\
@@ -3407,7 +3407,7 @@ def test_that_gen_kw_defaults_to_global_with_update_true(change_to_tmpdir):
     assert param.update_strategy == "global"
 
 
-def test_that_gen_kw_defaults_to_none_with_update_false(change_to_tmpdir):
+def test_that_gen_kw_defaults_to_none_with_update_false(use_tmpdir):
     Path("prior.txt").write_text("MY_PARAM NORMAL 0 1", encoding="utf-8")
     Path("config.ert").write_text(
         dedent("""\
@@ -3422,7 +3422,7 @@ def test_that_gen_kw_defaults_to_none_with_update_false(change_to_tmpdir):
 
 
 def test_that_overridden_gen_kw_parameters_follow_update_of_their_design_matrix(
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     Path("prior.txt").write_text("a NORMAL 0 1\nb NORMAL 0 1", encoding="utf-8")
     _create_design_matrix("fixed.xlsx", pl.DataFrame({"REAL": [0, 1], "a": [1, 2]}))
@@ -3458,7 +3458,7 @@ def test_that_overridden_gen_kw_parameters_follow_update_of_their_design_matrix(
 
 
 def test_that_categorical_gen_kw_override_warns_that_updates_are_turned_off(
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     Path("prior.txt").write_text("a NORMAL 0 1", encoding="utf-8")
     _create_design_matrix(

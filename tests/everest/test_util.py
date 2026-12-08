@@ -24,7 +24,7 @@ EIGHTCELLS_DATA = relpath(
 )
 
 
-def test_get_values(change_to_tmpdir):
+def test_get_values(use_tmpdir):
     exp_dir = Path("the_config_directory")
     exp_file = "the_config_file"
     output_folder = "everest_output/"
@@ -42,7 +42,7 @@ def test_get_values(change_to_tmpdir):
     config.environment.output_folder = output_folder
 
 
-def test_get_experiment_status(change_to_tmpdir):
+def test_get_experiment_status(use_tmpdir):
     storage_dir = "."
 
     # No experiments in storage
@@ -82,7 +82,7 @@ def test_get_experiment_status(change_to_tmpdir):
     ],
 )
 def test_that_removes_show_scaling_warning_key_or_deletes_empty_file(
-    change_to_tmpdir, monkeypatch, content, expected
+    use_tmpdir, monkeypatch, content, expected
 ):
     monkeypatch.setenv("HOME", str(Path.cwd()))
     Path(".ert").write_text(content, encoding="utf-8")

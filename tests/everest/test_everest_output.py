@@ -38,7 +38,7 @@ def test_save_running_config(
     mock_run_server_monitor,
     mock_get_server_context,
     mock_start_session,
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     """Test everest detached, when an optimization has already run"""
 

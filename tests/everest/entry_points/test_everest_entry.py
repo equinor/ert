@@ -34,7 +34,7 @@ def test_everest_entry_debug(
     start_server_mock,
     start_monitor_mock,
     caplog,
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     """Test running everest with --debug"""
 
@@ -86,7 +86,7 @@ def test_everest_entry(
     get_server_context_from_conn_info_mock,
     start_server_mock,
     start_monitor_mock,
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     """Test running everest in detached mode"""
 
@@ -135,7 +135,7 @@ def test_everest_entry_detached_already_run(
     get_server_context_from_conn_info_mock,
     start_server_mock,
     start_monitor_mock,
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     """Test everest detached, when an optimization has already run
     In this case we should just start a new run
@@ -187,7 +187,7 @@ def test_everest_entry_detached_already_run_monitor(
     monitor_script_api_mock,
     get_experiment_status_mock,
     start_monitor_mock,
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     """Test everest detached, when an optimization has already run"""
 
@@ -218,7 +218,7 @@ def test_everest_entry_detached_running(
     start_monitor_mock,
     get_server_context_from_conn_info_mock,
     everest_script_api_mock,
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     """Test everest detached, optimization is running"""
 
@@ -268,7 +268,7 @@ def test_everest_entry_detached_running_monitor(
     monitor_script_api_mock,
     get_server_context_from_conn_info_mock,
     start_monitor_mock,
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     """Test everest detached, optimization is running, monitoring"""
 
@@ -303,7 +303,7 @@ def test_everest_entry_monitor_already_run(
     get_server_context_from_conn_info_mock,
     get_experiment_status_mock,
     start_monitor_mock,
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     Path("config.yml").touch()
     config = everest_config_with_defaults(config_path="./config.yml")
@@ -333,7 +333,7 @@ def test_exception_raised_when_server_run_fails(
     get_server_context_from_conn_info_mock,
     start_server_mock,
     start_monitor_mock,
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     Path("config.yml").touch()
     config = everest_config_with_defaults(config_path="./config.yml")
@@ -358,7 +358,7 @@ def test_exception_raised_when_server_run_fails_monitor(
     monitor_script_api_mock,
     get_server_context_from_conn_info_mock,
     start_monitor_mock,
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     Path("config.yml").touch()
     config = everest_config_with_defaults(config_path="./config.yml")
@@ -380,7 +380,7 @@ class ServerStatus:
 def test_that_everest_run_warns_on_nonempty_runpath(
     # injected by @patch above; mock params must precede fixtures
     mock_warn_user_that_runpath_is_nonempty,
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     existing_runpath = tempfile.TemporaryDirectory()
     (Path(existing_runpath.name) / "somefile").touch()
@@ -411,7 +411,7 @@ def test_that_everest_run_warns_on_nonempty_runpath(
 )
 @pytest.mark.slow
 def test_that_run_everest_prints_where_it_runs(
-    server_queue_system, simulator_queue_system, capsys, change_to_tmpdir
+    server_queue_system, simulator_queue_system, capsys, use_tmpdir
 ):
     everest_config_with_defaults(
         simulator={"queue_system": {"name": simulator_queue_system}},

@@ -20,7 +20,7 @@ def test_that_visualization_entry_prints_error_when_storage_has_no_experiment(
     get_experiment,
     ert_server,
     run_plotter_gui_mock,
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     Path("config.yml").touch()
     everest_config_with_defaults(config_path="./config.yml").write_to_file("config.yml")
@@ -47,7 +47,7 @@ def test_that_visualization_entry_prints_error_when_no_function_results(
     get_experiment,
     ert_server,
     run_plotter_gui_mock,
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     Path("config.yml").touch()
     everest_config_with_defaults(config_path="./config.yml").write_to_file("config.yml")
@@ -74,7 +74,7 @@ def test_that_visualization_entry_opens_gui_when_data_is_present(
     get_experiment,
     ert_server,
     run_plotter_gui_mock,
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     Path("config.yml").touch()
     everest_config_with_defaults(config_path="./config.yml").write_to_file("config.yml")

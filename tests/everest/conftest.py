@@ -70,7 +70,7 @@ def control_data_no_variables() -> dict[str, str | float]:
 
 
 @pytest.fixture
-def setup_minimal_everest_case(change_to_tmpdir) -> AbstractContextManager[str]:
+def setup_minimal_everest_case(use_tmpdir) -> AbstractContextManager[str]:
     @contextmanager
     def make_config(forward_model_sleep_time: int = 1) -> Generator[str, None, None]:
         job_path = Path("dummy_job.py")

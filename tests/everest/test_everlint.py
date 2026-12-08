@@ -367,7 +367,7 @@ def test_that_control_variable_name_contains_dot_is_linted(min_config):
         ("model/file.txt", ""),
     ],
 )
-def test_undefined_substitution(min_config, change_to_tmpdir, target, expected):
+def test_undefined_substitution(min_config, use_tmpdir, target, expected):
     config = min_config
     config["install_data"] = [
         {"source": "r{{configpath}}/../model/file.txt", "target": target}
@@ -384,7 +384,7 @@ def test_undefined_substitution(min_config, change_to_tmpdir, target, expected):
         yaml_file_to_substituted_config_dict("config.yml")
 
 
-def test_commented_out_substitution(min_config, change_to_tmpdir):
+def test_commented_out_substitution(min_config, use_tmpdir):
     config = min_config
     config["forward_model"] = [
         "step1 abc",
@@ -436,7 +436,7 @@ to read summary data from forward model, do:
     )
 
 
-def test_that_geo_id_is_deprecated(min_config, change_to_tmpdir, caplog, capsys):
+def test_that_geo_id_is_deprecated(min_config, use_tmpdir, caplog, capsys):
     config = min_config
     config["forward_model"] = ["step1 <GEO_ID>"]
 

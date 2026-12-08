@@ -556,9 +556,7 @@ def test_that_min_realizations_success_is_nonnegative():
         ("./", False),
     ],
 )
-def test_that_install_data_allows_runpath_root_as_target(
-    target, link, change_to_tmpdir
-):
+def test_that_install_data_allows_runpath_root_as_target(target, link, use_tmpdir):
     data = {"source": "relative/path_<REALIZATION_ID>", "target": target, "link": link}
     Path("config_dir/relative/path_0").mkdir(parents=True)
     Path("config_dir/test.yml").write_text(" ", encoding="utf-8")
@@ -644,7 +642,7 @@ def test_install_data_with_invalid_templates(
     assert expected_error_msg in str(exc_info.value)
 
 
-def test_that_install_data_source_exists(change_to_tmpdir):
+def test_that_install_data_source_exists(use_tmpdir):
     data = {
         "source": "relative/path",
         "target": "xxx",
@@ -666,7 +664,7 @@ def test_that_install_data_source_exists(change_to_tmpdir):
 
 
 def test_that_repeated_install_elements_to_same_location_will_fail(
-    change_to_tmpdir: None,
+    use_tmpdir: None,
 ):
     Path("config_dir").mkdir()
     Path("config_dir/test.yml").touch()
@@ -682,7 +680,7 @@ def test_that_repeated_install_elements_to_same_location_will_fail(
 
 
 def test_that_install_elements_cannot_install_over_previously_installed_folder(
-    change_to_tmpdir: None,
+    use_tmpdir: None,
 ):
     Path("config_dir").mkdir()
     Path("config_dir/test.yml").touch()
@@ -698,7 +696,7 @@ def test_that_install_elements_cannot_install_over_previously_installed_folder(
 
 
 def test_that_install_elements_cannot_install_into_previously_installed_folders(
-    change_to_tmpdir: None,
+    use_tmpdir: None,
 ):
     Path("config_dir").mkdir()
     Path("config_dir/test.yml").touch()
@@ -774,9 +772,7 @@ def test_that_either_source_or_executable_is_provided(install_keyword):
         "install_workflow_jobs",
     ],
 )
-def test_that_non_existing_install_job_errors_deprecated(
-    install_keyword, change_to_tmpdir
-):
+def test_that_non_existing_install_job_errors_deprecated(install_keyword, use_tmpdir):
     Path("config_dir").mkdir()
     Path("config_dir/test.yml").write_text(" ", encoding="utf-8")
     with pytest.raises(ValidationError, match="No such file or directory:"):
@@ -797,7 +793,7 @@ def test_that_non_existing_install_job_errors_deprecated(
     ],
 )
 def test_that_existing_install_job_with_malformed_executable_errors_deprecated(
-    install_keyword, change_to_tmpdir
+    install_keyword, use_tmpdir
 ):
     with Path("malformed.ert").open("w+", encoding="utf-8") as f:
         f.write(
@@ -841,7 +837,7 @@ def test_that_existing_install_job_with_malformed_executable_errors_deprecated(
     ],
 )
 def test_that_existing_install_job_with_non_executable_executable_errors_deprecated(
-    install_keyword, change_to_tmpdir
+    install_keyword, use_tmpdir
 ):
     with Path("exec.ert").open("w+", encoding="utf-8") as f:
         f.write(
@@ -883,7 +879,7 @@ def test_that_existing_install_job_with_non_executable_executable_errors_depreca
     ],
 )
 def test_that_existing_install_job_with_non_executable_executable_errors(
-    install_keyword, change_to_tmpdir
+    install_keyword, use_tmpdir
 ):
     non_executable = Path("non_executable")
     with non_executable.open("w+", encoding="utf-8") as f:
@@ -914,7 +910,7 @@ def test_that_existing_install_job_with_non_executable_executable_errors(
     ],
 )
 def test_that_existing_install_job_with_non_existing_executable_errors_deprecated(
-    install_keyword, change_to_tmpdir
+    install_keyword, use_tmpdir
 ):
     with Path("exec.ert").open("w+", encoding="utf-8") as f:
         f.write("""EXECUTABLE non_existing
@@ -949,7 +945,7 @@ def test_that_existing_install_job_with_non_existing_executable_errors_deprecate
     ],
 )
 def test_that_existing_install_job_with_non_existing_executable_errors(
-    install_keyword, change_to_tmpdir
+    install_keyword, use_tmpdir
 ):
     assert not os.access("non_executable", os.X_OK)
 
@@ -1047,7 +1043,7 @@ def test_that_objective_function_weights_sum_is_positive(values, expect_error):
         )
 
 
-def test_that_install_templates_must_have_unique_names(change_to_tmpdir):
+def test_that_install_templates_must_have_unique_names(use_tmpdir):
     for f in ["hey", "hesy", "heyyy"]:
         Path(f).write_text(f, encoding="utf-8")
 
@@ -1073,7 +1069,7 @@ def test_that_install_templates_must_have_unique_names(change_to_tmpdir):
     )
 
 
-def test_that_install_template_template_must_be_existing_file(change_to_tmpdir):
+def test_that_install_template_template_must_be_existing_file(use_tmpdir):
     Path("config_dir").mkdir()
     Path("config_dir/test.yml").write_text(" ", encoding="utf-8")
     with pytest.raises(ValueError, match=r"No.*file.*hello.*No.*file.*hey"):
@@ -1134,7 +1130,7 @@ def test_load_file_non_existing():
         EverestConfig.load_file("non_existing.yml")
 
 
-@pytest.mark.usefixtures("change_to_tmpdir")
+@pytest.mark.usefixtures("use_tmpdir")
 def test_load_file_with_errors(capsys):
     content = dedent("""
     controls:
@@ -1284,7 +1280,7 @@ def test_that_auto_scale_and_objective_offset_are_mutually_exclusive():
         )
 
 
-def test_load_file_undefined_substitutions(min_config, change_to_tmpdir, capsys):
+def test_load_file_undefined_substitutions(min_config, use_tmpdir, capsys):
     config = min_config
     config["install_data"] = [
         {
@@ -1323,7 +1319,7 @@ def test_load_file_undefined_substitutions(min_config, change_to_tmpdir, capsys)
         ("batches", "None"),
     ],
 )
-def test_export_deprecated_keys(key, value, min_config, change_to_tmpdir):
+def test_export_deprecated_keys(key, value, min_config, use_tmpdir):
     config = min_config
     config["export"] = {key: value}
 
@@ -1372,7 +1368,7 @@ def test_that_model_realizations_specs_are_valid(realizations, expected):
     assert config.model.realizations == expected
 
 
-def test_that_nested_extra_types_are_validated_correctly(change_to_tmpdir):
+def test_that_nested_extra_types_are_validated_correctly(use_tmpdir):
     Path("everest_config.yml").write_text(
         dedent("""
         objective_functions:
@@ -1561,7 +1557,7 @@ def test_that_negative_max_memory_fails(max_memory):
         everest_config_with_defaults(simulator={"max_memory": max_memory})
 
 
-@pytest.mark.usefixtures("change_to_tmpdir")
+@pytest.mark.usefixtures("use_tmpdir")
 @pytest.mark.parametrize(
     "simulation_folder_below_read_only_dir",
     [Path(), Path("sub") / "sim"],
@@ -1588,7 +1584,7 @@ def test_that_simulation_folder_in_or_under_read_only_directory_fails_validation
         )
 
 
-@pytest.mark.usefixtures("change_to_tmpdir")
+@pytest.mark.usefixtures("use_tmpdir")
 @pytest.mark.parametrize(
     "simulation_folder", ["dangling_link", "dangling_link/sub", "a_file"]
 )
@@ -1605,7 +1601,7 @@ def test_that_simulation_folder_at_dangling_symlink_or_file_fails_validation(
         )
 
 
-@pytest.mark.usefixtures("change_to_tmpdir")
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_simulation_folder_at_symlink_to_writeable_directory_passes_validation():
     Path("target").mkdir()
     Path("link").symlink_to(Path("target").resolve())
@@ -1616,7 +1612,7 @@ def test_that_simulation_folder_at_symlink_to_writeable_directory_passes_validat
     )
 
 
-@pytest.mark.usefixtures("change_to_tmpdir")
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_simulation_folder_under_inaccessible_directory_fails_validation():
     inaccessible_dir = Path("inaccessible").absolute()
     inaccessible_dir.mkdir()
