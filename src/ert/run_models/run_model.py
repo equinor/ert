@@ -385,9 +385,6 @@ class RunModel(RunModelConfig, ABC):
         """
         simulation_mode = MODULE_MODE.get(type(self).__name__, "")
         self.set_env_key("_ERT_SIMULATION_MODE", simulation_mode)
-        connection_file = Path(self.storage_path).resolve() / "ert_server_connection.json"
-        if connection_file.is_file():
-            self.set_env_key("_ERT_SERVER_CONNECTION_FILE", str(connection_file))
 
     def _clean_env_context(self) -> None:
         """Clean all previously environment variables set using set_env_key"""
@@ -989,6 +986,16 @@ class RunModel(RunModelConfig, ABC):
         ensemble: Ensemble,
         evaluator_server_config: EvaluatorServerConfig,
     ) -> int:
+        context_env = {
+            **self._context_env,
+            "_ERT_EXPERIMENT_ID": str(ensemble.experiment_id),
+            "_ERT_ENSEMBLE_ID": str(ensemble.id),
+        }
+        connection_file = (
+            Path(self.storage_path).resolve() / "ert_server_connection.json"
+        )
+        if connection_file.is_file():
+            context_env["_ERT_SERVER_CONNECTION_FILE"] = str(connection_file)
         try:
             asyncio.run(
                 create_runpath(
@@ -1001,7 +1008,7 @@ class RunModel(RunModelConfig, ABC):
                     substitutions=self.substitutions,
                     parameters_file=self.runpath_config.gen_kw_export_name,
                     runpaths=self._runpaths,
-                    context_env=self._context_env,
+                    context_env=context_env,
                     end_event=self._end_event,
                     handle_runpath_creation_event=self.send_event,
                 )

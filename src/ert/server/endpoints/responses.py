@@ -34,7 +34,7 @@ DEFAULT_STORAGE = Depends(get_storage)
 
 class ScalarResponseInput(BaseModel):
     name: str = Field(min_length=1)
-    value: float = Field(allow_inf_nan=False)
+    value: float = Field(allow_inf_nan=False, strict=True)
 
 
 @router.post(

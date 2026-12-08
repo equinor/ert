@@ -163,7 +163,7 @@ library:
             break
         except HTTPError:
             raise
-        except URLError:
+        except (URLError, TimeoutError):
             continue
     else:
         raise RuntimeError("Could not reach the ERT server")
@@ -171,8 +171,11 @@ library:
 To retrieve the posted values while the server is running, send an authenticated
 ``GET /ensembles/{ensemble_id}/scalar-responses`` request. It returns a JSON list
 of objects containing ``realization``, ``name`` and ``value``. The values persist
-in a separate ensemble store after the run. They are not registered as configured
-ERT responses and cannot be used for observations or data assimilation.
+in a separate ensemble store after the run. To access them after a CLI run has
+finished, start a server for the same configuration with ``ert api config.ert``.
+These values are not registered as configured ERT responses, do not appear in the
+normal response API or plots, and cannot be used for observations or data
+assimilation.
 
 .. _Pre-configured steps:
 

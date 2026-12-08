@@ -15,19 +15,18 @@ class ScalarResponseStore:
         self._path = ensemble_path / "scalar_responses.sqlite"
 
     def save(self, realization: int, name: str, value: float) -> None:
-        with closing(sqlite3.connect(self._path, timeout=30)) as connection:
-            with connection:
-                connection.execute(
-                    "CREATE TABLE IF NOT EXISTS scalar_responses "
-                    "(realization INTEGER NOT NULL, name TEXT NOT NULL, "
-                    "value REAL NOT NULL, PRIMARY KEY (realization, name))"
-                )
-                connection.execute(
-                    "INSERT INTO scalar_responses (realization, name, value) "
-                    "VALUES (?, ?, ?) ON CONFLICT (realization, name) "
-                    "DO UPDATE SET value = excluded.value",
-                    (realization, name, value),
-                )
+        with closing(sqlite3.connect(self._path, timeout=30)) as connection, connection:
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS scalar_responses "
+                "(realization INTEGER NOT NULL, name TEXT NOT NULL, "
+                "value REAL NOT NULL, PRIMARY KEY (realization, name))"
+            )
+            connection.execute(
+                "INSERT INTO scalar_responses (realization, name, value) "
+                "VALUES (?, ?, ?) ON CONFLICT (realization, name) "
+                "DO UPDATE SET value = excluded.value",
+                (realization, name, value),
+            )
 
     def load(self) -> list[ScalarResponse]:
         if not self._path.exists():
