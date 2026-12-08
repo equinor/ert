@@ -65,9 +65,7 @@ class TextBox(QTextEdit):
                             self.backgroundRole(), ValidationSupport.ERROR_COLOR
                         )
                     self.setPalette(palette)
-                    self._validation.setValidationMessage(
-                        str(status), ValidationSupport.EXCLAMATION
-                    )
+                    self._validation.setValidationMessage(str(status))
                 else:
                     palette.setColor(self.backgroundRole(), self._valid_color)
                     self.setPalette(palette)

@@ -58,9 +58,7 @@ class StringBox(QLineEdit):
 
                 self._set_invalid(not status)
                 if not status:
-                    self._validation.setValidationMessage(
-                        str(status), ValidationSupport.EXCLAMATION
-                    )
+                    self._validation.setValidationMessage(str(status))
                 else:
                     self._validation.setValidationMessage("")
 

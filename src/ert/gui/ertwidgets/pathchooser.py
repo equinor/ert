@@ -109,8 +109,6 @@ class PathChooser(QWidget):
 
         valid, message = self.isPathValid(self.getPath())
 
-        validity_type = ValidationSupport.WARNING
-
         if is_dark_mode():
             color = (
                 ValidationSupport.DARKMODE_ERROR_COLOR
@@ -120,7 +118,7 @@ class PathChooser(QWidget):
         else:
             color = ValidationSupport.ERROR_COLOR if not valid else self.valid_color
 
-        self._validation_support.setValidationMessage(message, validity_type)
+        self._validation_support.setValidationMessage(message)
         self._path_line.setToolTip(message)
         palette.setColor(self._path_line.backgroundRole(), color)
 
