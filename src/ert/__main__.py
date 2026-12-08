@@ -449,9 +449,6 @@ def get_ert_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         WORKFLOW_MODE, help=workflow_description, description=workflow_description
     )
     workflow_parser.add_argument(help="Name of workflow", dest="name")
-    workflow_parser.add_argument(
-        "--ensemble", help="Which ensemble to use", default=None
-    )
 
     # convert_observations_parser
     help_text = (
