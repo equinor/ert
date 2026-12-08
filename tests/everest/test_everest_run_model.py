@@ -24,7 +24,9 @@ from tests.everest.utils import everest_config_with_defaults
 
 
 @pytest.fixture
-def create_runmodel(min_config: dict, monkeypatch: pytest.MonkeyPatch) -> Callable:
+def create_runmodel(
+    min_config: dict, monkeypatch: pytest.MonkeyPatch, use_tmpdir: None
+) -> Callable:
     monkeypatch.setattr("ert.run_models.run_model.open_storage", Mock())
     monkeypatch.setattr(
         "ert.run_models.everest_run_model._get_internal_files", lambda _: {}

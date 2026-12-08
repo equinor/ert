@@ -585,6 +585,7 @@ def test_websocket_multiple_events_in_queue(setup_client):
     assert event_msgs == [jsonable_encoder(e) for e in expected]
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_multiple_started_experiments_each_receive_distinct_experiment_ids(
     authorized_client,
 ):
@@ -648,6 +649,7 @@ def test_that_start_experiment_with_incomplete_schema_returns_422(authorized_cli
     }
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_start_experiment_with_unknown_forward_model_job_returns_422(
     authorized_client,
 ):
@@ -667,6 +669,7 @@ def test_that_start_experiment_with_unknown_forward_model_job_returns_422(
     assert "unknown job totally_unknown_job_xyz" in response.text
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_start_experiment_mutes_config_warnings(authorized_client, monkeypatch):
     client, auth_headers = authorized_client
 

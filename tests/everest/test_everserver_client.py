@@ -180,12 +180,14 @@ def test_detached_mode_config_base(min_config, monkeypatch, tmp_path):
         ("torque", 7),
     ],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_everserver_queue_config_equal_to_run_config(queue_system, cores):
     simulator_config = {"queue_system": {"name": queue_system, "max_running": cores}}
     everest_config = everest_config_with_defaults(simulator=simulator_config)
     everest_config.server.queue_system = SimulatorConfig(**simulator_config)
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_detached_mode_config_error():
     """
     We are not allowing the simulator queue to be local and at the
@@ -198,7 +200,7 @@ def test_detached_mode_config_error():
         )
 
 
-@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
+@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options", "use_tmpdir")
 @pytest.mark.parametrize(
     ("config_kwargs", "expected_result"),
     [
@@ -221,7 +223,7 @@ def test_find_queue_system(config_kwargs, expected_result):
     assert result.queue_system.name == expected_result
 
 
-@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
+@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options", "use_tmpdir")
 def test_that_server_max_runtime_does_not_copy_queue_system_max_runtime():
     everest_config = everest_config_with_defaults(
         simulator={"queue_system": {"name": "slurm", "max_runtime": 600}},
@@ -250,7 +252,7 @@ def test_that_server_max_runtime_does_not_copy_queue_system_max_runtime():
         ),
     ],
 )
-@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
+@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options", "use_tmpdir")
 def test_that_server_max_runtime_takes_precedence_over_slurm_server_queue_max_runtime(
     server_config, expected_max_runtime, expected_warning
 ):
@@ -272,7 +274,7 @@ def test_that_server_max_runtime_takes_precedence_over_slurm_server_queue_max_ru
     assert driver._max_runtime == expected_max_runtime
 
 
-@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
+@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options", "use_tmpdir")
 def test_that_server_max_runtime_is_passed_padded_to_lsf_driver():
     max_runtime = 600
     config = everest_config_with_defaults(
@@ -292,7 +294,7 @@ def test_that_server_max_runtime_is_passed_padded_to_lsf_driver():
     assert driver._max_runtime == str(expected_minutes)
 
 
-@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
+@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options", "use_tmpdir")
 def test_generate_queue_options_no_config():
     config = everest_config_with_defaults()
     assert config.server.queue_system == LocalQueueOptions(max_running=1)
@@ -312,7 +314,7 @@ def test_generate_queue_options_no_config():
         ),
     ],
 )
-@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
+@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options", "use_tmpdir")
 def test_that_server_queue_system_defaults_to_simulator_queue_options(
     queue_class, expected_queue_kwargs
 ):
@@ -323,7 +325,7 @@ def test_that_server_queue_system_defaults_to_simulator_queue_options(
     assert config.server.queue_system == expected_result
 
 
-@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
+@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options", "use_tmpdir")
 @pytest.mark.parametrize(
     "use_plugin",
     [
@@ -367,7 +369,7 @@ def test_queue_options_site_config(queue_options, use_plugin, min_config):
     assert config.simulator.queue_system.activate_script == expected_result
 
 
-@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
+@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options", "use_tmpdir")
 @pytest.mark.parametrize("use_plugin", [True, False])
 @pytest.mark.parametrize(
     "queue_options",

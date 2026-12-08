@@ -14,7 +14,7 @@ from tests.everest.utils import everest_config_with_defaults, relpath
 
 
 @pytest.fixture
-def ever_config() -> EverestConfig:
+def ever_config(use_tmpdir: None) -> EverestConfig:
     return everest_config_with_defaults(
         controls=[
             {
@@ -271,6 +271,7 @@ def test_everest2ropt_arbitrary_backend_options(ever_config):
     assert ropt_config["backend"]["options"]["a"] == [1]
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_everest2ropt_default_algorithm_name(min_config):
     config = EverestConfig(**min_config)
     assert not min_config.get("optimization")

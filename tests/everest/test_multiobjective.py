@@ -46,6 +46,7 @@ def test_config_multi_objectives(min_config, config, expectation):
         EverestConfig(**min_config)
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_multi_objectives2ropt():
     weights = [1.33, 3.1]
     config = everest_config_with_defaults(

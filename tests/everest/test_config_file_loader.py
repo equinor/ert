@@ -10,6 +10,7 @@ from everest.config.everest_config import EverestValidationError
 from tests.everest.utils import everest_config_with_defaults
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_load_yaml(tmp_path):
     config_file_path = tmp_path / "config.yml"
 
@@ -24,6 +25,7 @@ def test_load_yaml(tmp_path):
 
 
 @patch.dict("os.environ", {"USER": "NO_USERNAME_ENV_SET"})
+@pytest.mark.usefixtures("use_tmpdir")
 def test_load_yaml_preprocess(tmp_path):
     config_file = tmp_path / "config.yml"
 
@@ -38,6 +40,7 @@ def test_load_yaml_preprocess(tmp_path):
     assert config.environment.simulation_folder == "simulations_NO_USERNAME_ENV_SET"
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_get_definitions(tmp_path):
     initial_config = everest_config_with_defaults(
         definitions={
@@ -73,6 +76,7 @@ def test_get_definitions(tmp_path):
     assert definitions == expected_definitions
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_load_config_as_yaml(tmp_path):
     config_file = tmp_path / "config.yml"
 
@@ -143,6 +147,7 @@ def test_dependent_definitions(tmp_path, monkeypatch):
     assert expected_defs == loaded_config.definitions
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_dependent_definitions_value_error(tmp_path):
     config_file_path = tmp_path / "config.yml"
 
