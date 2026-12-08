@@ -96,7 +96,7 @@ class _CompactDoubleSpinBox(QDoubleSpinBox):
         style.unpolish(self)
         style.polish(self)
         self._validation.setValidationMessage(
-            "" if valid else self._range_description(), ValidationSupport.EXCLAMATION
+            "" if valid else self._range_description()
         )
 
     @override

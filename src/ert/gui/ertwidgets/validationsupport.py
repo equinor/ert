@@ -81,9 +81,6 @@ class ValidationSupport(QObject):
     ERROR_COLOR = QColor(255, 235, 235)
     DARKMODE_ERROR_COLOR = QColor(176, 57, 64)
 
-    WARNING = "warning"
-    EXCLAMATION = "ide/small/exclamation"
-
     validationChanged = Signal(bool)
 
     def __init__(self, validation_target: QWidget) -> None:
@@ -91,7 +88,6 @@ class ValidationSupport(QObject):
 
         self._validation_target = validation_target
         self._validation_message: str | None = None
-        self._validation_type: str | None = None
         self._error_popup = ErrorPopup()
 
         self._originalEnterEvent = validation_target.enterEvent
@@ -123,19 +119,15 @@ class ValidationSupport(QObject):
 
         validation_target.hideEvent = hideEvent  # type: ignore[method-assign]
 
-    def setValidationMessage(
-        self, message: str, validation_type: str = WARNING
-    ) -> None:
-        """Add a warning or information icon to the widget with a tooltip"""
+    def setValidationMessage(self, message: str) -> None:
+        """An empty message marks the widget as valid"""
         message = message.strip()
         if not message:
-            self._validation_type = None
             self._validation_message = None
             self._error_popup.hide()
             self.validationChanged.emit(True)
 
         else:
-            self._validation_type = validation_type
             self._validation_message = message
             if (
                 self._validation_target.hasFocus()
