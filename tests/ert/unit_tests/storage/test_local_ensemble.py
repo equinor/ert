@@ -541,6 +541,30 @@ def test_that_load_blob_metadata_skips_malformed_metadata_and_logs_a_warning(
         )
 
 
+def test_that_load_blob_metadata_ignores_json_without_blob_suffix(tmp_path, caplog):
+    with open_storage(tmp_path, mode="w") as storage:
+        experiment = storage.create_experiment()
+        ensemble = storage.create_ensemble(
+            experiment, ensemble_size=1, iteration=0, name="prior"
+        )
+        ensemble.save_blob(
+            AnalysisCompleteEvent(
+                data=DataSection(header=["observation_key"], data=[("OBS_1",)]),
+                update_algorithm="ensemble_smoother",
+            )
+        )
+        (ensemble._path / "blobs" / "1234abcd.json").write_text(
+            json.dumps({"blob_type": "observation_report", "uri": "1234abcd.parquet"}),
+            encoding="utf-8",
+        )
+
+        with caplog.at_level(logging.WARNING, logger="ert.storage.local_storage"):
+            blobs = ensemble.load_blob_metadata()
+
+        assert [blob.name for blob in blobs] == ["observation_report"]
+        assert not caplog.text
+
+
 @pytest.mark.parametrize(
     ("uri_template", "expected_exception"),
     [
