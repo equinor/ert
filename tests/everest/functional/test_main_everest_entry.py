@@ -1,5 +1,6 @@
+import subprocess
+import sys
 import threading
-import time
 from pathlib import Path
 from textwrap import dedent
 
@@ -148,6 +149,12 @@ line: 2, column: 18. controls -> 0 -> initial_guess
     assert validation_msg in err.getvalue()
 
 
+def test_that_minimal_everest_job_writes_an_objective(setup_minimal_everest_case):
+    with setup_minimal_everest_case(forward_model_sleep_time=0):
+        subprocess.run([sys.executable, "dummy_job.py"], check=True)
+        assert Path("my_objective").read_text(encoding="utf-8") == "0.5"
+
+
 @pytest.mark.skip_mac_ci
 @pytest.mark.flaky(reruns=3)
 @pytest.mark.timeout(120)
@@ -159,22 +166,27 @@ def test_that_keyboard_interrupt_stops_optimization_with_a_graceful_shutdown(
 ):
     with setup_minimal_everest_case(forward_model_sleep_time=15) as config_path:
         config = EverestConfig.load_file(config_path)
+        stop_polling = threading.Event()
 
         def wait_and_kill():
-            while True:
+            while not stop_polling.is_set():
                 status = get_experiment_status(config.storage_dir)
                 if status and status.status == ExperimentState.running:
                     import _thread  # ruff: ignore[import-outside-top-level]
 
                     _thread.interrupt_main()
                     return
-                time.sleep(1)
+                stop_polling.wait(1)
 
         thread = threading.Thread(target=wait_and_kill, args=())
         thread.start()
 
-        with pytest.raises(SystemExit):
-            start_everest(["everest", "run", "config.yml"])
+        try:
+            with pytest.raises(SystemExit):
+                start_everest(["everest", "run", "config.yml"])
+        finally:
+            stop_polling.set()
+            thread.join()
 
         out = capsys.readouterr().out
 

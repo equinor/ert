@@ -76,7 +76,8 @@ def setup_minimal_everest_case(use_tmpdir) -> AbstractContextManager[str]:
         job_path = Path("dummy_job.py")
         job_path.write_text(
             dedent(
-                f"""#!/usr/bin/env python3
+                f"""\
+                #!/usr/bin/env python3
                 import sys
                 import os
                 import time
