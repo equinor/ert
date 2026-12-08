@@ -26,6 +26,11 @@ from ert.namespace import Namespace
 from ert.plugins import ErtRuntimePlugins, get_site_plugins
 from ert.run_models.event import StatusEvents
 from ert.run_models.model_factory import create_model
+from ert.services.ert_server_controller import (
+    ErtServerController,
+    ServerAlreadyRunningError,
+    create_ert_server_controller,
+)
 from ert.storage import LocalStorage, open_storage
 from ert.storage.local_storage import local_storage_set_ert_config
 from ert.workflow_runner import WorkflowJobFailedError
@@ -161,6 +166,15 @@ def run_cli(args: Namespace, runtime_plugins: ErtRuntimePlugins | None = None) -
     )
 
     with contextlib.ExitStack() as exit_stack:
+        project = Path(ert_config.ens_path).resolve()
+        try:
+            server = exit_stack.enter_context(
+                ErtServerController.init_service(project=project)
+            )
+            server.fetch_connection_info()
+        except ServerAlreadyRunningError:
+            create_ert_server_controller(project=project).fetch_url()
+
         out: TextIO
         if args.disable_monitoring:
             out = exit_stack.enter_context(Path(os.devnull).open("w", encoding="utf-8"))
@@ -177,7 +191,7 @@ def run_cli(args: Namespace, runtime_plugins: ErtRuntimePlugins | None = None) -
             print("\nKilling simulations...")
             model.cancel()
 
-    thread.join()
+        thread.join()
 
     if not args.disable_monitoring:
         for warning in model.resource_overspending_warnings():

@@ -385,6 +385,9 @@ class RunModel(RunModelConfig, ABC):
         """
         simulation_mode = MODULE_MODE.get(type(self).__name__, "")
         self.set_env_key("_ERT_SIMULATION_MODE", simulation_mode)
+        connection_file = Path(self.storage_path).resolve() / "ert_server_connection.json"
+        if connection_file.is_file():
+            self.set_env_key("_ERT_SERVER_CONNECTION_FILE", str(connection_file))
 
     def _clean_env_context(self) -> None:
         """Clean all previously environment variables set using set_env_key"""

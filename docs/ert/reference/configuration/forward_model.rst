@@ -109,6 +109,71 @@ file to appear on disk before continuing on with the next step in the forward
 model. If the file is not present after 5 seconds, it will stop execution and
 notify about the failure.
 
+Posting scalar responses
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+A forward-model step can post named scalar values to the running ERT server.
+Each value belongs to one ensemble and realization. Posting the same name again
+for the same realization replaces its previous value. Values must be finite
+numbers and names must be nonempty.
+
+ERT provides the environment variables ``_ERT_ENSEMBLE_ID``,
+``_ERT_REALIZATION_NUMBER`` and ``_ERT_SERVER_CONNECTION_FILE`` to the step.
+The connection file contains the server URLs, TLS certificate path and authentication
+token. The worker must be able to read the connection file and certificate and
+reach the server over the network. The file contains a secret and should not be
+shared with untrusted users or printed in logs.
+
+For example, a Python forward-model executable can post a value using the standard
+library:
+
+.. code-block:: python
+
+    import base64
+    import json
+    import os
+    import ssl
+    from pathlib import Path
+    from urllib.error import HTTPError, URLError
+    from urllib.request import Request, urlopen
+
+    connection = json.loads(Path(os.environ["_ERT_SERVER_CONNECTION_FILE"]).read_text())
+    ensemble = os.environ["_ERT_ENSEMBLE_ID"]
+    realization = os.environ["_ERT_REALIZATION_NUMBER"]
+    path = f"/ensembles/{ensemble}/scalar-responses/{realization}"
+    credentials = base64.b64encode(
+        f"__token__:{connection['authtoken']}".encode()
+    ).decode()
+    payload = json.dumps({"name": "score", "value": 1.5}).encode()
+    tls = ssl.create_default_context(cafile=connection["cert"])
+
+    for server_url in connection["urls"]:
+        request = Request(
+            server_url + path,
+            data=payload,
+            headers={
+                "Authorization": f"Basic {credentials}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urlopen(request, context=tls, timeout=10) as result:
+                assert result.status == 204
+            break
+        except HTTPError:
+            raise
+        except URLError:
+            continue
+    else:
+        raise RuntimeError("Could not reach the ERT server")
+
+To retrieve the posted values while the server is running, send an authenticated
+``GET /ensembles/{ensemble_id}/scalar-responses`` request. It returns a JSON list
+of objects containing ``realization``, ``name`` and ``value``. The values persist
+in a separate ensemble store after the run. They are not registered as configured
+ERT responses and cannot be used for observations or data assimilation.
+
 .. _Pre-configured steps:
 
 Pre-configured forward models

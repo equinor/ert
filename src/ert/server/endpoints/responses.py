@@ -8,9 +8,10 @@ from uuid import UUID
 import numpy as np
 import pandas as pd
 import polars as pl
-from fastapi import APIRouter, Depends, Header, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from fastapi.responses import Response
 from polars.exceptions import ColumnNotFoundError
+from pydantic import BaseModel, Field
 
 from ert.server.common import (
     get_storage,
@@ -19,13 +20,54 @@ from ert.server.common import (
     serialize_dataframe_to_response,
 )
 from ert.storage import Ensemble, Storage
+from ert.storage.scalar_responses import ScalarResponse, ScalarResponseStore
 from everest.config.utils import CONSTRAINT_TOLERANCE, constraint_violation_check
+
+from .experiment_runs import authenticated
 
 router = APIRouter(tags=["responses"])
 logger = logging.getLogger(__name__)
 
 
 DEFAULT_STORAGE = Depends(get_storage)
+
+
+class ScalarResponseInput(BaseModel):
+    name: str = Field(min_length=1)
+    value: float = Field(allow_inf_nan=False)
+
+
+@router.post(
+    "/ensembles/{ensemble_id}/scalar-responses/{realization}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=authenticated,
+)
+def post_scalar_response(
+    ensemble_id: UUID,
+    realization: int,
+    response: ScalarResponseInput,
+    storage: Storage = DEFAULT_STORAGE,
+) -> Response:
+    with reraise_as_http_errors(logger):
+        ensemble = storage.get_ensemble(ensemble_id)
+    if not 0 <= realization < ensemble.ensemble_size:
+        raise HTTPException(status_code=404, detail="Realization not found")
+    ScalarResponseStore(ensemble.mount_point).save(
+        realization, response.name, response.value
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get(
+    "/ensembles/{ensemble_id}/scalar-responses",
+    dependencies=authenticated,
+)
+def get_scalar_responses(
+    ensemble_id: UUID, storage: Storage = DEFAULT_STORAGE
+) -> list[ScalarResponse]:
+    with reraise_as_http_errors(logger):
+        ensemble = storage.get_ensemble(ensemble_id)
+    return ScalarResponseStore(ensemble.mount_point).load()
 
 
 class RejectionReason(StrEnum):
