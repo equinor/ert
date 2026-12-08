@@ -900,7 +900,24 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
     ) -> tuple[NDArray[np.float64], NDArray[np.float64] | None]:
         assert self._experiment is not None
         if self._batch_id in self._replayed_batch_ids:
-            return self._replay_batch()
+            ensemble = next(
+                ensemble
+                for ensemble in self._experiment.ensembles
+                if ensemble.iteration == self._batch_id
+            )
+            mismatch = self._replay_batch_mismatch(
+                ensemble,
+                sim_to_control_vector,
+                sim_to_model_realization,
+                sim_to_perturbation,
+            )
+            if mismatch is None:
+                return self._replay_batch()
+            logger.warning(
+                "Cannot replay batch %s because %s. Evaluating this and later batches.",
+                self._batch_id,
+                mismatch,
+            )
         # Batches after one that cannot be replayed are not needed anymore.
         self._discard_replayed_batches(from_batch=self._batch_id)
 
@@ -962,6 +979,63 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
 
         # Return the results, together with the indices of the evaluated controls:
         return objectives, constraints
+
+    def _replay_batch_mismatch(
+        self,
+        ensemble: Ensemble,
+        control_vectors: NDArray[np.float64],
+        model_realizations: list[int],
+        perturbations: list[int],
+    ) -> str | None:
+        if ensemble.ensemble_size != control_vectors.shape[0]:
+            return (
+                f"the request has {control_vectors.shape[0]} simulations, "
+                f"but the stored batch has {ensemble.ensemble_size}"
+            )
+
+        realization_info = ensemble.everest_realization_info
+        if realization_info is None or set(realization_info) != set(
+            range(ensemble.ensemble_size)
+        ):
+            return "the stored realization information is incomplete"
+
+        stored_realizations = [
+            realization_info[iens]["model_realization"]
+            for iens in range(ensemble.ensemble_size)
+        ]
+        if stored_realizations != model_realizations:
+            return "the requested model realizations differ from the stored batch"
+
+        stored_perturbations = [
+            realization_info[iens]["perturbation"]
+            for iens in range(ensemble.ensemble_size)
+        ]
+        if stored_perturbations != perturbations:
+            return "the requested perturbations differ from the stored batch"
+
+        control_configs = self._everest_control_configs
+        control_names = [control.name for control in control_configs]
+        control_keys = [
+            key for control in control_configs for key in control.parameter_keys
+        ]
+        try:
+            stored_controls = (
+                ensemble.load_scalar_keys(
+                    control_names, np.arange(ensemble.ensemble_size)
+                )
+                .sort("realization")
+                .select(control_keys)
+                .to_numpy()
+            )
+        except (IndexError, KeyError):
+            return "the stored control values are unavailable"
+
+        if stored_controls.shape != control_vectors.shape or not np.array_equal(
+            stored_controls, control_vectors
+        ):
+            return "the requested control values differ from the stored batch"
+
+        return None
 
     def _copy_batches_to_replay(self, storage_path: str) -> None:
         assert self._experiment is not None

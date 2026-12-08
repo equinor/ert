@@ -5,6 +5,7 @@ from typing import Any
 from unittest import mock
 from unittest.mock import Mock, patch
 
+import numpy as np
 import pytest
 from ropt.results import FunctionResults, GradientResults
 
@@ -592,6 +593,28 @@ def test_that_replay_batch_restores_failures_and_returns_gathered_results(
         assert runmodel._replay_batch() == expected_results
         assert runmodel.active_realizations == [True, False]
         gather_results.assert_called_once()
+
+
+@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
+def test_that_replay_validation_detects_different_perturbations(
+    create_runmodel, tmp_path
+):
+    runmodel = create_runmodel()
+    with open_storage(tmp_path / "source", mode="w") as storage:
+        experiment = storage.create_experiment(
+            experiment_config=runmodel.to_experiment_config(), name="source"
+        )
+        ensemble = experiment.create_ensemble(
+            name="batch_0", ensemble_size=1, iteration=0
+        )
+        ensemble.save_everest_realization_info(
+            {0: {"model_realization": 0, "perturbation": 0}}
+        )
+
+        assert (
+            runmodel._replay_batch_mismatch(ensemble, np.empty((1, 0)), [0], [-1])
+            == "the requested perturbations differ from the stored batch"
+        )
 
 
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
