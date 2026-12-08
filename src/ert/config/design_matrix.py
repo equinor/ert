@@ -334,7 +334,6 @@ class DesignMatrixConfig:
 
         if option_errors:
             raise ConfigValidationError.from_collected(option_errors)
-
         design_sheet = options.get("DESIGN_SHEET", default_design_sheet)
         default_sheet = options.get("DEFAULT_SHEET", None)
         priority_source = options.get("PRIORITY", DataSource.DESIGN_MATRIX)
@@ -368,6 +367,7 @@ class DesignMatrixConfig:
         if errors:
             raise ConfigValidationError.from_collected(errors)
 
+        assert design_sheet is not None
         return cls(
             filename=filename,
             design_sheet=design_sheet,
