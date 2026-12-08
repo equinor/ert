@@ -86,3 +86,15 @@ def test_that_migration_will_not_delete_files_outside_blob_directory(
 
     assert outside_blob.exists()
     assert (blob_dir / "malicious.blob.json").exists()
+
+
+def test_that_migration_ignores_legacy_blob_metadata_it_cannot_parse(tmp_path):
+    root = tmp_path / "project"
+    blob_dir = root / "ensembles" / "ens-1" / "blobs"
+    _write_blob(blob_dir, "aaaaaaaa.blob", "K", "enif")
+    (blob_dir / "1234abcd.json").write_text("{", encoding="utf-8")
+
+    migrate(root)
+
+    assert not (blob_dir / "aaaaaaaa.blob.json").exists()
+    assert (blob_dir / "1234abcd.json").read_text(encoding="utf-8") == "{"

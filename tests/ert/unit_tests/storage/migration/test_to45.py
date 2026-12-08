@@ -35,3 +35,28 @@ def test_that_migration_sets_batch_success_from_the_stored_batch_results(
 
     migrated = json.loads(index_file.read_text(encoding="utf-8"))
     assert migrated["everest_batch_success"] is expected
+
+
+def test_that_migration_ignores_legacy_observation_report_metadata(tmp_path):
+    ensemble_dir = tmp_path / "ensembles" / "ens-1"
+    (ensemble_dir / "blobs").mkdir(parents=True)
+    (ensemble_dir / "blobs" / "1234abcd.json").write_text(
+        json.dumps({"blob_type": "observation_report", "uri": "1234abcd.parquet"}),
+        encoding="utf-8",
+    )
+    index_file = ensemble_dir / "index.json"
+    index_file.write_text(
+        json.dumps(
+            {
+                "everest_realization_info": {
+                    "0": {"model_realization": 0, "perturbation": -1}
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    migrate(tmp_path)
+
+    migrated = json.loads(index_file.read_text(encoding="utf-8"))
+    assert migrated["everest_batch_success"] is False
