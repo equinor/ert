@@ -37,9 +37,6 @@ from ert.namespace import Namespace
 from ert.observation_converters import SupportedFormat, convert_observations
 from ert.plugins import ErtRuntimePlugins, get_site_plugins, setup_site_logging
 from ert.services import ErtServerController
-from ert.services._ert_server_main import (
-    add_parser_options as ert_api_add_parser_options,
-)
 from ert.services.ert_server_controller import ServerAlreadyRunningError
 from ert.shared.status.utils import get_ert_memory_usage
 from ert.storage import ErtStorageException, ErtStoragePermissionError
@@ -255,7 +252,9 @@ def get_ert_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
     )
     ert_api_parser.set_defaults(func=run_ert_storage)
     ert_api_parser.add_argument("config", type=valid_file, help=config_help)
-    ert_api_add_parser_options(ert_api_parser)
+    ert_api_parser.add_argument(
+        "--verbose", action="store_true", help="Show verbose output.", default=False
+    )
 
     # test_run_parser
     test_run_description = f"Run '{TEST_RUN_MODE}' in cli"
