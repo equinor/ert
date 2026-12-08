@@ -92,9 +92,7 @@ def test_config_branch_preserves_config_section_order(cached_example):
         assert f"+initial_guess:{control_val}" in diff_lines
 
 
-def test_that_everest_branch_rejects_a_config_with_continue_from(
-    capsys, change_to_tmpdir
-):
+def test_that_everest_branch_rejects_a_config_with_continue_from(capsys, use_tmpdir):
     everest_config_with_defaults(
         environment={"output_folder": "new", "continue_from": "old"}
     ).write_to_file("config.yml")
