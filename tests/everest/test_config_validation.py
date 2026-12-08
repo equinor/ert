@@ -43,6 +43,7 @@ def test_that_sampler_config_with_wrong_method():
         SamplerConfig(backend="scipy", method="hey")
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_max_runtime_errors_only_on_negative():
     with pytest.raises(ValueError, match=r".*greater than or equal to 0"):
         everest_config_with_defaults(simulator={"max_runtime": -1})
@@ -50,6 +51,7 @@ def test_that_max_runtime_errors_only_on_negative():
     everest_config_with_defaults(simulator={"max_runtime": 0})
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_invalid_queue_system_errors():
     with pytest.raises(
         ValueError, match=r"does not match .*'local'.*'lsf'.*'slurm'.*'torque'"
@@ -60,6 +62,7 @@ def test_that_invalid_queue_system_errors():
 @pytest.mark.parametrize(
     ("cores", "expected_error"), [(0, False), (-1, True), (1, False)]
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_cores_errors_only_on_lt_eq0(cores, expected_error):
     expectation = (
         pytest.raises(ValueError, match="greater than or equal to 0")
@@ -75,6 +78,7 @@ def test_that_cores_errors_only_on_lt_eq0(cores, expected_error):
 @pytest.mark.parametrize(
     ("cores", "expected_error"), [(0, True), (-1, True), (1, False)]
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_cores_per_node_errors_only_on_lt0(cores, expected_error):
     expectation = (
         pytest.raises(ValueError, match="greater than 0")
@@ -85,6 +89,7 @@ def test_that_cores_per_node_errors_only_on_lt0(cores, expected_error):
         everest_config_with_defaults(simulator={"cores_per_node": cores})
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_duplicate_control_names_raise_error():
     with pytest.raises(ValueError, match=r"(.*)`name` must be unique"):
         everest_config_with_defaults(
@@ -111,6 +116,7 @@ def test_that_duplicate_control_names_raise_error():
         )
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_dot_not_in_control_names():
     with pytest.raises(ValueError, match=r"(.*)can not contain any dots"):
         everest_config_with_defaults(
@@ -129,6 +135,7 @@ def test_that_dot_not_in_control_names():
         )
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_scaled_range_is_valid_range():
     with pytest.raises(
         ValueError, match=r"(.*)must be a valid range \[a, b\], where a < b."
@@ -159,6 +166,7 @@ def test_that_scaled_range_is_valid_range():
         (None, None, 1.0, 0.0),
     ],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_control_minimum_is_less_than_maximum(
     control_min: float | None,
     control_max: float | None,
@@ -197,6 +205,7 @@ def test_that_control_minimum_is_less_than_maximum(
         (None, None, None, None, "min and max values"),
     ],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_control_minimum_or_maximum_is_defined(
     control_min: float | None,
     control_max: float | None,
@@ -266,6 +275,7 @@ def test_that_control_minimum_or_maximum_is_defined(
         ),
     ],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_invalid_control_initial_guess_outside_bounds(
     variables: list[dict[str, Any]], count: int
 ):
@@ -320,6 +330,7 @@ def test_that_invalid_control_initial_guess_outside_bounds(
         ),
     ],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_invalid_control_unique_entry(variables, unique_key):
     with pytest.raises(ValueError, match=f"(.*)`{unique_key}` must be unique"):
         everest_config_with_defaults(
@@ -335,6 +346,7 @@ def test_that_invalid_control_unique_entry(variables, unique_key):
         )
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_perturbation_magnitude_is_required_when_one_variables_does_not_set_it():
     with pytest.raises(
         ValueError,
@@ -356,6 +368,7 @@ def test_that_perturbation_magnitude_is_required_when_one_variables_does_not_set
         )
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_perturbation_magnitude_is_required():
     with pytest.raises(
         ValueError,
@@ -376,6 +389,7 @@ def test_that_perturbation_magnitude_is_required():
         )
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_perturbation_magnitude_can_be_set_per_variable():
     everest_config_with_defaults(
         controls=[
@@ -392,6 +406,7 @@ def test_that_perturbation_magnitude_can_be_set_per_variable():
     )
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_perturbation_magnitude_can_be_set_for_all_variables():
     everest_config_with_defaults(
         controls=[
@@ -410,6 +425,7 @@ def test_that_perturbation_magnitude_can_be_set_for_all_variables():
 
 
 @pytest.mark.parametrize("var_guess", [None, []])
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_an_initial_guess_is_defined(var_guess: list | None):
     with pytest.raises(
         ValueError,
@@ -433,6 +449,7 @@ def test_that_an_initial_guess_is_defined(var_guess: list | None):
         )
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_control_variables_index_is_defined_for_all_variables():
     with pytest.raises(
         ValueError, match="given either for all of the variables or for none of them"
@@ -482,6 +499,7 @@ def test_that_variable_perturbation_is_positive(perturbation, expected_error):
         ControlVariableConfig(name="var", perturbation_magnitude=perturbation)
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_model_realizations_accept_only_positive_ints():
     with pytest.raises(ValueError, match="Input should be greater than or equal to 0"):
         everest_config_with_defaults(model={"realizations": [-1, 1, 2, 3]})
@@ -489,6 +507,7 @@ def test_that_model_realizations_accept_only_positive_ints():
     everest_config_with_defaults(model={"realizations": [0, 1, 2, 3]})
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_model_realizations_weights_must_correspond_to_realizations():
     with pytest.raises(
         ValueError, match="Specified realizations_weights must have one weight per"
@@ -513,6 +532,7 @@ def test_that_model_realizations_weights_must_correspond_to_realizations():
     )
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_missing_optimization_algorithm_errors():
     with pytest.raises(ValueError, match="Backend algorithm 'ddlygldt' not found"):
         everest_config_with_defaults(optimization={"algorithm": "ddlygldt"})
@@ -528,6 +548,7 @@ def test_that_missing_optimization_algorithm_errors():
         "min_pert_success",
     ],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_some_optimization_attrs_must_be_positive(optimizer_attr):
     with pytest.raises(ValueError, match=r"(.*)Input should be greater than 0"):
         everest_config_with_defaults(optimization={optimizer_attr: -1})
@@ -538,6 +559,7 @@ def test_that_some_optimization_attrs_must_be_positive(optimizer_attr):
     everest_config_with_defaults(optimization={optimizer_attr: 1})
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_min_realizations_success_is_nonnegative():
     with pytest.raises(
         ValueError, match=r"(.*)Input should be greater than or equal to 0"
@@ -611,6 +633,7 @@ def test_that_install_data_allows_runpath_root_as_target(target, link, use_tmpdi
         ),
     ],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_install_data_with_invalid_templates(
     tmp_path, install_data, expected_error_msg
 ):
@@ -754,6 +777,7 @@ def test_that_install_data_with_inline_data_generates_a_file(
         "install_workflow_jobs",
     ],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_either_source_or_executable_is_provided(install_keyword):
     with pytest.raises(
         ValidationError, match="Either source or executable must be provided"
@@ -972,6 +996,7 @@ def test_that_existing_install_job_with_non_existing_executable_errors(
     ],
 )
 @pytest.mark.filterwarnings("ignore:normalization key is deprecated")
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_objective_function_attrs_are_valid(value, expect_error):
     if expect_error:
         with pytest.raises(
@@ -987,6 +1012,7 @@ def test_that_objective_function_attrs_are_valid(value, expect_error):
         )
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_objective_function_weight_defined_for_all_or_no_function():
     with pytest.raises(
         ValueError, match=r"(.*) either for all of the objectives or for none of them"
@@ -1022,6 +1048,7 @@ def test_that_objective_function_weight_defined_for_all_or_no_function():
         ([1.0, -0.5], False),
     ],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_objective_function_weights_sum_is_positive(values, expect_error):
     if expect_error:
         with pytest.raises(
@@ -1082,6 +1109,7 @@ def test_that_install_template_template_must_be_existing_file(use_tmpdir):
         )
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_missing_required_fields_cause_error():
     with pytest.raises(ValidationError) as e:
         EverestConfig()
@@ -1109,6 +1137,7 @@ def test_that_missing_required_fields_cause_error():
         config_args[key] = getattr(config_with_defaults, key)
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_non_existing_workflow_jobs_cause_error():
     with pytest.raises(ValidationError, match="unknown workflow job job1"):
         everest_config_with_defaults(
@@ -1216,6 +1245,7 @@ def test_load_file_with_errors(capsys):
         ),
     ],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_warning_empty_controls_and_objectives(controls, objectives, error_msg):
     if error_msg:
         with pytest.raises(ValueError) as e:  # ruff: ignore[pytest-raises-too-broad]
@@ -1248,6 +1278,7 @@ def test_deprecated_objective_function_auto_normalize():
         ObjectiveFunctionConfig(name="test", auto_normalize=True)
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_auto_scale_and_objective_scale_are_mutually_exclusive():
     with pytest.raises(
         ValueError,
@@ -1264,6 +1295,7 @@ def test_that_auto_scale_and_objective_scale_are_mutually_exclusive():
         )
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_auto_scale_and_objective_offset_are_mutually_exclusive():
     with pytest.raises(
         ValueError,
@@ -1337,6 +1369,7 @@ def test_export_deprecated_keys(key, value, min_config, use_tmpdir):
 @pytest.mark.parametrize(
     "realizations", ["1,", ",1", "1,,2", "1-", "-1", "2-1", "1--2", "1-,-2"]
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_model_realizations_specs_are_invalid(realizations):
     with pytest.raises(
         ValueError, match=f"Invalid realizations specification: {realizations}"
@@ -1363,6 +1396,7 @@ def test_that_model_realizations_specs_are_invalid(realizations):
         ("6-6, 1, 3-4, 1, 2-5", [1, 2, 3, 4, 5, 6]),
     ],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_model_realizations_specs_are_valid(realizations, expected):
     config = everest_config_with_defaults(model={"realizations": realizations})
     assert config.model.realizations == expected
@@ -1403,6 +1437,7 @@ def test_that_nested_extra_types_are_validated_correctly(use_tmpdir):
 
 
 @given(illegal_name=st.sampled_from(_RESERVED_WORDS))
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_reserved_words_are_rejected(illegal_name):
     with pytest.raises(
         ValidationError,
@@ -1429,6 +1464,7 @@ def test_forward_model_step_config_missing_type():
     assert expected_substring in str(exc_info.value)
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_ambiguous_max_memory_vs_realization_memory_is_detected():
     with pytest.raises(
         ValidationError, match="Ambiguous configuration of realization_memory"
@@ -1450,6 +1486,7 @@ def test_ambiguous_max_memory_vs_realization_memory_is_detected():
         (55, 55, 55),
     ],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_max_memory_propagates_to_realization_memory(
     max_memory, realization_memory, expected
 ):
@@ -1471,6 +1508,7 @@ def test_that_max_memory_propagates_to_realization_memory(
         (999, 999),
     ],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_parsing_of_realization_memory(realization_memory, expected):
     config = everest_config_with_defaults(
         simulator={
@@ -1497,6 +1535,7 @@ def test_parsing_of_realization_memory(realization_memory, expected):
         ("foo", "Invalid memory string: foo"),
     ],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_parsing_of_invalid_memory_spec(invalid_memory_spec, error_message):
     with pytest.raises(ValidationError, match=error_message):
         everest_config_with_defaults(
@@ -1511,6 +1550,7 @@ def test_parsing_of_invalid_memory_spec(invalid_memory_spec, error_message):
         everest_config_with_defaults(simulator={"max_memory": invalid_memory_spec})
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_parsing_of_unset_realization_memory():
     config = everest_config_with_defaults(
         simulator={
@@ -1541,6 +1581,7 @@ def test_parsing_of_unset_realization_memory():
         "1 Gb",
     ],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_max_memory_is_valid(max_memory):
     everest_config_with_defaults(simulator={"max_memory": max_memory})
 
@@ -1550,6 +1591,7 @@ def test_that_max_memory_is_valid(max_memory):
     "max_memory",
     [-1, "-1", "-1G", "-1 G", "-1Gb"],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_negative_max_memory_fails(max_memory):
     with pytest.raises(
         ValidationError, match=f"Negative memory does not make sense in {max_memory}"

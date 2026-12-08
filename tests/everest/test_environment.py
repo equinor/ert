@@ -13,6 +13,7 @@ from everest.config import EverestConfig
 from tests.everest.utils import everest_config_with_defaults
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_default_everestconfig_lints():
     config = everest_config_with_defaults()
     assert len(EverestConfig.lint_config_dict(config.to_dict())) == 0
@@ -45,11 +46,13 @@ def test_that_runpath_strings_are_generated_correctly(
     ]
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_log_level_in_environment_gives_deprecation_warning():
     with pytest.warns(ConfigWarning, match="`environment: log_level` is deprecated"):
         everest_config_with_defaults(environment={"log_level": "debug"})
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_none_environment_raises_validation_error():
     with pytest.raises(ValidationError):
         everest_config_with_defaults(environment=None)

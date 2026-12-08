@@ -5,6 +5,8 @@ from everest.config import EverestConfig
 from everest.optimizer.everest2ropt import everest2ropt
 from tests.everest.utils import everest_config_with_defaults
 
+pytestmark = pytest.mark.usefixtures("use_tmpdir")
+
 
 @pytest.fixture
 def ever_config() -> EverestConfig:

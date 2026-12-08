@@ -10,6 +10,8 @@ from everest.config import EverestConfig, OptimizationConfig, OutputConstraintCo
 from everest.optimizer.everest2ropt import everest2ropt
 from tests.everest.utils import everest_config_with_defaults
 
+pytestmark = pytest.mark.usefixtures("use_tmpdir")
+
 
 def test_constraints_init(tmp_path):
     num_constraints = 16

@@ -22,6 +22,12 @@ from everest.config.optimization_config import OptimizationConfig
 from tests.everest.utils import everest_config_with_defaults
 
 
+@pytest.mark.usefixtures("use_tmpdir")
+def test_that_default_test_config_directory_is_the_tests_tmp_path(tmp_path):
+    config = everest_config_with_defaults()
+    assert Path(config.config_path).resolve() == tmp_path.resolve()
+
+
 def test_that_str_type_failures_are_propagated(tmp_path, monkeypatch):
     monkeypatch.chdir(str(tmp_path))
     Path("everest_config.yml").write_text(
@@ -152,6 +158,7 @@ def test_that_optimization_config_is_initialized_with_cvar_config():
     assert cvar_config.percentile == pytest.approx(0.3)
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_get_output_dir_returns_same_for_old_and_new():
     config_src = {
         "controls": [
@@ -338,6 +345,7 @@ def test_that_general_user_queue_options_overrides_site_queue_options():
         assert sc.queue_system.num_cpu == 2
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_general_user_queue_options_overrides_site_queue_options_via_everconf(
     min_config,
 ):

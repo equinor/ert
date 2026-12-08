@@ -89,6 +89,7 @@ def test_input_constraint_control_references(tmp_path, capsys, monkeypatch):
 
 
 @pytest.mark.slow
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_auto_scale_and_input_constraints_scale_are_mutually_exclusive():
     with pytest.raises(
         ValueError,
@@ -108,6 +109,7 @@ def test_that_auto_scale_and_input_constraints_scale_are_mutually_exclusive():
         )
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_target_or_bounds_are_provided():
     with pytest.raises(
         ValueError,
@@ -120,6 +122,7 @@ def test_that_target_or_bounds_are_provided():
         )
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_target_and_bounds_are_mutually_exclusive():
     with pytest.raises(
         ValueError,
@@ -134,6 +137,7 @@ def test_that_target_and_bounds_are_mutually_exclusive():
         )
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_lower_bound_cannot_be_greater_than_upper_bound():
     with pytest.raises(
         ValueError,

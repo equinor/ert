@@ -74,6 +74,7 @@ def test_that_duplicate_control_variable_name_and_index_is_invalid():
         )
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_unmatched_weight_name_due_to_missing_index_is_invalid():
     with pytest.raises(
         ValidationError,
@@ -102,6 +103,7 @@ def test_that_unmatched_weight_name_due_to_missing_index_is_invalid():
         )
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_input_constraint_with_deprecated_indexed_name_format_warns():
     with pytest.warns(
         ConfigWarning, match="Deprecated input control name: group.w00-0"
@@ -162,6 +164,7 @@ def test_that_control_variable_name_with_too_many_dots_is_invalid(min_config):
         ControlConfig.model_validate(min_config["controls"][0])
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_control_variable_without_too_many_dots_does_not_raise(min_config):
     weirdo_name = "something/with-symbols_=/()*&%$#!"
     min_config["controls"][0]["variables"][0]["name"] = weirdo_name
@@ -169,6 +172,7 @@ def test_that_control_variable_without_too_many_dots_does_not_raise(min_config):
     EverestConfig.model_validate(new_config.to_dict())
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_control_variables_not_matching_any_well_name_is_invalid(min_config):
     min_config["controls"][0]["type"] = "well_control"
     with (
@@ -181,6 +185,7 @@ def test_that_control_variables_not_matching_any_well_name_is_invalid(min_config
         everest_config_with_defaults(**(min_config | {"wells": [{"name": "a"}]}))
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_controls_ordering_is_the_same_for_ropt_and_everest_control():
     index_wise = ControlConfig(
         name="well_priorities",
@@ -275,6 +280,7 @@ def test_that_controls_ordering_is_the_same_for_ropt_and_everest_control():
     ]
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_controls_ordering_disregards_index():
     var_wise = ControlConfig(
         name="well_priorities",
@@ -329,6 +335,7 @@ def test_that_controls_ordering_disregards_index():
     assert [ctrl.input_key for ctrl in var_wise.to_ert_parameter_config()] == expected
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_setting_initial_guess_in_a_list_is_the_same_as_one_per_index():
     controls1 = ControlConfig(
         name="controls",
@@ -410,6 +417,7 @@ def get_yaml_examples_from_pydantic_model_field_description(
     "yaml_example",
     get_yaml_examples_from_pydantic_model_field_description(EverestConfig)["controls"],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_controls_documentation_has_valid_examples(yaml_example, min_config):
     partial_config = yaml.safe_load(yaml_example)
     EverestConfig(**(min_config | partial_config))

@@ -22,6 +22,7 @@ from tests.everest.utils import everest_config_with_defaults
         "config_path",
     ],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_missing_key(required_key, min_config):
     del min_config[required_key]
     errors = EverestConfig.lint_config_dict(min_config)
@@ -42,11 +43,13 @@ def test_missing_key(required_key, min_config):
         "definitions",
     ],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_optional_keys(optional_key, min_config):
     assert optional_key not in min_config
     assert not EverestConfig.lint_config_dict(min_config)
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_extra_key(min_config):
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
         everest_config_with_defaults(**min_config | {"extra": "extra"})
@@ -157,6 +160,7 @@ def test_extra_key(min_config):
         ),
     ],
 )
+@pytest.mark.usefixtures("use_tmpdir")
 def test_invalid_subconfig(extra_config, min_config, expected):
     for k, v in extra_config.items():
         min_config[k] = v
@@ -225,6 +229,7 @@ def test_that_install_data_target_path_outside_runpath_is_invalid(
         EverestConfig(**min_config)
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_empty_list(min_config):
     min_config["install_data"] = []
     errors = EverestConfig.lint_config_dict(min_config)
@@ -279,6 +284,7 @@ def test_well_ref_validation(min_config):
         EverestConfig(**config)
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_control_ref_validation(min_config):
     min_config["input_constraints"] = [
         {"weights": {"my_control.test": 1.0}, "target": 1.0}
@@ -286,6 +292,7 @@ def test_control_ref_validation(min_config):
     EverestConfig(**min_config)
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_control_group_name_contains_dot_is_linted(min_config):
     min_config["controls"][0]["name"] = "my.name"
 
@@ -295,6 +302,7 @@ def test_that_control_group_name_contains_dot_is_linted(min_config):
     assert lint[0]["type"] == "value_error"
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_missing_variables_field_in_control_group_is_linted(min_config):
     min_config["controls"][0].pop("variables")
 
@@ -304,6 +312,7 @@ def test_that_missing_variables_field_in_control_group_is_linted(min_config):
     assert lint[0]["type"] == "missing"
 
 
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_invalid_type_for_control_group_item_is_linted(min_config):
     min_config["controls"][0] = "my vars"  # Modify the item at index 0
 
