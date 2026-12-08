@@ -167,8 +167,13 @@ def run_lint_wrapper(args: Namespace, _: ErtRuntimePlugins) -> None:
 
 
 class DeprecatedAction(argparse.Action):
-    def __init__(self, alternative_option: str | None = None, **kwargs: Any) -> None:
-        self.alternative_option: str | None = alternative_option
+    def __init__(self, alternative_option: str, **kwargs: Any) -> None:
+        self.alternative_option = alternative_option
+        kwargs.setdefault(
+            "help",
+            "Deprecated: This argument is deprecated and will be removed in "
+            f"future versions. Use {alternative_option} instead.",
+        )
         super().__init__(**kwargs)
 
     def __call__(
@@ -178,12 +183,9 @@ class DeprecatedAction(argparse.Action):
         values: Any,
         option_string: str | None = None,
     ) -> None:
-        alternative_msg: str = (
-            f"Use {self.alternative_option} instead." if self.alternative_option else ""
-        )
         warnings.warn(
             f"{option_string} is deprecated and will be removed in "
-            f"future versions. {alternative_msg}",
+            f"future versions. Use {self.alternative_option} instead.",
             stacklevel=1,
         )
         setattr(namespace, self.dest, values)
@@ -266,9 +268,8 @@ def get_ert_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         type=valid_name,
         default="default",
         action=DeprecatedAction,
+        alternative_option="--current-ensemble",
         dest="current_ensemble",
-        help="Deprecated: This argument is deprecated and will be "
-        "removed in future versions. Use --current-ensemble instead.",
     )
     test_run_parser.add_argument(
         "--current-ensemble",
@@ -300,9 +301,8 @@ def get_ert_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         type=valid_ensemble,
         default="default",
         action=DeprecatedAction,
+        alternative_option="--current-ensemble",
         dest="current_ensemble",
-        help="Deprecated: This argument is deprecated and will be "
-        "removed in future versions. Use --current-ensemble instead.",
     )
     ensemble_experiment_parser.add_argument(
         "--current-ensemble",
@@ -398,8 +398,6 @@ def get_ert_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         action=DeprecatedAction,
         alternative_option="--prior-ensemble-id",
         dest="prior_ensemble_id",
-        help="Deprecated: This argument is deprecated and will be "
-        "removed in future versions. Use --prior-ensemble-id instead.",
     )
     es_mda_parser.add_argument(
         "--restart-ensemble",
@@ -408,8 +406,6 @@ def get_ert_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         action=DeprecatedAction,
         alternative_option="--prior-ensemble-id",
         dest="prior_ensemble_id",
-        help="Deprecated: This argument is deprecated and will be "
-        "removed in future versions. Use --prior-ensemble-id instead.",
     )
     es_mda_parser.add_argument(
         "--restart-ensemble-id",
@@ -418,8 +414,6 @@ def get_ert_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         action=DeprecatedAction,
         alternative_option="--prior-ensemble-id",
         dest="prior_ensemble_id",
-        help="Deprecated: This argument is deprecated and will be "
-        "removed in future versions. Use --prior-ensemble-id instead.",
     )
     es_mda_parser.add_argument(
         "--prior-ensemble-id",
