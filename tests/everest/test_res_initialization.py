@@ -220,7 +220,7 @@ def test_user_config_jobs_precedence(tmp_path, monkeypatch):
     assert only_fm_step.name == existing_job
 
 
-def test_passthrough_explicit_summary_keys(change_to_tmpdir):
+def test_passthrough_explicit_summary_keys(use_tmpdir):
     custom_sum_keys = [
         "GOIR:PRODUC",
         "GOIT:INJECT",

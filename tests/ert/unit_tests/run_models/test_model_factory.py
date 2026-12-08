@@ -72,7 +72,7 @@ def _gen_kw_config_text(tmp_path, kw_name: str = "COEFFS") -> str:
 def test_that_the_model_warns_when_active_realizations_less_min_realizations(
     mode,
     tmp_path,
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     """
     Verify that the run model checks that active realizations is equal or higher than

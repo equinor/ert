@@ -46,7 +46,7 @@ def test_create_connection_string(monkeypatch):
 
 @pytest.mark.slow
 def test_that_storage_log_config_keeps_loggers_created_before_it_is_applied(
-    change_to_tmpdir, monkeypatch
+    use_tmpdir, monkeypatch
 ):
     monkeypatch.delenv("ERT_LOG_DIR", raising=False)
     script = (
@@ -63,7 +63,7 @@ def test_that_storage_log_config_keeps_loggers_created_before_it_is_applied(
     assert result.stdout.strip() == "False"
 
 
-def test_that_service_can_be_started_with_existing_conn_info_json(change_to_tmpdir):
+def test_that_service_can_be_started_with_existing_conn_info_json(use_tmpdir):
     """
     This is a regression test for a bug with the following reproduction steps:
 
@@ -91,7 +91,7 @@ def test_that_service_can_be_started_with_existing_conn_info_json(change_to_tmpd
 
 @patch("ert.services.ert_server_controller._Proc")
 def test_that_stale_connection_info_file_is_removed_before_starting_new_service(
-    server_process_mock, change_to_tmpdir
+    server_process_mock, use_tmpdir
 ):
     """Regression test: when an ert_server_connection.json is left behind from a
     previous process (e.g. Ctrl+C killed the plotter without cleanup),
@@ -128,7 +128,7 @@ def test_that_stale_connection_info_file_is_removed_before_starting_new_service(
 
 @patch("ert.services.ert_server_controller._Proc")
 def test_that_init_service_raises_and_keeps_connection_file_while_server_lock_is_held(
-    server_process_mock, change_to_tmpdir
+    server_process_mock, use_tmpdir
 ):
     connection_info_file = Path("ert_server_connection.json")
     connection_info_json = json.dumps(
@@ -165,7 +165,7 @@ def test_that_init_service_raises_and_keeps_connection_file_while_server_lock_is
 )
 @patch("ert.services.ert_server_controller._Proc")
 def test_that_server_lock_error_names_the_lock_file_and_its_creator(
-    server_process_mock, change_to_tmpdir, error_type, missing_username
+    server_process_mock, use_tmpdir, error_type, missing_username
 ):
     lock_file = Path("ert_server.lock").absolute()
     if error_type is PermissionError:
@@ -206,7 +206,7 @@ def _start_competing_server(project, start, stop, results):
 
 @pytest.mark.slow
 def test_that_concurrent_controllers_publish_only_one_server_connection(
-    tmp_path, change_to_tmpdir, monkeypatch
+    tmp_path, use_tmpdir, monkeypatch
 ):
     monkeypatch.setenv("ERT_LOG_DIR", str(tmp_path))
     context = multiprocessing.get_context("spawn")
@@ -250,7 +250,7 @@ def test_that_concurrent_controllers_publish_only_one_server_connection(
 
 @patch("ert.services.ert_server_controller._Proc")
 def test_that_server_lock_can_be_reacquired_after_server_shutdown(
-    server_process_mock, change_to_tmpdir
+    server_process_mock, use_tmpdir
 ):
     with ErtServerController.init_service(project=Path().absolute()):
         pass
@@ -265,7 +265,7 @@ def test_that_server_lock_can_be_reacquired_after_server_shutdown(
 
 @patch("ert.services.ert_server_controller._Proc")
 def test_that_server_lock_file_is_deleted_before_the_server_lock_is_released(
-    server_process_mock, change_to_tmpdir
+    server_process_mock, use_tmpdir
 ):
     lock_file = Path("ert_server.lock").absolute()
     lock_file_existed_on_release = []
@@ -290,7 +290,7 @@ def test_that_server_lock_file_is_deleted_before_the_server_lock_is_released(
 
 @patch("ert.services.ert_server_controller._Proc", side_effect=RuntimeError("boom"))
 def test_that_server_lock_file_is_deleted_when_the_server_fails_to_start(
-    server_process_mock, change_to_tmpdir
+    server_process_mock, use_tmpdir
 ):
     with pytest.raises(RuntimeError, match="boom"):
         ErtServerController.init_service(project=Path().absolute())
@@ -299,7 +299,7 @@ def test_that_server_lock_file_is_deleted_when_the_server_fails_to_start(
 
 
 @pytest.mark.slow
-def test_storage_logging(change_to_tmpdir):
+def test_storage_logging(use_tmpdir):
     """
     This is a regression test for a bug where the storage service
     would log everything twice
@@ -326,7 +326,7 @@ def test_storage_logging(change_to_tmpdir):
 
 
 @pytest.mark.slow
-def test_certificate_generation(change_to_tmpdir):
+def test_certificate_generation(use_tmpdir):
     cert, key, pw = _generate_certificate(Path())
 
     # check that files are written
@@ -339,7 +339,7 @@ def test_certificate_generation(change_to_tmpdir):
 
 
 @pytest.mark.slow
-def test_certificate_generation_handles_long_machine_names(change_to_tmpdir):
+def test_certificate_generation_handles_long_machine_names(use_tmpdir):
     with patch(
         "ert.shared.get_machine_name",
         return_value="A" * 67,
@@ -357,7 +357,7 @@ def test_certificate_generation_handles_long_machine_names(change_to_tmpdir):
 
 @pytest.mark.slow
 def test_that_server_hosts_and_localhost_ip_exists_as_san_in_certificate(
-    change_to_tmpdir, monkeypatch
+    use_tmpdir, monkeypatch
 ):
     auth_token = "very_secret_token"
     sock = find_available_socket()
@@ -375,7 +375,7 @@ def test_that_server_hosts_and_localhost_ip_exists_as_san_in_certificate(
 
 
 def test_that_an_exception_is_raised_if_storage_server_file_has_no_permissions(
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     file_path = Path("ert_server.lock")
     file_path.touch()

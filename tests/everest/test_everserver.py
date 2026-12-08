@@ -129,7 +129,7 @@ def mock_server(monkeypatch):
     "everest.everserver.server._configure_loggers",
     side_effect=configure_everserver_logger,
 )
-def test_configure_logger_failure(mock_configure_loggers, change_to_tmpdir, caplog):
+def test_configure_logger_failure(mock_configure_loggers, use_tmpdir, caplog):
     with caplog.at_level(logging.ERROR):
         everserver.main()
     assert "Configuring logger failed" in caplog.records[0].getMessage()
@@ -138,7 +138,7 @@ def test_configure_logger_failure(mock_configure_loggers, change_to_tmpdir, capl
 @pytest.mark.skip_mac_ci
 @pytest.mark.slow
 def test_that_everserver_client_reaches_ert_server_over_local_host_with_tls(
-    change_to_tmpdir,
+    use_tmpdir,
 ):
     with ErtServerController.start_server(project=Path().absolute()) as server:
         client = ErtClient.get_localhost_client(
@@ -153,7 +153,7 @@ def test_that_everserver_client_reaches_ert_server_over_local_host_with_tls(
 @pytest.mark.xdist_group(name="starts_everest")
 @patch("sys.argv", ["name", "--output-dir", "everest_output"])
 @patch("everest.everserver.server._configure_loggers")
-async def test_status_exception(mock_configure_loggers, change_to_tmpdir, min_config):
+async def test_status_exception(mock_configure_loggers, use_tmpdir, min_config):
     min_config["simulator"] = {"queue_system": {"name": "local"}}
     config = EverestConfig(**min_config)
 
@@ -260,7 +260,7 @@ async def test_status_all_realizations_failed(copy_math_func_test_data_to_tmp):
 @pytest.mark.xdist_group(name="starts_everest")
 @pytest.mark.timeout(240)
 @patch("sys.argv", ["name", "--output-dir", "everest_output"])
-async def test_status_contains_max_runtime_failure(change_to_tmpdir, min_config):
+async def test_status_contains_max_runtime_failure(use_tmpdir, min_config):
     min_config["simulator"] = {
         "queue_system": {"name": "local", "max_running": 2},
         "max_runtime": 1,

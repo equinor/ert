@@ -107,7 +107,7 @@ def test_everest_entry_monitor_already_run(cached_example):
 
 
 @pytest.mark.slow
-def test_everest_entry_monitor_not_run(change_to_tmpdir):
+def test_everest_entry_monitor_not_run(use_tmpdir):
     everest_config_with_defaults().write_to_file("config.yml")
     with capture_streams() as (out, _):
         start_everest(["everest", "monitor", "config.yml"])

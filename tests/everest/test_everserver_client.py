@@ -46,7 +46,7 @@ from tests.everest.utils import everest_config_with_defaults
 @pytest.mark.skip_mac_ci
 @pytest.mark.xdist_group(name="starts_everest")
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
-async def test_https_requests(change_to_tmpdir):
+async def test_https_requests(use_tmpdir):
     proxies = {"http": None, "https": None}
     Path("./config.yml").touch()
     everest_config = everest_config_with_defaults(config_path="./config.yml")
@@ -509,9 +509,7 @@ def test_that_get_server_context_from_conn_info_raises_on_wrong_input(
 @pytest.mark.skipif(
     sys.version_info[0:3] == (3, 13, 6), reason="Fails on Python 3.13.6"
 )
-def test_that_multiple_ert_clients_can_connect_to_server(
-    cached_example, change_to_tmpdir
-):
+def test_that_multiple_ert_clients_can_connect_to_server(cached_example, use_tmpdir):
     # We use a cached run for the reference list of received events
     path, config_file, _, server_events_list = cached_example(
         "math_func/config_minimal.yml"

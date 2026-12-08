@@ -69,7 +69,7 @@ def fetch_template(template_name: str) -> str:
     return str(Path(module_spec.origin).parent / template_name)
 
 
-def test_render_invalid(change_to_tmpdir):
+def test_render_invalid(use_tmpdir):
     template_file = "well_drill_info.tmpl"
     Path(template_file).write_text(WELL_DRILL_TMPL, encoding="utf-8")
 
@@ -98,7 +98,7 @@ def test_render_invalid(change_to_tmpdir):
         render(prod_in, template_file, None)
 
 
-def test_render(change_to_tmpdir):
+def test_render(use_tmpdir):
     template_file = "well_drill_info.tmpl"
     Path(template_file).write_text(WELL_DRILL_TMPL, encoding="utf-8")
 
@@ -131,7 +131,7 @@ def test_render(change_to_tmpdir):
             assert expected_string == line
 
 
-def test_render_multiple_input(change_to_tmpdir):
+def test_render_multiple_input(use_tmpdir):
     template_file = "dual_input.tmpl"
     Path(template_file).write_text(DUAL_INPUT_TMPL, encoding="utf-8")
 
@@ -155,7 +155,7 @@ def test_render_multiple_input(change_to_tmpdir):
 
 @pytest.mark.slow
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
-def test_install_template(change_to_tmpdir):
+def test_install_template(use_tmpdir):
     YAML(typ="safe", pure=True).dump(CONFIG, Path("config.yml"))
     Path("well_drill_info.tmpl").write_text(WELL_DRILL_TMPL, encoding="utf-8")
     Path("the_optimal_template.tmpl").write_text(
@@ -169,7 +169,7 @@ def test_install_template(change_to_tmpdir):
     run_model.run_experiment(evaluator_server_config)
 
 
-def test_well_order_template(change_to_tmpdir):
+def test_well_order_template(use_tmpdir):
     order_tmpl = fetch_template("well_order.tmpl")
 
     well_order = {

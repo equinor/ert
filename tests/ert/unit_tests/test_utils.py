@@ -6,7 +6,7 @@ import pytest
 from ert.utils import assert_schema, makedirs_if_needed
 
 
-def test_makedirs(change_to_tmpdir):
+def test_makedirs(use_tmpdir):
     output_dir = Path("unittest_everest_output")
     cwd = Path.cwd()
 
@@ -22,7 +22,7 @@ def test_makedirs(change_to_tmpdir):
     assert len(list(cwd.iterdir())) == 1
 
 
-def test_makedirs_already_exists(change_to_tmpdir):
+def test_makedirs_already_exists(use_tmpdir):
     output_dir = Path("unittest_everest_output")
     cwd = Path.cwd()
 
@@ -37,7 +37,7 @@ def test_makedirs_already_exists(change_to_tmpdir):
     assert len(list(cwd.iterdir())) == 1
 
 
-def test_makedirs_roll_existing(change_to_tmpdir):
+def test_makedirs_roll_existing(use_tmpdir):
     output_dir = Path("unittest_everest_output")
     cwd = Path.cwd()
 

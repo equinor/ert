@@ -159,11 +159,6 @@ def pytest_runtest_makereport(item, call):
 
 
 @pytest.fixture
-def change_to_tmpdir(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-
-
-@pytest.fixture
 def use_tmpdir(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 

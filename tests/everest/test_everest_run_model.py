@@ -295,7 +295,7 @@ def test_everest_to_ert_queue_config(config, config_class, create_runmodel):
 
 @pytest.mark.usefixtures("use_site_configurations_with_lsf_queue_options")
 def test_that_site_config_queue_options_do_not_override_user_queue_config(
-    min_config, change_to_tmpdir
+    min_config, use_tmpdir
 ):
     ever_config = everest_config_with_defaults(
         simulator={"queue_system": {"name": "local"}}, model={"realizations": [0]}
@@ -356,7 +356,7 @@ def test_that_resubmit_limit_is_set(create_runmodel):
 
 
 def test_that_general_user_queue_options_overrides_site_queue_options_via_runmodel(
-    min_config, change_to_tmpdir
+    min_config, use_tmpdir
 ):
     local_queue_options = LocalQueueOptions(realization_memory="1110Gb", num_cpu=10)
 
