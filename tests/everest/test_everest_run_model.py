@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 import numpy as np
 import pytest
 from ropt.results import FunctionResults, GradientResults
+from ropt.workflow import EvaluationBatchContext
 
 from ert.base_model_context import use_runtime_plugins
 from ert.config.queue_config import (
@@ -18,6 +19,7 @@ from ert.config.queue_config import (
     TorqueQueueOptions,
     parse_string_to_bytes,
 )
+from ert.ensemble_evaluator import WarningEvent
 from ert.plugins import ErtRuntimePlugins, get_site_plugins
 from ert.run_models.everest_run_model import EverestRunModel
 from ert.storage import open_storage
@@ -557,6 +559,34 @@ def test_that_copy_batches_to_replay_stops_at_the_first_unsuccessful_batch(
         assert [ensemble.iteration for ensemble in runmodel._experiment.ensembles] == [
             0
         ]
+    assert runmodel.status_queue.empty()
+
+
+@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
+def test_that_copy_batches_to_replay_warns_when_no_batch_can_be_replayed(
+    create_runmodel, tmp_path
+):
+    runmodel = create_runmodel()
+    experiment_config = runmodel.to_experiment_config()
+    source_path = tmp_path / "source"
+    with open_storage(source_path, mode="w") as storage:
+        source = storage.create_experiment(
+            experiment_config=experiment_config, name="source"
+        )
+        ensemble = source.create_ensemble(name="batch_0", ensemble_size=1, iteration=0)
+        ensemble.save_everest_batch_success(False)
+
+    with open_storage(tmp_path / "target", mode="w") as storage:
+        runmodel._experiment = storage.create_experiment(
+            experiment_config=experiment_config, name="target"
+        )
+        runmodel._copy_batches_to_replay(str(source_path))
+
+    event = runmodel.status_queue.get_nowait()
+    assert isinstance(event, WarningEvent)
+    assert event.msg == (
+        f"Found no batches to reuse in {source_path}. All batches are evaluated."
+    )
 
 
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
@@ -615,6 +645,78 @@ def test_that_replay_validation_detects_different_perturbations(
             runmodel._replay_batch_mismatch(ensemble, np.empty((1, 0)), [0], [-1])
             == "the requested perturbations differ from the stored batch"
         )
+
+
+@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
+def test_that_replay_stops_with_a_warning_when_the_request_has_no_simulations(
+    create_runmodel, tmp_path
+):
+    runmodel = create_runmodel()
+    with open_storage(tmp_path / "target", mode="w") as storage:
+        runmodel._experiment = storage.create_experiment(
+            experiment_config=runmodel.to_experiment_config(), name="target"
+        )
+        for iteration in range(2):
+            runmodel._experiment.create_ensemble(
+                name=f"batch_{iteration}", ensemble_size=1, iteration=iteration
+            )
+        runmodel._replayed_batch_ids = {0, 1}
+
+        runmodel._forward_model_evaluator(
+            np.zeros((1, 1)),
+            EvaluationBatchContext(
+                context=Mock(),
+                active=np.array([False]),
+                realizations=np.array([0], dtype=np.intc),
+                perturbations=np.array([-1], dtype=np.intc),
+                function_ids=np.array([0], dtype=np.intc),
+            ),
+        )
+
+        assert list(runmodel._experiment.ensembles) == []
+    event = runmodel.status_queue.get_nowait()
+    assert isinstance(event, WarningEvent)
+    assert event.msg == (
+        "Cannot reuse batch 0 because the request has no simulations. "
+        "Evaluating this and later batches."
+    )
+
+
+@pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
+def test_that_replay_stops_with_a_warning_when_the_stored_run_lacks_the_batch(
+    create_runmodel, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(EverestRunModel, "_get_run_args", Mock(return_value=[]))
+    monkeypatch.setattr(EverestRunModel, "_evaluate_and_postprocess", Mock())
+    monkeypatch.setattr(EverestRunModel, "_delete_run_path", Mock())
+    monkeypatch.setattr(
+        EverestRunModel, "_gather_simulation_results", Mock(return_value=(None, None))
+    )
+    runmodel = create_runmodel()
+    runmodel._eval_server_cfg = Mock()
+    num_controls = sum(
+        len(control.parameter_keys) for control in runmodel._everest_control_configs
+    )
+    with open_storage(tmp_path / "target", mode="w") as storage:
+        runmodel._experiment = storage.create_experiment(
+            experiment_config=runmodel.to_experiment_config(), name="target"
+        )
+        runmodel._experiment.create_ensemble(
+            name="batch_1", ensemble_size=1, iteration=1
+        )
+        runmodel._replayed_batch_ids = {1}
+
+        runmodel._run_forward_model(np.zeros((1, num_controls)), [0], [-1])
+
+        assert [ensemble.iteration for ensemble in runmodel._experiment.ensembles] == [
+            0
+        ]
+    event = runmodel.status_queue.get_nowait()
+    assert isinstance(event, WarningEvent)
+    assert event.msg == (
+        "Cannot reuse batch 0 because the run in continue_from has no simulations "
+        "for it. Evaluating this and later batches."
+    )
 
 
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")

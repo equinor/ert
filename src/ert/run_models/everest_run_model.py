@@ -44,7 +44,7 @@ from ert.config.ert_config import (
 from ert.config.model_config import DEFAULT_ECLBASE_FORMAT
 from ert.config.model_config import ModelConfig as ErtModelConfig
 from ert.config.parsing import ConfigWarning
-from ert.ensemble_evaluator import EndEvent, EvaluatorServerConfig
+from ert.ensemble_evaluator import EndEvent, EvaluatorServerConfig, WarningEvent
 from ert.plugins import ErtRuntimePlugins
 from ert.run_arg import RunArg, create_run_arguments
 from ert.run_models.run_model_configs import EverestRunModelConfig
@@ -60,6 +60,7 @@ from everest.config import (
 from everest.config.forward_model_config import ForwardModelStepConfig, SummaryResults
 from everest.optimizer.everest2ropt import everest2ropt
 from everest.strings import EVEREST, STORAGE_DIR
+from everest.util import format_list
 from everest.util.ropt_unpacker import unpack_ropt_results
 
 from .event import EverestBatchResultEvent, EverestStatusEvent
@@ -747,6 +748,7 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
                     ),
                     results=results_dict,
                     failures={k: v for k, v in failures.items() if v},
+                    replayed=result.batch_id in self._replayed_batch_ids,
                 )
             )
 
@@ -913,13 +915,11 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
             )
             if mismatch is None:
                 return self._replay_batch()
-            logger.warning(
-                "Cannot replay batch %s because %s. Evaluating this and later batches.",
-                self._batch_id,
-                mismatch,
-            )
-        # Batches after one that cannot be replayed are not needed anymore.
-        self._discard_replayed_batches(from_batch=self._batch_id)
+            self._stop_replay(mismatch)
+        elif self._has_copied_batches_after(self._batch_id):
+            self._stop_replay("the run in continue_from has no simulations for it")
+
+        logger.debug(f"Running forward model for batch {self._batch_id}")
 
         # Initialize a new ensemble in storage:
         ensemble = self._experiment.create_ensemble(
@@ -1048,17 +1048,36 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
                 ),
                 None,
             )
-            if source is None:
-                return
+            ensembles = (
+                []
+                if source is None
+                else sorted(source.ensembles, key=lambda e: e.iteration)
+            )
             # Only the leading run of successful batches can be replayed.
-            for ensemble in sorted(source.ensembles, key=lambda e: e.iteration):
+            for ensemble in ensembles:
                 if not ensemble.everest_batch_success:
+                    logger.info(
+                        f"Batch {ensemble.iteration} in {storage_path} did not "
+                        "complete successfully, it and later batches are not reused"
+                    )
                     break
                 self._experiment.copy_ensemble(ensemble)
                 self._replayed_batch_ids.add(ensemble.iteration)
 
+        if self._replayed_batch_ids:
+            logger.info(
+                f"Copied batches {format_list(sorted(self._replayed_batch_ids))} "
+                f"from {storage_path} for reuse"
+            )
+        else:
+            self._report_replay_warning(
+                f"Found no batches to reuse in {storage_path}. "
+                "All batches are evaluated."
+            )
+
     def _discard_replayed_batches(self, from_batch: int) -> None:
         assert isinstance(self._experiment, LocalExperiment)
+        discarded = []
         for ensemble in list(self._experiment.ensembles):
             if (
                 ensemble.iteration in self._replayed_batch_ids
@@ -1066,11 +1085,34 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
             ):
                 self._experiment.delete_ensemble(ensemble)
                 self._replayed_batch_ids.discard(ensemble.iteration)
+                discarded.append(ensemble.iteration)
+        if discarded:
+            logger.info(
+                f"Deleted the copied batches that are not reused: "
+                f"{format_list(discarded)}"
+            )
+
+    def _has_copied_batches_after(self, batch_id: int) -> bool:
+        return any(batch > batch_id for batch in self._replayed_batch_ids)
+
+    def _stop_replay(self, reason: str) -> None:
+        self._report_replay_warning(
+            f"Cannot reuse batch {self._batch_id} because {reason}. "
+            "Evaluating this and later batches."
+        )
+        self._discard_replayed_batches(from_batch=self._batch_id)
+
+    def _report_replay_warning(self, msg: str) -> None:
+        logger.warning(msg)
+        self.send_event(WarningEvent(msg=msg))
 
     def _replay_batch(
         self,
     ) -> tuple[NDArray[np.float64], NDArray[np.float64] | None]:
         assert isinstance(self._experiment, LocalExperiment)
+        logger.info(f"Reusing batch {self._batch_id}")
+        if not self._has_copied_batches_after(self._batch_id):
+            logger.info("All copied batches are reused, later batches are evaluated")
         ensemble = next(
             ensemble
             for ensemble in self._experiment.ensembles
@@ -1167,9 +1209,6 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
                 )
             )
 
-            # Run the forward model and collect the objectives and constraints:
-            logger.debug(f"Running forward model for batch {self._batch_id}")
-
             # Find the model realization name of each active control vector, by
             # finding its realization index and then looking up its name in the
             # config:
@@ -1200,7 +1239,7 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
                 constraints = evaluator_context.insert_inactive_results(constraints)
         else:
             if self._batch_id in self._replayed_batch_ids:
-                self._discard_replayed_batches(from_batch=self._batch_id)
+                self._stop_replay("the request has no simulations")
             # Nothing to do, there may only have been inactive control vectors:
             num_all_simulations = control_values.shape[0]
             objectives = np.zeros(
