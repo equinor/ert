@@ -44,13 +44,17 @@ class EnvironmentConfig(BaseModel, extra="forbid"):
 
             - The location of the configuration file.
             - In the `environment` section: `output_folder`,
-              `simulation_folder` and `continue_from`.
+              `simulation_folder`, `continue_from` and `log_level`.
             - In the `optimization` section: `max_batch_num`,
               `max_function_evaluations` and `max_iterations`.
             - The `server` and `simulator` sections.
 
             If `random_seed` is not set, the random seed of the earlier run is
             used.
+
+            The forward model output of reused batches is not copied to the new
+            run. It remains in the simulation folder of the run that evaluated
+            them.
             """
         ),
     )

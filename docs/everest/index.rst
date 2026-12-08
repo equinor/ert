@@ -20,6 +20,7 @@ This guide serves as documentation for the *EVEREST* decision-making tool.
    introduction
    installation
    example
+   continue
 
 .. toctree::
    :hidden:
