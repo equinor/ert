@@ -893,6 +893,53 @@ def test_that_copy_ensemble_raises_for_response_type_missing_in_target(tmp_path)
         assert not list(experiment.ensembles)
 
 
+def test_that_delete_ensemble_removes_the_ensemble_from_storage(tmp_path):
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = storage.create_experiment(name="experiment")
+        kept = experiment.create_ensemble(ensemble_size=1, name="kept")
+        deleted = experiment.create_ensemble(ensemble_size=1, name="deleted")
+        deleted_path = deleted.mount_point
+
+        experiment.delete_ensemble(deleted)
+
+        assert [ensemble.name for ensemble in experiment.ensembles] == ["kept"]
+        assert not deleted_path.exists()
+        assert not any((tmp_path / "storage" / "swp").iterdir())
+
+    with open_storage(tmp_path / "storage", mode="r") as storage:
+        experiment = storage.get_experiment_by_name("experiment")
+        assert [ensemble.id for ensemble in experiment.ensembles] == [kept.id]
+        assert experiment._index.ensembles == [kept.id]
+
+
+def test_that_delete_ensemble_refuses_ensemble_of_another_experiment(tmp_path):
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = storage.create_experiment(name="experiment")
+        other = storage.create_experiment(name="other")
+        ensemble = other.create_ensemble(ensemble_size=1, name="ensemble")
+
+        with pytest.raises(ValueError, match="does not belong to experiment"):
+            experiment.delete_ensemble(ensemble)
+        assert [e.id for e in other.ensembles] == [ensemble.id]
+
+
+def test_that_delete_ensemble_refuses_ensemble_that_is_a_prior(tmp_path):
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = storage.create_experiment(name="experiment")
+        prior = experiment.create_ensemble(ensemble_size=1, name="prior")
+        posterior = experiment.create_ensemble(
+            ensemble_size=1, name="posterior", prior_ensemble=prior
+        )
+
+        with pytest.raises(ValueError, match="prior of another ensemble"):
+            experiment.delete_ensemble(prior)
+        assert prior.mount_point.exists()
+
+        experiment.delete_ensemble(posterior)
+        experiment.delete_ensemble(prior)
+        assert not list(experiment.ensembles)
+
+
 def test_set_failure_will_create_realization_directory(storage):
     # Setup
     dummy_ensemble = storage.create_experiment().create_ensemble(

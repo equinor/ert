@@ -368,8 +368,42 @@ class LocalExperiment(BaseMode):
             self._update_response_keys(response_type, keys)
         return ensemble
 
+    @require_write
+    def delete_ensemble(self, ensemble: LocalEnsemble) -> None:
+        """
+        Delete an ensemble of this experiment, including all of its data.
+        Requires ERT to be in write mode.
+
+        Parameters
+        ----------
+        ensemble : LocalEnsemble
+            The ensemble to delete.
+
+        Raises
+        ------
+        ValueError
+            If the ensemble does not belong to this experiment, or is the prior
+            of another ensemble.
+        """
+
+        if ensemble.experiment_id != self.id:
+            raise ValueError(
+                f"Cannot delete ensemble '{ensemble.name}' because it does not "
+                f"belong to experiment '{self.name}'"
+            )
+        self._storage.delete_ensemble(ensemble)
+        self._index.ensembles = [
+            ensemble_id
+            for ensemble_id in self._index.ensembles
+            if ensemble_id != ensemble.id
+        ]
+        self._write_ensemble_ids()
+
     def _add_ensemble_id(self, ensemble_id: UUID) -> None:
         self._index.ensembles.append(ensemble_id)
+        self._write_ensemble_ids()
+
+    def _write_ensemble_ids(self) -> None:
         self._storage._write_transaction(
             self._path / "index.json",
             self._index.model_dump_json(indent=2).encode("utf-8"),
