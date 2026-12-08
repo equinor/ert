@@ -7,14 +7,6 @@ from everest.plugins import hookspec
 
 
 @hookspec(firstresult=True)
-def install_job_directories() -> list[str]:  # type: ignore[empty-body]
-    """
-    :return: List default site config of lines to
-    :rtype: List of strings
-    """
-
-
-@hookspec(firstresult=True)
 def lint_forward_model(job: str, args: Sequence[str]) -> list[str]:  # type: ignore[empty-body]
     """Return a error string, if forward model job failed to lint."""
 
