@@ -222,6 +222,12 @@ def get_ert_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
     subparsers.required = True
 
     config_help = "ERT configuration file"
+    realizations_help = (
+        "These are the realizations that will be used to perform experiments. "
+        "For example, if 'Number of realizations:50 and Active realizations is 0-9', "
+        "then only realizations 0,1,2,3,...,9 will be used to perform experiments "
+        "while realizations 10,11, 12,...,49 will be excluded."
+    )
 
     # gui_parser
     gui_parser = subparsers.add_parser(
@@ -291,10 +297,7 @@ def get_ert_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
     ensemble_experiment_parser.add_argument(
         "--realizations",
         type=valid_realizations,
-        help="These are the realizations that will be used to perform experiments. "
-        "For example, if 'Number of realizations:50 and Active realizations is 0-9', "
-        "then only realizations 0,1,2,3,...,9 will be used to perform experiments "
-        "while realizations 10,11, 12,...,49 will be excluded.",
+        help=realizations_help,
     )
     ensemble_experiment_parser.add_argument(
         "--current-case",
@@ -339,10 +342,7 @@ def get_ert_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
     enif_parser.add_argument(
         "--realizations",
         type=valid_realizations,
-        help="These are the realizations that will be used to perform experiments."
-        "For example, if 'Number of realizations:50 and Active realizations is 0-9', "
-        "then only realizations 0,1,2,3,...,9 will be used to perform experiments "
-        "while realizations 10,11, 12,...,49 will be excluded",
+        help=realizations_help,
     )
     enif_parser.add_argument(
         "--experiment-name",
@@ -368,10 +368,7 @@ def get_ert_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
     es_mda_parser.add_argument(
         "--realizations",
         type=valid_realizations,
-        help="These are the realizations that will be used to perform experiments."
-        "For example, if 'Number of realizations:50 and active realizations are 0-9', "
-        "then only realizations 0,1,2,3,...,9 will be used to perform experiments "
-        "while realizations 10,11, 12,...,49 will be excluded.",
+        help=realizations_help,
     )
     es_mda_weights_group = es_mda_parser.add_mutually_exclusive_group()
 
