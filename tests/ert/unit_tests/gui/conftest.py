@@ -3,7 +3,7 @@ from datetime import UTC
 from datetime import datetime as dt
 
 import pytest
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QLocale, Qt
 from PyQt6.QtWidgets import QDialog, QDialogButtonBox
 from pytestqt.qtbot import QtBot
 
@@ -21,6 +21,15 @@ from ert.ensemble_evaluator.state import (
     REALIZATION_STATE_UNKNOWN,
 )
 from tests.ert.utils import SnapshotBuilder
+
+
+@pytest.fixture(autouse=True)
+def _deterministic_qt_locale():
+    """Make Qt number formatting independent of the machine's region settings."""
+    previous = QLocale()
+    QLocale.setDefault(QLocale(QLocale.Language.English, QLocale.Country.UnitedStates))
+    yield
+    QLocale.setDefault(previous)
 
 
 def click_dialog_button(
