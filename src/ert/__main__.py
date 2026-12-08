@@ -210,12 +210,6 @@ def get_ert_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         help="Directory where ERT will store the logs. Default is ./logs",
     )
 
-    parser.add_argument(
-        "--read-only",
-        action="store_true",
-        help="Start ERT in read-only mode",
-    )
-
     subparsers = parser.add_subparsers(
         title="Available user entries",
         description="ERT can be accessed through a GUI or CLI interface. Include "
