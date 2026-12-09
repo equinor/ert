@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, override
 
@@ -22,30 +21,7 @@ if TYPE_CHECKING:
     from ert.run_models import RunModel
     from ert.storage import Ensemble
 
-
-UTILITIES = "Utilities"
-
-
-class UtilityAction(ABC):
-    """An entry in the experiment type dropdown that the GUI performs itself
-    instead of running an experiment.
-    """
-
-    @classmethod
-    @abstractmethod
-    def name(cls) -> str: ...
-
-    @classmethod
-    def display_name(cls) -> str:
-        return cls.name()
-
-    @classmethod
-    @abstractmethod
-    def description(cls) -> str: ...
-
-    @classmethod
-    def group(cls) -> str | None:
-        return UTILITIES
+    from .utility_action import UtilityAction
 
 
 def _create_form() -> QFormLayout:
@@ -257,12 +233,3 @@ class ExperimentConfigPanel(QWidget):
     @Slot(QWidget)
     def experimentTypeChanged(self, w: QWidget) -> Any:
         pass
-
-
-class UtilityActionPanel(ExperimentConfigPanel):
-    """Settings for a :class:`UtilityAction`, which is performed by
-    :meth:`run_action` when the start button is pressed.
-    """
-
-    def run_action(self) -> None:
-        """Perform the action of the selected :class:`UtilityAction`."""
