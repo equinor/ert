@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, override
 
@@ -20,6 +21,31 @@ if TYPE_CHECKING:
     from ert.config import ParameterConfig
     from ert.run_models import RunModel
     from ert.storage import Ensemble
+
+
+UTILITIES = "Utilities"
+
+
+class UtilityAction(ABC):
+    """An entry in the experiment type dropdown that the GUI performs itself
+    instead of running an experiment.
+    """
+
+    @classmethod
+    @abstractmethod
+    def name(cls) -> str: ...
+
+    @classmethod
+    def display_name(cls) -> str:
+        return cls.name()
+
+    @classmethod
+    @abstractmethod
+    def description(cls) -> str: ...
+
+    @classmethod
+    def group(cls) -> str | None:
+        return UTILITIES
 
 
 def _create_form() -> QFormLayout:
@@ -48,7 +74,7 @@ class ExperimentConfigPanel(QWidget):
 
     experiment_configuration_changed = Signal()
 
-    def __init__(self, run_model: type[RunModel]) -> None:
+    def __init__(self, run_model: type[RunModel | UtilityAction]) -> None:
         super().__init__()
         self.setContentsMargins(0, 0, 0, 0)
         self.__run_model = run_model
@@ -200,7 +226,7 @@ class ExperimentConfigPanel(QWidget):
         widget.setLayout(layout)
         return widget
 
-    def get_experiment_type(self) -> type[RunModel]:
+    def get_experiment_type(self) -> type[RunModel | UtilityAction]:
         return self.__run_model
 
     def set_parameter_configuration_getter(
@@ -231,3 +257,12 @@ class ExperimentConfigPanel(QWidget):
     @Slot(QWidget)
     def experimentTypeChanged(self, w: QWidget) -> Any:
         pass
+
+
+class UtilityActionPanel(ExperimentConfigPanel):
+    """Settings for a :class:`UtilityAction`, which is performed by
+    :meth:`run_action` when the start button is pressed.
+    """
+
+    def run_action(self) -> None:
+        """Perform the action of the selected :class:`UtilityAction`."""

@@ -3,7 +3,6 @@ from .checklist import CheckList
 from .closabledialog import ClosableDialog
 from .copy_button import CopyButton
 from .copyablelabel import CopyableLabel
-from .create_experiment_dialog import CreateExperimentDialog
 from .ensembleselector import EnsembleSelector
 from .models import (
     ActiveRealizationsModel,
@@ -30,7 +29,6 @@ __all__ = [
     "ClosableDialog",
     "CopyButton",
     "CopyableLabel",
-    "CreateExperimentDialog",
     "EnsembleSelector",
     "ErtSummary",
     "ParameterTree",

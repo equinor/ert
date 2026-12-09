@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from importlib.resources import files
 from pathlib import Path
 from textwrap import dedent
-from unittest.mock import MagicMock, Mock
+from unittest.mock import MagicMock, Mock, patch
 
 import pytest
 from PyQt6.QtCore import QDir, QEvent, Qt, QTimer
@@ -23,13 +23,15 @@ from pytestqt.qtbot import QtBot
 
 from ert.base_model_context import use_runtime_plugins
 from ert.config import ErtConfig
-from ert.gui.ertwidgets import ClosableDialog, CreateExperimentDialog, EnsembleSelector
+from ert.gui.ertwidgets import ClosableDialog, EnsembleSelector
 from ert.gui.experiments import ExperimentPanel, RunDialog
+from ert.gui.experiments.sample_parameters_panel import (
+    SampleParameters,
+    SampleParametersPanel,
+)
 from ert.gui.experiments.view import RealizationWidget
 from ert.gui.main import ErtMainWindow, _setup_main_window, add_gui_log_handler
 from ert.gui.tools.load_results.load_results_panel import LoadResultsPanel
-from ert.gui.tools.manage_experiments import ManageExperimentsPanel
-from ert.gui.tools.manage_experiments.storage_widget import AddWidget, StorageWidget
 from ert.plugins import get_site_plugins
 from ert.run_models import EnsembleExperiment, MultipleDataAssimilation
 from ert.services import ErtServerController, SharedClient
@@ -402,42 +404,20 @@ def load_results_manually(qtbot, gui, ensemble_name=ENSEMBLE_NAME):
     gui.load_results_tool.trigger()
 
 
-def add_experiment_in_manage_experiment_dialog(
-    qtbot,
-    manage_experiment_dialog,
-    experiment_name="My_experiment",
-    ensemble_name=ENSEMBLE_NAME,
-):
-    current_tab = manage_experiment_dialog.currentWidget()
-    assert current_tab.objectName() == "create_new_ensemble_tab"
-    storage_widget = get_child(current_tab, StorageWidget)
-
-    def handle_add_dialog():
-        dialog = wait_for_child(current_tab, qtbot, CreateExperimentDialog)
-        dialog._experiment_edit.setText(experiment_name)
-        dialog._ensemble_edit.setText(ensemble_name)
-        qtbot.mouseClick(dialog._ok_button, Qt.MouseButton.LeftButton)
-
-    QTimer.singleShot(1000, handle_add_dialog)
-    add_widget = get_child(storage_widget, AddWidget)
-    qtbot.mouseClick(add_widget.addButton, Qt.MouseButton.LeftButton)
-
-
-def add_experiment_manually(
+def sample_parameters_in_gui(
     qtbot, gui, experiment_name="My_experiment", ensemble_name=ENSEMBLE_NAME
 ):
-    button_manage_experiments = get_child(
-        gui, QToolButton, name="button_Manage_experiments"
+    button = get_child(gui, QToolButton, name="button_Start_experiment")
+    qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
+    experiment_panel = get_child(gui, ExperimentPanel)
+    get_child(experiment_panel, QComboBox, name="experiment_type").setCurrentText(
+        SampleParameters.display_name()
     )
-    qtbot.mouseClick(button_manage_experiments, Qt.MouseButton.LeftButton)
-    experiments_panel = get_child(gui, ManageExperimentsPanel)
-
-    # Open the create new experiment tab
-    experiments_panel.setCurrentIndex(0)
-    add_experiment_in_manage_experiment_dialog(
-        qtbot, experiments_panel, experiment_name, ensemble_name
-    )
-    experiments_panel.close()
+    panel = get_child(experiment_panel, SampleParametersPanel)
+    panel._experiment_name_field.setText(experiment_name)
+    panel._ensemble_name_field.setText(ensemble_name)
+    with patch.object(QMessageBox, "information"):
+        qtbot.mouseClick(experiment_panel.run_button, Qt.MouseButton.LeftButton)
 
 
 def wait_for_child[V](gui, qtbot: QtBot, typ: type[V], timeout=5000, **kwargs) -> V:

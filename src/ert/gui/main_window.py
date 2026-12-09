@@ -156,9 +156,7 @@ class ErtMainWindow(QMainWindow):
                 and not self._manage_experiments_panel
             ):
                 self._manage_experiments_panel = ManageExperimentsPanel(
-                    self.ert_config,
-                    self.notifier,
-                    self.ert_config.ensemble_size,
+                    self.ert_config, self.notifier
                 )
 
                 self.central_panels_map["Manage experiments"] = (

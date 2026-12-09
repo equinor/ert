@@ -31,7 +31,6 @@ from ert.config import EcosystemPlugin, ErtConfig
 from ert.gui.about_dialog import AboutDialog
 from ert.gui.ertnotifier import ErtNotifier
 from ert.gui.ertwidgets import (
-    CreateExperimentDialog,
     EnsembleSelector,
     StringBox,
     Suggestor,
@@ -50,7 +49,7 @@ from ert.gui.plotting.widgets import DataTypeKeysWidget, EnsembleSelectListWidge
 from ert.gui.plotting.widgets.collapsible_section import CollapsibleSection
 from ert.gui.tools.event_viewer import add_gui_log_handler
 from ert.gui.tools.manage_experiments import ManageExperimentsPanel
-from ert.gui.tools.manage_experiments.storage_widget import AddWidget, StorageWidget
+from ert.gui.tools.manage_experiments.storage_widget import StorageWidget
 from ert.plugins import get_site_plugins
 from ert.run_models import (
     EnsembleExperiment,
@@ -65,15 +64,16 @@ from tests.ert.conftest import _create_design_matrix
 from tests.ert.handle_runpath_dialog import handle_runpath_dialog
 
 from .conftest import (
-    add_experiment_manually,
     get_child,
     get_children,
     load_results_manually,
     open_gui_with_config,
+    sample_parameters_in_gui,
     wait_for_child,
 )
 
-NUMBER_OF_PANELS = 9
+NUMBER_OF_PANELS = 11
+UTILITIES_HEADER_INDEX = 9
 
 
 @pytest.mark.usefixtures("qtbot")
@@ -289,9 +289,9 @@ def test_gui_shows_a_warning_and_disables_update_when_there_are_no_observations(
         combo_box = get_child(gui, QComboBox, name="experiment_type")
         assert combo_box.count() == NUMBER_OF_PANELS
 
-        for i in range(1, 4):
+        for i in (*range(1, 4), *range(UTILITIES_HEADER_INDEX + 1, NUMBER_OF_PANELS)):
             assert combo_box.model().item(i).isEnabled()
-        for i in (0, *range(4, NUMBER_OF_PANELS)):
+        for i in (0, *range(4, UTILITIES_HEADER_INDEX + 1)):
             assert not combo_box.model().item(i).isEnabled()
 
         assert gui.windowTitle().startswith("ERT - config.ert")
@@ -316,9 +316,13 @@ def test_that_esmda_remains_selectable_when_parameters_are_missing(qapp):
         assert combo_box.count() == NUMBER_OF_PANELS
 
         esmda_index = 5
-        for i in (*range(1, 4), esmda_index):
+        for i in (
+            *range(1, 4),
+            esmda_index,
+            *range(UTILITIES_HEADER_INDEX + 1, NUMBER_OF_PANELS),
+        ):
             assert combo_box.model().item(i).isEnabled()
-        for i in (0, 4, *range(esmda_index + 1, NUMBER_OF_PANELS)):
+        for i in (0, 4, *range(esmda_index + 1, UTILITIES_HEADER_INDEX + 1)):
             assert not combo_box.model().item(i).isEnabled()
 
         assert gui.windowTitle().startswith("ERT - poly-no-gen-kw.ert")
@@ -605,45 +609,6 @@ def test_that_the_manage_experiments_tool_can_be_used(esmda_has_run, qtbot):
     assert tree_view.model().rowCount() == 1
     assert tree_view.model().rowCount(tree_view.model().index(0, 0)) == 4
 
-    def handle_add_dialog():
-        dialog = wait_for_child(current_tab, qtbot, CreateExperimentDialog)
-
-        dialog._experiment_edit.setText("es_mda")
-        assert not dialog._ok_button.isEnabled()
-        dialog._experiment_edit.setText(" @not_v alid")
-        assert not dialog._ok_button.isEnabled()
-        dialog._experiment_edit.setText("my-experiment")
-        assert dialog._ok_button.isEnabled()
-
-        dialog._ensemble_edit.setText(" @not_v alid")
-        assert not dialog._ok_button.isEnabled()
-        dialog._ensemble_edit.setText("_new_ensemble_")
-        assert dialog._ok_button.isEnabled()
-
-        dialog._iterations_field.setText("a")
-        assert not dialog._ok_button.isEnabled()
-        dialog._iterations_field.setText("42")
-        assert dialog._ok_button.isEnabled()
-
-        qtbot.mouseClick(dialog._ok_button, Qt.MouseButton.LeftButton)
-
-    QTimer.singleShot(1000, handle_add_dialog)
-    create_widget = get_child(storage_widget, AddWidget)
-    qtbot.mouseClick(create_widget.addButton, Qt.MouseButton.LeftButton)
-
-    # Go to the "initialize from scratch" panel
-    experiments_panel.setCurrentIndex(1)
-    current_tab = experiments_panel.currentWidget()
-    assert current_tab.objectName() == "initialize_from_scratch_panel"
-
-    # click on "initialize"
-    initialize_button = get_child(
-        current_tab,
-        QPushButton,
-        name="initialize_from_scratch_button",
-    )
-    qtbot.mouseClick(initialize_button, Qt.MouseButton.LeftButton)
-
 
 def test_that_the_manage_experiments_tool_can_be_used_with_clean_storage(
     opened_main_window_poly, qtbot
@@ -666,15 +631,10 @@ def test_that_the_manage_experiments_tool_can_be_used_with_clean_storage(
 
     assert tree_view.model().rowCount() == 0
 
-    def handle_add_dialog():
-        dialog = wait_for_child(current_tab, qtbot, CreateExperimentDialog)
-        dialog._experiment_edit.setText("my-experiment")
-        dialog._ensemble_edit.setText("_new_ensemble_")
-        qtbot.mouseClick(dialog._ok_button, Qt.MouseButton.LeftButton)
-
-    QTimer.singleShot(1000, handle_add_dialog)
-    create_widget = get_child(storage_widget, AddWidget)
-    qtbot.mouseClick(create_widget.addButton, Qt.MouseButton.LeftButton)
+    sample_parameters_in_gui(
+        qtbot, gui, experiment_name="my-experiment", ensemble_name="_new_ensemble_"
+    )
+    tree_view.expandAll()
 
     assert tree_view.model().rowCount() == 1
     assert tree_view.model().rowCount(tree_view.model().index(0, 0)) == 1
@@ -682,19 +642,43 @@ def test_that_the_manage_experiments_tool_can_be_used_with_clean_storage(
         0, 0, tree_view.model().index(0, 0)
     ).data(0)
 
-    # Go to the "initialize from scratch" panel
-    experiments_panel.setCurrentIndex(1)
-    current_tab = experiments_panel.currentWidget()
-    assert current_tab.objectName() == "initialize_from_scratch_panel"
-    combo_box = get_child(current_tab, EnsembleSelector)
 
-    assert combo_box.currentText() == "my-experiment : _new_ensemble_"
-
-    # click on "initialize"
-    initialize_button = get_child(
-        current_tab, QPushButton, name="initialize_from_scratch_button"
+def test_that_sample_parameters_creates_an_experiment_with_sampled_parameters(
+    opened_main_window_poly, qtbot, monkeypatch
+):
+    gui = opened_main_window_poly
+    information_messages = []
+    monkeypatch.setattr(
+        QMessageBox,
+        "information",
+        lambda _parent, _title, text: information_messages.append(text),
     )
-    qtbot.mouseClick(initialize_button, Qt.MouseButton.LeftButton)
+
+    experiment_panel = get_child(gui, ExperimentPanel)
+    combo_box = get_child(experiment_panel, QComboBox, name="experiment_type")
+    combo_box.setCurrentText("Sample parameters")
+    panel = experiment_panel._experiment_widgets[
+        experiment_panel.get_current_experiment_type()
+    ]
+    panel._experiment_name_field.setText("sampled")
+    panel._ensemble_name_field.setText("prior")
+    panel._active_realizations_field.setText("0-2")
+
+    run_button = get_child(experiment_panel, QWidget, name="run_experiment")
+    qtbot.mouseClick(run_button, Qt.MouseButton.LeftButton)
+
+    assert information_messages == [
+        "Sampled parameters for 3 realization(s) into sampled : prior"
+    ]
+    ensemble = gui.notifier.storage.get_experiment_by_name(
+        "sampled"
+    ).get_ensemble_by_name("prior")
+    assert ensemble.get_realization_mask_with_parameters().tolist() == [
+        True,
+        True,
+        True,
+    ] + [False] * (ensemble.ensemble_size - 3)
+    assert gui.findChild(RunDialog) is None
 
 
 @pytest.mark.usefixtures("use_tmpdir")
@@ -879,7 +863,7 @@ def test_that_es_mda_select_prior_run_box_is_disabled_when_there_are_no_valid_ca
     assert ensemble_selector.count() == 0
     assert not select_prior_button.isEnabled()
 
-    add_experiment_manually(qtbot, gui, ensemble_name="test_ensemble")
+    sample_parameters_in_gui(qtbot, gui, ensemble_name="test_ensemble")
 
     assert ensemble_selector.count() == 1
     assert select_prior_button.isEnabled()

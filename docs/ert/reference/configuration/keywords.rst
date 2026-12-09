@@ -1597,8 +1597,8 @@ initialized from the forward model. To achieve this you just add the setting
 FORWARD_INIT:True to the configuration. When using forward init the
 initialization will work like this:
 
-#. The explicit initialization from the case menu, or when you start a
-   simulation, will be ignored.
+#. Sampling the parameter, either with the "Sample parameters" experiment
+   type or when you start a simulation, will be skipped.
 #. When the FORWARD_MODEL is complete ERT will try to initialize the node
    based on files created by the forward model. If the init fails the job as a
    whole will fail.
