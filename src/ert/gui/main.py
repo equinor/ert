@@ -23,10 +23,6 @@ from ert.config import (
 )
 from ert.gui.eds_theme import apply_eds_theme
 from ert.gui.main_window import ErtMainWindow
-from ert.gui.tools.event_viewer import (
-    GUILogHandler,
-    add_gui_log_handler,
-)
 from ert.namespace import Namespace
 from ert.plugins import ErtRuntimePlugins, get_site_plugins
 from ert.services import ErtServerController
@@ -120,47 +116,44 @@ def run_gui(args: Namespace, plugins: ErtRuntimePlugins | None = None) -> int:
     app.setWindowIcon(QIcon("img:ert_icon.svg"))
     apply_eds_theme(app)
 
-    with add_gui_log_handler() as log_handler:
-        window, ens_path = _start_initial_gui_window(args, log_handler, plugins)
+    window, ens_path = _start_initial_gui_window(args, plugins)
 
-        def show_window() -> int:
-            window.show()
-            window.activateWindow()
-            window.raise_()
-            return app.exec()
+    def show_window() -> int:
+        window.show()
+        window.activateWindow()
+        window.raise_()
+        return app.exec()
 
-        # ens_path is None indicates that there was an error in the setup and
-        # window is now just showing that error message, in which
-        # case display it and don't show an error message
-        if ens_path is None:
+    # ens_path is None indicates that there was an error in the setup and
+    # window is now just showing that error message, in which
+    # case display it and don't show an error message
+    if ens_path is None:
+        return show_window()
+
+    try:
+        with ErtServerController.init_service(project=Path(ens_path).absolute()):
             return show_window()
-
-        try:
-            with ErtServerController.init_service(project=Path(ens_path).absolute()):
-                return show_window()
-        except PermissionError as pe:
-            print(f"Error: {pe}", file=sys.stderr)
-            print(
-                "Cannot start or connect to storage service due to permission issues.",
-                file=sys.stderr,
-            )
-            print(
-                "This is most likely due to another user starting ERT "
-                "with this storage.",
-                file=sys.stderr,
-            )
-        except ServerAlreadyRunningError as e:
-            print(f"Error: {e}", file=sys.stderr)
-            print(
-                "Cannot connect to storage service because it is already running.",
-                file=sys.stderr,
-            )
-        return -1
+    except PermissionError as pe:
+        print(f"Error: {pe}", file=sys.stderr)
+        print(
+            "Cannot start or connect to storage service due to permission issues.",
+            file=sys.stderr,
+        )
+        print(
+            "This is most likely due to another user starting ERT with this storage.",
+            file=sys.stderr,
+        )
+    except ServerAlreadyRunningError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        print(
+            "Cannot connect to storage service because it is already running.",
+            file=sys.stderr,
+        )
+    return -1
 
 
 def _start_initial_gui_window(
     args: Namespace,
-    log_handler: GUILogHandler,
     runtime_plugins: ErtRuntimePlugins | None = None,
 ) -> tuple[QWidget, str | None]:
     # Create logger inside function to make sure all handlers have been added to
@@ -249,9 +242,7 @@ def _start_initial_gui_window(
 
     assert storage_path is not None
     _run_ecosystem_gui_startup(ert_config, logger)
-    main_window = _setup_main_window(
-        ert_config, args, log_handler, storage_path, runtime_plugins
-    )
+    main_window = _setup_main_window(ert_config, args, storage_path, runtime_plugins)
 
     if validation_messages.warnings or validation_messages.deprecations:
 
@@ -300,12 +291,11 @@ def _run_ecosystem_gui_startup(ert_config: ErtConfig, logger: logging.Logger) ->
 def _setup_main_window(
     ert_config: ErtConfig,
     args: Namespace,
-    log_handler: GUILogHandler,
     storage_path: str,
     runtime_plugins: ErtRuntimePlugins | None = None,
 ) -> ErtMainWindow:
     # window reference must be kept until app.exec returns:
-    window = ErtMainWindow(args.config, ert_config, runtime_plugins, log_handler)
+    window = ErtMainWindow(args.config, ert_config, runtime_plugins)
     window.notifier.set_storage(storage_path)
     window.post_init()
     window.adjustSize()

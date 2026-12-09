@@ -40,7 +40,7 @@ from ert.gui.experiments import ExperimentPanel, RunDialog
 from ert.gui.experiments.combobox_with_description import GROUP_TITLE_ROLE
 from ert.gui.experiments.ensemble_smoother_panel import EnsembleSmoother
 from ert.gui.experiments.run_workflow_panel import RunWorkflow
-from ert.gui.main import ErtMainWindow, GUILogHandler, _setup_main_window
+from ert.gui.main import ErtMainWindow, _setup_main_window
 from ert.gui.main_window import SidebarToolButton
 from ert.gui.plotting.plot_window import (
     PlotApi,
@@ -48,7 +48,6 @@ from ert.gui.plotting.plot_window import (
 )
 from ert.gui.plotting.widgets import DataTypeKeysWidget, EnsembleSelectListWidget
 from ert.gui.plotting.widgets.collapsible_section import CollapsibleSection
-from ert.gui.tools.event_viewer import add_gui_log_handler
 from ert.gui.tools.manage_experiments import ManageExperimentsPanel
 from ert.gui.tools.manage_experiments.storage_widget import StorageWidget
 from ert.plugins import get_site_plugins
@@ -137,14 +136,13 @@ def test_both_errors_and_warning_can_be_shown_in_suggestor(
 
     args = Mock()
     args.config = str(config_file)
-    with add_gui_log_handler() as log_handler:
-        gui, *_ = ert.gui.main._start_initial_gui_window(args, log_handler)
-        assert isinstance(gui, Suggestor)
-        suggestions = gui.findChildren(SuggestorMessage)
-        shown_messages = [elem.lbl.text() for elem in suggestions]
-        assert all(
-            e in m for m, e in zip(shown_messages, expected_message_types, strict=False)
-        )
+    gui, *_ = ert.gui.main._start_initial_gui_window(args)
+    assert isinstance(gui, Suggestor)
+    suggestions = gui.findChildren(SuggestorMessage)
+    shown_messages = [elem.lbl.text() for elem in suggestions]
+    assert all(
+        e in m for m, e in zip(shown_messages, expected_message_types, strict=False)
+    )
 
 
 class _GuiStartupEcosystem(EcosystemPlugin):
@@ -168,11 +166,8 @@ def test_that_selected_ecosystem_plugins_are_notified_on_gui_startup(qapp, tmp_p
 
     args = Mock()
     args.config = str(config_file)
-    with add_gui_log_handler() as log_handler:
-        gui, *_ = ert.gui.main._start_initial_gui_window(
-            args, log_handler, runtime_plugins
-        )
-        assert isinstance(gui, ErtMainWindow)
+    gui, *_ = ert.gui.main._start_initial_gui_window(args, runtime_plugins)
+    assert isinstance(gui, ErtMainWindow)
 
     assert ecosystem.startup_calls == 1
 
@@ -232,9 +227,8 @@ def test_that_initial_window_does_not_wait_for_storage_server(qapp):
                 "Server is not started during window construction"
             ),
         ) as get_client,
-        add_gui_log_handler() as log_handler,
     ):
-        gui, *_ = ert.gui.main._start_initial_gui_window(args, log_handler)
+        gui, *_ = ert.gui.main._start_initial_gui_window(args)
         assert isinstance(gui, ErtMainWindow)
         get_client.assert_not_called()
 
@@ -263,19 +257,17 @@ def test_that_run_gui_reports_error_and_exits_when_server_is_already_running(cap
 def test_that_the_ui_show_no_errors_and_enables_update_for_poly_example(qapp):
     args = Mock()
     args.config = "poly.ert"
-    with add_gui_log_handler() as log_handler:
-        gui, *_ = ert.gui.main._start_initial_gui_window(args, log_handler)
-        combo_box = get_child(gui, QComboBox, name="experiment_type")
-        assert combo_box.count() == NUMBER_OF_PANELS
+    gui, *_ = ert.gui.main._start_initial_gui_window(args)
+    combo_box = get_child(gui, QComboBox, name="experiment_type")
+    assert combo_box.count() == NUMBER_OF_PANELS
 
-        for i in range(combo_box.count()):
-            assert combo_box.model().item(i).isEnabled() == (
-                combo_box.itemData(i, GROUP_TITLE_ROLE) is None
-                and i != RUN_WORKFLOW_INDEX
-            )
-        assert combo_box.currentText() == SingleTestRun.display_name()
+    for i in range(combo_box.count()):
+        assert combo_box.model().item(i).isEnabled() == (
+            combo_box.itemData(i, GROUP_TITLE_ROLE) is None and i != RUN_WORKFLOW_INDEX
+        )
+    assert combo_box.currentText() == SingleTestRun.display_name()
 
-        assert gui.windowTitle().startswith("ERT - poly.ert")
+    assert gui.windowTitle().startswith("ERT - poly.ert")
 
 
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
@@ -287,17 +279,16 @@ def test_gui_shows_a_warning_and_disables_update_when_there_are_no_observations(
 
     args = Mock()
     args.config = str(config_file)
-    with add_gui_log_handler() as log_handler:
-        gui, *_ = ert.gui.main._start_initial_gui_window(args, log_handler)
-        combo_box = get_child(gui, QComboBox, name="experiment_type")
-        assert combo_box.count() == NUMBER_OF_PANELS
+    gui, *_ = ert.gui.main._start_initial_gui_window(args)
+    combo_box = get_child(gui, QComboBox, name="experiment_type")
+    assert combo_box.count() == NUMBER_OF_PANELS
 
-        for i in (*range(1, 4), *range(UTILITIES_HEADER_INDEX + 1, RUN_WORKFLOW_INDEX)):
-            assert combo_box.model().item(i).isEnabled()
-        for i in (0, *range(4, UTILITIES_HEADER_INDEX + 1), RUN_WORKFLOW_INDEX):
-            assert not combo_box.model().item(i).isEnabled()
+    for i in (*range(1, 4), *range(UTILITIES_HEADER_INDEX + 1, RUN_WORKFLOW_INDEX)):
+        assert combo_box.model().item(i).isEnabled()
+    for i in (0, *range(4, UTILITIES_HEADER_INDEX + 1), RUN_WORKFLOW_INDEX):
+        assert not combo_box.model().item(i).isEnabled()
 
-        assert gui.windowTitle().startswith("ERT - config.ert")
+    assert gui.windowTitle().startswith("ERT - config.ert")
 
 
 @pytest.mark.usefixtures("copy_poly_case")
@@ -313,27 +304,26 @@ def test_that_esmda_remains_selectable_when_parameters_are_missing(qapp):
     args = Mock()
 
     args.config = "poly-no-gen-kw.ert"
-    with add_gui_log_handler() as log_handler:
-        gui, *_ = ert.gui.main._start_initial_gui_window(args, log_handler)
-        combo_box = get_child(gui, QComboBox, name="experiment_type")
-        assert combo_box.count() == NUMBER_OF_PANELS
+    gui, *_ = ert.gui.main._start_initial_gui_window(args)
+    combo_box = get_child(gui, QComboBox, name="experiment_type")
+    assert combo_box.count() == NUMBER_OF_PANELS
 
-        esmda_index = 5
-        for i in (
-            *range(1, 4),
-            esmda_index,
-            *range(UTILITIES_HEADER_INDEX + 1, RUN_WORKFLOW_INDEX),
-        ):
-            assert combo_box.model().item(i).isEnabled()
-        for i in (
-            0,
-            4,
-            *range(esmda_index + 1, UTILITIES_HEADER_INDEX + 1),
-            RUN_WORKFLOW_INDEX,
-        ):
-            assert not combo_box.model().item(i).isEnabled()
+    esmda_index = 5
+    for i in (
+        *range(1, 4),
+        esmda_index,
+        *range(UTILITIES_HEADER_INDEX + 1, RUN_WORKFLOW_INDEX),
+    ):
+        assert combo_box.model().item(i).isEnabled()
+    for i in (
+        0,
+        4,
+        *range(esmda_index + 1, UTILITIES_HEADER_INDEX + 1),
+        RUN_WORKFLOW_INDEX,
+    ):
+        assert not combo_box.model().item(i).isEnabled()
 
-        assert gui.windowTitle().startswith("ERT - poly-no-gen-kw.ert")
+    assert gui.windowTitle().startswith("ERT - poly-no-gen-kw.ert")
 
 
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
@@ -350,28 +340,24 @@ def test_that_there_is_a_link_to_github_in_the_suggester(tmp_path, qtbot):
 
     args = Mock()
     args.config = str(config_file)
-    with add_gui_log_handler() as log_handler:
-        gui, *_ = ert.gui.main._start_initial_gui_window(
-            args, log_handler, get_site_plugins()
-        )
-        assert isinstance(gui, Suggestor)
+    gui, *_ = ert.gui.main._start_initial_gui_window(args, get_site_plugins())
+    assert isinstance(gui, Suggestor)
 
-        with patch("webbrowser.open", MagicMock(return_value=True)) as browser_open:
-            github_button = get_child(gui, QWidget, name="GitHub page")
-            qtbot.mouseClick(github_button, Qt.MouseButton.LeftButton)
-            assert browser_open.called
+    with patch("webbrowser.open", MagicMock(return_value=True)) as browser_open:
+        github_button = get_child(gui, QWidget, name="GitHub page")
+        qtbot.mouseClick(github_button, Qt.MouseButton.LeftButton)
+        assert browser_open.called
 
 
 @pytest.mark.usefixtures("copy_poly_case")
 def test_that_run_workflow_is_disabled_when_there_are_no_workflows(qapp):
     args = Mock()
     args.config = "poly.ert"
-    with add_gui_log_handler() as log_handler:
-        gui, *_ = ert.gui.main._start_initial_gui_window(args, log_handler)
-        assert gui.windowTitle().startswith("ERT - poly.ert")
-        combo_box = get_child(gui, QComboBox, name="experiment_type")
-        assert combo_box.itemText(RUN_WORKFLOW_INDEX) == RunWorkflow.display_name()
-        assert not combo_box.model().item(RUN_WORKFLOW_INDEX).isEnabled()
+    gui, *_ = ert.gui.main._start_initial_gui_window(args)
+    assert gui.windowTitle().startswith("ERT - poly.ert")
+    combo_box = get_child(gui, QComboBox, name="experiment_type")
+    assert combo_box.itemText(RUN_WORKFLOW_INDEX) == RunWorkflow.display_name()
+    assert not combo_box.model().item(RUN_WORKFLOW_INDEX).isEnabled()
 
 
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
@@ -391,41 +377,39 @@ def test_that_run_workflow_is_enabled_when_there_are_workflows(qapp, tmp_path: P
     args = Mock()
     args.config = str(config_file)
 
-    with add_gui_log_handler() as log_handler:
-        gui, *_ = ert.gui.main._start_initial_gui_window(args, log_handler)
-        assert gui.windowTitle().startswith("ERT - config.ert")
-        combo_box = get_child(gui, QComboBox, name="experiment_type")
-        assert combo_box.itemText(RUN_WORKFLOW_INDEX) == RunWorkflow.display_name()
-        assert combo_box.model().item(RUN_WORKFLOW_INDEX).isEnabled()
+    gui, *_ = ert.gui.main._start_initial_gui_window(args)
+    assert gui.windowTitle().startswith("ERT - config.ert")
+    combo_box = get_child(gui, QComboBox, name="experiment_type")
+    assert combo_box.itemText(RUN_WORKFLOW_INDEX) == RunWorkflow.display_name()
+    assert combo_box.model().item(RUN_WORKFLOW_INDEX).isEnabled()
 
 
 @pytest.mark.usefixtures("copy_poly_case")
 def test_that_es_mda_is_disabled_when_weights_are_invalid(qtbot):
     args = Mock()
     args.config = "poly.ert"
-    with add_gui_log_handler() as log_handler:
-        gui, *_ = ert.gui.main._start_initial_gui_window(args, log_handler)
-        assert gui.windowTitle().startswith("ERT - poly.ert")
+    gui, *_ = ert.gui.main._start_initial_gui_window(args)
+    assert gui.windowTitle().startswith("ERT - poly.ert")
 
-        combo_box = get_child(gui, QComboBox, name="experiment_type")
-        combo_box.setCurrentText(MultipleDataAssimilation.display_name())
+    combo_box = get_child(gui, QComboBox, name="experiment_type")
+    combo_box.setCurrentText(MultipleDataAssimilation.display_name())
 
-        assert combo_box.currentText() == MultipleDataAssimilation.display_name()
+    assert combo_box.currentText() == MultipleDataAssimilation.display_name()
 
-        es_mda_panel = get_child(gui, QWidget, name="ES_MDA_panel")
-        assert es_mda_panel
+    es_mda_panel = get_child(gui, QWidget, name="ES_MDA_panel")
+    assert es_mda_panel
 
-        run_sim_button = get_child(gui, QToolButton, name="run_experiment")
-        assert run_sim_button
-        assert run_sim_button.isEnabled()
+    run_sim_button = get_child(gui, QToolButton, name="run_experiment")
+    assert run_sim_button
+    assert run_sim_button.isEnabled()
 
-        es_mda_panel._relative_iteration_weights_box.setText("0")
+    es_mda_panel._relative_iteration_weights_box.setText("0")
 
-        assert not run_sim_button.isEnabled()
+    assert not run_sim_button.isEnabled()
 
-        es_mda_panel._relative_iteration_weights_box.setText("1")
+    es_mda_panel._relative_iteration_weights_box.setText("1")
 
-        assert run_sim_button.isEnabled()
+    assert run_sim_button.isEnabled()
 
 
 @pytest.mark.usefixtures("copy_snake_oil_field")
@@ -449,9 +433,8 @@ def test_that_ert_changes_to_config_directory(qtbot, monkeypatch):
     args = Mock()
     monkeypatch.chdir("..")
     args.config = "test_data/snake_oil_surface.ert"
-    with add_gui_log_handler() as log_handler:
-        gui, *_ = ert.gui.main._start_initial_gui_window(args, log_handler)
-        assert gui.windowTitle().startswith("ERT - snake_oil_surface.ert")
+    gui, *_ = ert.gui.main._start_initial_gui_window(args)
+    assert gui.windowTitle().startswith("ERT - snake_oil_surface.ert")
 
 
 @pytest.mark.skip_mac_ci
@@ -758,9 +741,7 @@ def test_that_gui_plotter_works_when_no_data(qtbot, monkeypatch, use_tmpdir):
     with ErtServerController.init_service(
         project=Path(ert_config.ens_path).absolute(),
     ):
-        gui = _setup_main_window(
-            ert_config, args_mock, GUILogHandler(), ert_config.ens_path
-        )
+        gui = _setup_main_window(ert_config, args_mock, ert_config.ens_path)
         qtbot.addWidget(gui)
 
         button_plot_tool = gui.findChild(QToolButton, "button_Create_plot")
@@ -793,9 +774,7 @@ def test_right_click_plot_button_opens_external_plotter(qtbot, use_tmpdir, monke
     with ErtServerController.init_service(
         project=Path(ert_config.ens_path).absolute(),
     ):
-        gui = _setup_main_window(
-            ert_config, args_mock, GUILogHandler(), ert_config.ens_path
-        )
+        gui = _setup_main_window(ert_config, args_mock, ert_config.ens_path)
         qtbot.addWidget(gui)
 
         button_plot_tool = gui.findChild(QToolButton, "button_Create_plot")
@@ -878,7 +857,7 @@ def test_that_es_mda_select_prior_run_box_is_disabled_when_there_are_no_valid_ca
 def test_that_the_help_menu_contains_the_about_dialog(qtbot):
     args = Mock()
     args.config = "poly.ert"
-    gui, *_ = ert.gui.main._start_initial_gui_window(args, GUILogHandler())
+    gui, *_ = ert.gui.main._start_initial_gui_window(args)
     assert gui.windowTitle().startswith("ERT - poly.ert")
     menu_bar = gui.menuBar()
     assert isinstance(menu_bar, QMenuBar)
@@ -1151,9 +1130,7 @@ warnings.warn('Foobar')"""
     args_mock = Mock()
     args_mock.config = config_file
 
-    gui = _setup_main_window(
-        ert_config, args_mock, GUILogHandler(), ert_config.ens_path
-    )
+    gui = _setup_main_window(ert_config, args_mock, ert_config.ens_path)
     qtbot.addWidget(gui)
 
     experiments_panel = wait_for_child(gui, qtbot, ExperimentPanel)

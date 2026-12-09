@@ -18,7 +18,6 @@ from ert.gui.experiments.sample_parameters_panel import (
     SampleParameters,
     SampleParametersPanel,
 )
-from ert.gui.main import GUILogHandler
 from tests.ert.ui_tests.gui.conftest import get_child
 
 
@@ -26,7 +25,7 @@ from tests.ert.ui_tests.gui.conftest import get_child
 def poly_gui_with_ensemble(qtbot, copy_poly_case):
     args = Mock()
     args.config = "poly.ert"
-    gui, *_ = ert.gui.main._start_initial_gui_window(args, GUILogHandler())
+    gui, *_ = ert.gui.main._start_initial_gui_window(args)
     qtbot.addWidget(gui)
     experiment_panel = get_child(gui, ExperimentPanel)
     experiment_panel._experiment_type_combo.setCurrentText(

@@ -32,7 +32,6 @@ from ert.gui.about_dialog import AboutDialog
 from ert.gui.ertnotifier import ErtNotifier
 from ert.gui.find_ert_info import find_ert_info
 from ert.gui.plotting.plot_window import PlotWindow
-from ert.gui.tools.event_viewer import EventViewerTool, GUILogHandler
 from ert.gui.tools.manage_experiments import ManageExperimentsPanel
 from ert.gui.tools.plugins import PluginHandler, PluginsTool
 from ert.plugins import ErtRuntimePlugins
@@ -61,21 +60,17 @@ class SidebarToolButton(QToolButton):
 
 
 class ErtMainWindow(QMainWindow):
-    close_signal = Signal()
-
     def __init__(
         self,
         config_file: str,
         ert_config: ErtConfig,
         runtime_plugins: ErtRuntimePlugins | None = None,
-        log_handler: GUILogHandler | None = None,
     ) -> None:
         QMainWindow.__init__(self)
         self.notifier = ErtNotifier()
         self.plugins_tool: PluginsTool | None = None
         self.ert_config = ert_config
         self.config_file = config_file
-        self.log_handler = log_handler
 
         self.setWindowTitle(
             f"ERT - {config_file} - {find_ert_info()} - {get_trace_id()[:8]}"
@@ -126,7 +121,6 @@ class ErtMainWindow(QMainWindow):
         self.central_widget.setMinimumHeight(800)
         self.setCentralWidget(self.central_widget)
 
-        self.__add_tools_menu()
         self.__add_help_menu()
 
     def right_clicked(self) -> None:
@@ -345,19 +339,6 @@ class ErtMainWindow(QMainWindow):
 
         self.help_menu = help_menu
 
-    def __add_tools_menu(self) -> None:
-        menu_bar = self.menuBar()
-        assert menu_bar is not None
-        tools_menu = menu_bar.addMenu("&Tools")
-        assert tools_menu is not None
-        if self.log_handler:
-            self._event_viewer_tool = EventViewerTool(
-                self.log_handler, self.config_file
-            )
-            self._event_viewer_tool.setParent(self)
-            tools_menu.addAction(self._event_viewer_tool.getAction())
-            self.close_signal.connect(self._event_viewer_tool.close_wnd)
-
     @override
     def closeEvent(self, closeEvent: QCloseEvent | None) -> None:
         for plot_window in self._external_plot_windows:
@@ -368,7 +349,6 @@ class ErtMainWindow(QMainWindow):
             if self.notifier.is_experiment_running:
                 closeEvent.ignore()
             else:
-                self.close_signal.emit()
                 QMainWindow.closeEvent(self, closeEvent)
 
     def __showAboutMessage(self) -> None:
