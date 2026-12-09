@@ -29,6 +29,7 @@ from ert.server.common import ErtStoragePermissionError
 from ert.storage import (
     ErtStorageException,
     LocalEnsemble,
+    LocalExperiment,
     RealizationStorageState,
     open_storage,
 )
@@ -972,6 +973,79 @@ def test_that_copy_ensemble_leaves_existing_staging_directory_untouched(tmp_path
         finally:
             if staging_path.exists():
                 staging_path.chmod(0o755)
+
+
+def test_that_copy_ensemble_is_rolled_back_when_experiment_update_fails(tmp_path):
+    _create_source_batch(tmp_path / "source")
+    update_response_keys = LocalExperiment._update_response_keys
+
+    def update_response_keys_then_fail(experiment, response_type, keys):
+        update_response_keys(experiment, response_type, keys)
+        raise OSError("index write failed")
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source_storage,
+        open_storage(tmp_path / "target", mode="w") as target_storage,
+    ):
+        source = source_storage.get_experiment_by_name("source").get_ensemble_by_name(
+            "batch_0"
+        )
+        experiment = target_storage.create_experiment(
+            experiment_config=_summary_experiment_config(), name="target"
+        )
+        with (
+            patch.object(
+                LocalExperiment,
+                "_update_response_keys",
+                update_response_keys_then_fail,
+            ),
+            pytest.raises(OSError, match="index write failed"),
+        ):
+            experiment.copy_ensemble(source)
+
+        assert not list(target_storage.ensembles)
+        assert not experiment._index.ensembles
+        assert not experiment._has_finalized_response_keys("summary")
+    assert not list((tmp_path / "target" / "ensembles").iterdir())
+
+    experiment_index = json.loads(
+        (experiment.mount_point / "index.json").read_text(encoding="utf-8")
+    )
+    assert experiment_index["ensembles"] == []
+    (summary_config,) = experiment_index["experiment"]["response_configuration"]
+    assert not summary_config["has_finalized_keys"]
+
+
+def test_that_copy_ensemble_raises_original_error_when_rollback_fails(tmp_path, caplog):
+    _create_source_batch(tmp_path / "source")
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source_storage,
+        open_storage(tmp_path / "target", mode="w") as target_storage,
+    ):
+        source = source_storage.get_experiment_by_name("source").get_ensemble_by_name(
+            "batch_0"
+        )
+        experiment = target_storage.create_experiment(
+            experiment_config=_summary_experiment_config(), name="target"
+        )
+        with (
+            patch.object(
+                LocalExperiment,
+                "_add_ensemble_id",
+                side_effect=OSError("index write failed"),
+            ),
+            patch.object(
+                LocalStorage,
+                "delete_ensemble",
+                side_effect=OSError("delete failed"),
+            ),
+            caplog.at_level(logging.ERROR),
+            pytest.raises(OSError, match="index write failed"),
+        ):
+            experiment.copy_ensemble(source)
+
+    assert "Failed to roll back copy of ensemble 'batch_0'" in caplog.text
 
 
 def test_that_copy_ensemble_gives_response_keys_of_source_after_copied_batches(

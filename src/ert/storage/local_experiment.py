@@ -327,7 +327,8 @@ class LocalExperiment(BaseMode):
         All files of the source ensemble are copied verbatim. The copy gets a
         new id and belongs to this experiment. Parameter configurations must
         match. Finalized response keys must match for response types stored in
-        the source ensemble; otherwise the copy is refused.
+        the source ensemble; otherwise the copy is refused. If copying raises
+        an error, the copy is removed and the experiment is left unchanged.
 
         Parameters
         ----------
@@ -383,11 +384,24 @@ class LocalExperiment(BaseMode):
             elif source_config.are_keys_finalized():
                 keys_to_finalize[response_type] = source_config.keys
 
+        original_index = self._index.model_copy(deep=True)
         ensemble = self._storage._copy_ensemble(self, source)
-        self._add_ensemble_id(ensemble.id)
-        for response_type, keys in keys_to_finalize.items():
-            self._update_response_keys(response_type, keys)
+        try:
+            self._add_ensemble_id(ensemble.id)
+            for response_type, keys in keys_to_finalize.items():
+                self._update_response_keys(response_type, keys)
+        except BaseException:
+            self._roll_back_copy(ensemble, original_index)
+            raise
         return ensemble
+
+    def _roll_back_copy(self, ensemble: LocalEnsemble, index: _Index) -> None:
+        try:
+            self._storage.delete_ensemble(ensemble.id)
+            self._index = index
+            self._write_ensemble_ids()
+        except Exception:
+            logger.exception("Failed to roll back copy of ensemble '%s'", ensemble.name)
 
     @require_write
     def delete_ensemble(self, ensemble: LocalEnsemble) -> None:
