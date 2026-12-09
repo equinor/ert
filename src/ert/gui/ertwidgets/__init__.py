@@ -19,7 +19,6 @@ from .search_bar import SearchBar
 from .searchbox import SearchBox
 from .stringbox import StringBox
 from .suggestor import Suggestor
-from .textbox import TextBox
 from .wait_cursor import showWaitCursorWhileWaiting, wait_cursor
 
 __all__ = [
@@ -41,7 +40,6 @@ __all__ = [
     "StringBox",
     "Suggestor",
     "TargetEnsembleModel",
-    "TextBox",
     "TextModel",
     "ValueModel",
     "showWaitCursorWhileWaiting",

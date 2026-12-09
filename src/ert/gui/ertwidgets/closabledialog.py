@@ -59,8 +59,3 @@ class ClosableDialog(QDialog):
         self.__button_layout.insertWidget(0 if align_left else 1, button)
         button.clicked.connect(listener)
         return button
-
-    def toggleButton(self, caption: str, enabled: bool) -> None:
-        button = self.findChild(QPushButton, str(caption).capitalize())
-        if button is not None:
-            button.setEnabled(enabled)
