@@ -42,9 +42,6 @@ class Tool:
     def isEnabled(self) -> bool:
         return self.__enabled
 
-    def getAction(self) -> QAction:
-        return self.__action
-
     def setVisible(self, visible: bool) -> None:
         self.__action.setVisible(visible)
 

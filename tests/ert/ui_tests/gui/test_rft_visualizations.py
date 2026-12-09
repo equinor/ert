@@ -10,7 +10,7 @@ from pytestqt.qtbot import QtBot
 
 from ert.config import ErtConfig
 from ert.config.parsing.observations_parser import ObservationType
-from ert.gui.main import GUILogHandler, _setup_main_window
+from ert.gui.main import _setup_main_window
 from ert.gui.plotting.plot_window import (
     PlotWindow,
 )
@@ -103,15 +103,12 @@ def test_that_all_rft_visualizations_are_unchanged(
 ):
     args_mock = Mock()
     open_storage(rft_config.ens_path, mode="r")
-    log_handler = GUILogHandler()
     with (
         ErtServerController.init_service(
             project=Path(rft_config.ens_path).absolute(),
         ),
     ):
-        gui = _setup_main_window(
-            rft_config, args_mock, log_handler, rft_config.ens_path
-        )
+        gui = _setup_main_window(rft_config, args_mock, rft_config.ens_path)
         qtbot.addWidget(gui)
         sample_parameters_in_gui(qtbot, gui)
         load_results_manually(qtbot, gui)

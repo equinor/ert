@@ -5,7 +5,7 @@ import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QCheckBox, QToolButton
 
-from ert.gui.main import GUILogHandler, _setup_main_window
+from ert.gui.main import _setup_main_window
 from ert.gui.plotting.plot_window import (
     PlotWindow,
 )
@@ -84,15 +84,12 @@ def test_that_plot_images_are_unchanged(
 
     # For Ert server not to hang
     open_storage(storage_config.ens_path, mode="r")
-    log_handler = GUILogHandler()
     with (
         ErtServerController.init_service(
             project=Path(storage_config.ens_path).absolute(),
         ),
     ):
-        gui = _setup_main_window(
-            storage_config, args_mock, log_handler, storage_config.ens_path
-        )
+        gui = _setup_main_window(storage_config, args_mock, storage_config.ens_path)
         qtbot.addWidget(gui)
 
         button_plot_tool = gui.findChild(QToolButton, "button_Create_plot")
@@ -156,7 +153,6 @@ def test_that_all_plotter_filter_boxes_yield_expected_filter_results(
     args_mock = Mock()
     args_mock.config = "snake_oil.ert"
 
-    log_handler = GUILogHandler()
     with (
         ErtServerController.init_service(
             project=Path(snake_oil_case_storage.ens_path).absolute(),
@@ -165,7 +161,6 @@ def test_that_all_plotter_filter_boxes_yield_expected_filter_results(
         gui = _setup_main_window(
             snake_oil_case_storage,
             args_mock,
-            log_handler,
             snake_oil_case_storage.ens_path,
         )
         qtbot.addWidget(gui)

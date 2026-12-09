@@ -1,6 +1,5 @@
 from .analysismoduleedit import AnalysisModuleEdit
 from .checklist import CheckList
-from .closabledialog import ClosableDialog
 from .copy_button import CopyButton
 from .copyablelabel import CopyableLabel
 from .ensembleselector import EnsembleSelector
@@ -25,7 +24,6 @@ __all__ = [
     "ActiveRealizationsModel",
     "AnalysisModuleEdit",
     "CheckList",
-    "ClosableDialog",
     "CopyButton",
     "CopyableLabel",
     "EnsembleSelector",

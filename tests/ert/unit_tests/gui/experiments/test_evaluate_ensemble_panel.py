@@ -9,7 +9,6 @@ from ert.gui.ertnotifier import ErtNotifier
 from ert.gui.ertwidgets import EnsembleSelector
 from ert.gui.experiments import ExperimentPanel
 from ert.gui.experiments.evaluate_ensemble_panel import EvaluateEnsemblePanel
-from ert.gui.main import GUILogHandler
 from ert.run_models.evaluate_ensemble import EvaluateEnsemble
 from tests.ert.ui_tests.gui.conftest import (
     get_child,
@@ -25,7 +24,7 @@ from .conftest import (
 def test_that_the_run_experiments_button_is_disabled(qtbot):
     args = Mock()
     args.config = "poly.ert"
-    gui, *_ = ert.gui.main._start_initial_gui_window(args, GUILogHandler())
+    gui, *_ = ert.gui.main._start_initial_gui_window(args)
     experiment_panel = get_child(gui, ExperimentPanel)
     evaluate_ensemble_panel = get_child(experiment_panel, EvaluateEnsemblePanel)
     assert not evaluate_ensemble_panel.isConfigurationValid()
@@ -38,7 +37,7 @@ def test_that_the_summary_lists_all_config_parameters_for_panels_without_paramet
 ):
     args = Mock()
     args.config = "poly.ert"
-    gui, *_ = ert.gui.main._start_initial_gui_window(args, GUILogHandler())
+    gui, *_ = ert.gui.main._start_initial_gui_window(args)
     experiment_panel = get_child(gui, ExperimentPanel)
 
     experiment_panel._experiment_type_combo.setCurrentText(

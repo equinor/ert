@@ -81,9 +81,6 @@ class ProcessJobDialog(QDialog):
     def disableCloseButton(self) -> None:
         self.close_button.setEnabled(False)
 
-    def enableCloseButton(self) -> None:
-        self.close_button.setEnabled(True)
-
     @override
     def keyPressEvent(self, a0: QKeyEvent | None) -> None:
         # disallow pressing escape to close
