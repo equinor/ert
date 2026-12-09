@@ -719,6 +719,9 @@ class RunModel(RunModelConfig, ABC):
         try:
             return await self._run_evaluator(evaluator, ensemble)
         finally:
+            if self.supports_rerunning_failed_realizations:
+                for iens in ee_ensemble.get_successful_realizations():
+                    self._completed_realizations_mask[iens] = True
             try:
                 self._persist_status_snapshot(ensemble)
             except Exception:
@@ -861,7 +864,11 @@ class RunModel(RunModelConfig, ABC):
                     progress_callback()
 
     def validate_successful_realizations_count(self) -> None:
-        successful_realizations_count = self.get_number_of_successful_realizations()
+        successful_realizations_count = (
+            self._completed_realizations_mask.count(True)
+            if self._is_rerunning_failed_realizations
+            else self.get_number_of_successful_realizations()
+        )
         min_realization_count = self.minimum_required_realizations
 
         if successful_realizations_count < min_realization_count:
