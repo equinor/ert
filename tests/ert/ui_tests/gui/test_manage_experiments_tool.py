@@ -1,7 +1,6 @@
 import shutil
 import time
 from pathlib import Path
-from unittest.mock import patch
 
 import numpy as np
 import polars as pl
@@ -11,7 +10,6 @@ from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QFrame,
-    QMessageBox,
     QPushButton,
     QTableWidget,
     QTextEdit,
@@ -55,8 +53,7 @@ def sample_parameters(config, notifier, experiment_name, ensemble_name):
     panel = SampleParametersPanel(config, notifier)
     panel._experiment_name_field.setText(experiment_name)
     panel._ensemble_name_field.setText(ensemble_name)
-    with patch.object(QMessageBox, "information"):
-        panel.run_action()
+    panel.create_task().run()
     notifier.emitErtChange()
 
 

@@ -391,10 +391,17 @@ def select_read_responses_from_runpath(
     return experiment_panel, panel
 
 
+def start_utility_action(
+    qtbot: QtBot, experiment_panel: ExperimentPanel, timeout: int = 30000
+) -> None:
+    with qtbot.waitSignal(experiment_panel.utility_action_finished, timeout=timeout):
+        qtbot.mouseClick(experiment_panel.run_button, Qt.MouseButton.LeftButton)
+
+
 def load_results_manually(qtbot, gui, ensemble_name=ENSEMBLE_NAME):
     experiment_panel, _ = select_read_responses_from_runpath(qtbot, gui, ensemble_name)
     with patch.object(QMessageBox, "information") as information:
-        qtbot.mouseClick(experiment_panel.run_button, Qt.MouseButton.LeftButton)
+        start_utility_action(qtbot, experiment_panel)
     information.assert_called_once()
     assert information.call_args.args[2] == "Successfully loaded all realizations"
 
@@ -412,7 +419,7 @@ def sample_parameters_in_gui(
     panel._experiment_name_field.setText(experiment_name)
     panel._ensemble_name_field.setText(ensemble_name)
     with patch.object(QMessageBox, "information"):
-        qtbot.mouseClick(experiment_panel.run_button, Qt.MouseButton.LeftButton)
+        start_utility_action(qtbot, experiment_panel)
 
 
 def wait_for_child[V](gui, qtbot: QtBot, typ: type[V], timeout=5000, **kwargs) -> V:
