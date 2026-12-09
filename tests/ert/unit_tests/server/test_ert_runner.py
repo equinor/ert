@@ -19,8 +19,10 @@ from ert.config.gen_kw_config import GenKwConfig
 from ert.config.parsing.config_errors import ConfigValidationError
 from ert.ensemble_evaluator import EndEvent, EvaluatorServerConfig
 from ert.plugins import ErtPluginManager, ErtRuntimePlugins, plugin
-from ert.run_models import SingleTestRun
+from ert.run_models import MultipleDataAssimilation, SingleTestRun
+from ert.run_models.evaluate_ensemble import EvaluateEnsemble
 from ert.run_models.event import RunModelStatusEvent
+from ert.run_models.manual_update import ManualUpdate
 from ert.run_models.run_model import ErtRunError, RunModel
 from ert.server.endpoints import ert_runner
 from ert.server.endpoints.experiment_runs import (
@@ -381,6 +383,103 @@ async def test_that_storage_error_on_registration_gives_http_423_with_the_reason
     assert error.value.status_code == 423
     assert error.value.detail == "Not able to acquire lock"
     assert not registry
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("requested_name", "registered_name"),
+    [("my_experiment", "my_experiment_0"), (None, "single-test-run_0")],
+)
+async def test_that_registration_appends_a_number_to_experiment_names_in_use(
+    minimum_case: ErtConfig,
+    monkeypatch: pytest.MonkeyPatch,
+    requested_name: str | None,
+    registered_name: str,
+):
+    registry: dict[str, ert_runner.ErtExperimentRunnerState] = {}
+    monkeypatch.setattr(ert_runner, "_experiments", registry)
+    with open_storage(minimum_case.ens_path, mode="w") as storage:
+        for name in ["my_experiment", "single-test-run"]:
+            storage.create_ensemble(
+                storage.create_experiment(name=name), ensemble_size=1, name="ensemble"
+            )
+    request = ert_runner.StartErtExperimentRequest(
+        config=minimum_case,
+        args=ert_runner.RunArgs.model_validate(
+            {
+                "mode": "test_run",
+                "experiment_name": requested_name,
+                "current_ensemble": "prior",
+                "active_realizations": None,
+            }
+        ),
+    )
+
+    await ert_runner.register(request, Mock())
+
+    (state,) = registry.values()
+    try:
+        assert state.run_model.experiment_name == registered_name
+    finally:
+        state.run_model._storage.close()
+
+
+def _run_model_with_experiment_name_in_use(
+    run_model_type: type[RunModel], **attributes: str | None
+) -> Mock:
+    model = Mock(spec=run_model_type, experiment_name="in_use", **attributes)
+    model._storage = Mock()
+    model._storage.get_unique_experiment_name.side_effect = lambda name: f"{name}_0"
+    return model
+
+
+@pytest.mark.parametrize(
+    ("run_model_type", "attributes", "resolved_name"),
+    [
+        pytest.param(SingleTestRun, {}, "in_use_0", id="single_test_run"),
+        pytest.param(ManualUpdate, {}, "in_use_0", id="manual_update"),
+        pytest.param(
+            MultipleDataAssimilation,
+            {"prior_ensemble_id": None},
+            "in_use_0",
+            id="es_mda",
+        ),
+        pytest.param(
+            MultipleDataAssimilation,
+            {"prior_ensemble_id": "prior-id"},
+            "in_use",
+            id="es_mda_restart",
+        ),
+        pytest.param(EvaluateEnsemble, {}, "in_use", id="evaluate_ensemble"),
+    ],
+)
+def test_that_names_in_use_are_numbered_except_for_es_mda_restart_and_evaluation(
+    run_model_type: type[RunModel],
+    attributes: dict[str, str | None],
+    resolved_name: str,
+):
+    model = _run_model_with_experiment_name_in_use(run_model_type, **attributes)
+
+    ert_runner._make_experiment_name_unique(model)
+
+    assert model.experiment_name == resolved_name
+
+
+def test_that_failed_experiment_name_resolution_closes_the_storage(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    model = _run_model_with_experiment_name_in_use(SingleTestRun)
+    model._storage.get_unique_experiment_name.side_effect = RuntimeError(
+        "Could not resolve the name"
+    )
+    monkeypatch.setattr(ert_runner, "create_model", Mock(return_value=model))
+
+    with pytest.raises(RuntimeError, match="Could not resolve the name"):
+        ert_runner._create_model_with_unique_experiment_name(
+            Mock(spec=ErtConfig), Mock(), SimpleQueue()
+        )
+
+    model._storage.close.assert_called_once_with()
 
 
 @pytest.mark.asyncio
