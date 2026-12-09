@@ -3,12 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, override
 
 from PyQt6.QtCore import QEvent, QObject, Qt
-from PyQt6.QtWidgets import (
-    QHBoxLayout,
-    QSplitter,
-    QTabWidget,
-    QWidget,
-)
+from PyQt6.QtWidgets import QHBoxLayout, QSplitter, QWidget
 
 from .rft_qc_widget import divider_color
 from .storage_info_widget import StorageInfoWidget
@@ -19,23 +14,11 @@ if TYPE_CHECKING:
     from ert.gui.ertnotifier import ErtNotifier
 
 
-class ManageExperimentsPanel(QTabWidget):
+class ManageExperimentsPanel(QWidget):
     def __init__(self, config: ErtConfig, notifier: ErtNotifier) -> None:
-        QTabWidget.__init__(self)
+        QWidget.__init__(self)
         self.ert_config = config
         self.notifier = notifier
-
-        self._add_create_new_ensemble_tab()
-
-        self.installEventFilter(self)
-
-        self.setWindowTitle("Manage experiments")
-        self.setMinimumWidth(850)
-        self.setMinimumHeight(250)
-
-    def _add_create_new_ensemble_tab(self) -> None:
-        panel = QWidget()
-        panel.setObjectName("create_new_ensemble_tab")
 
         storage_widget = StorageWidget(self.notifier)
         self._storage_info_widget = StorageInfoWidget(self.ert_config)
@@ -58,10 +41,9 @@ class ManageExperimentsPanel(QTabWidget):
             """
         )
 
-        layout = QHBoxLayout()
+        layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(splitter)
-        panel.setLayout(layout)
 
         storage_widget.onSelectExperiment.connect(
             self._storage_info_widget.setExperiment
@@ -71,7 +53,11 @@ class ManageExperimentsPanel(QTabWidget):
             self._storage_info_widget.setRealization
         )
 
-        self.addTab(panel, "Experiments Overview")
+        self.installEventFilter(self)
+
+        self.setWindowTitle("Manage experiments")
+        self.setMinimumWidth(850)
+        self.setMinimumHeight(250)
 
     @override
     def eventFilter(self, a0: QObject | None, a1: QEvent | None) -> bool:

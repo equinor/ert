@@ -597,12 +597,7 @@ def test_that_the_manage_experiments_tool_can_be_used(esmda_has_run, qtbot):
     qtbot.mouseClick(button_manage_experiments, Qt.MouseButton.LeftButton)
     experiments_panel = wait_for_child(gui, qtbot, ManageExperimentsPanel)
 
-    # Open the tab
-    experiments_panel.setCurrentIndex(0)
-    current_tab = experiments_panel.currentWidget()
-    assert current_tab.objectName() == "create_new_ensemble_tab"
-
-    storage_widget = get_child(current_tab, StorageWidget)
+    storage_widget = get_child(experiments_panel, StorageWidget)
     tree_view = get_child(storage_widget, QTreeView)
     tree_view.expandAll()
 
@@ -620,12 +615,7 @@ def test_that_the_manage_experiments_tool_can_be_used_with_clean_storage(
     qtbot.mouseClick(button_manage_experiments, Qt.MouseButton.LeftButton)
     experiments_panel = wait_for_child(gui, qtbot, ManageExperimentsPanel)
 
-    # Open the create new ensembles tab
-    experiments_panel.setCurrentIndex(0)
-    current_tab = experiments_panel.currentWidget()
-    assert current_tab.objectName() == "create_new_ensemble_tab"
-
-    storage_widget = get_child(current_tab, StorageWidget)
+    storage_widget = get_child(experiments_panel, StorageWidget)
     tree_view = get_child(storage_widget, QTreeView)
     tree_view.expandAll()
 
