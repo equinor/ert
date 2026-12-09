@@ -14,6 +14,7 @@ from ert.ensemble_evaluator import (
 )
 from ert.mode_definitions import ENSEMBLE_EXPERIMENT_MODE
 from ert.run_models import StatusEvents, create_model
+from ert.run_models.event import load_status_snapshot_event
 from ert.storage import open_storage
 
 FAIL_REALIZATION_1 = dedent(
@@ -119,3 +120,21 @@ def test_that_rerunning_failed_realizations_completes_the_original_ensemble():
         ensemble = ensembles[0]
         assert ensemble.get_realization_list_with_responses() == [0, 1, 2]
         assert ensemble.load_parameters("COEFFS").drop_nulls().height == 3
+
+
+@pytest.mark.slow
+@pytest.mark.usefixtures("copy_poly_case")
+def test_that_stored_run_status_keeps_realizations_from_before_the_rerun():
+    config, _ = _rerun_failed_realization_of_ensemble_experiment()
+
+    with open_storage(config.ens_path) as storage:
+        ensemble = next(storage.ensembles)
+        stored_status = load_status_snapshot_event(
+            ensemble.experiment.status_snapshot_path(ensemble.iteration)
+        )
+
+    assert stored_status is not None
+    assert {
+        realization: details["status"]
+        for realization, details in stored_status.snapshot.reals.items()
+    } == {"0": "Finished", "1": "Finished", "2": "Finished"}
