@@ -86,12 +86,14 @@ from ert.workflow_runner import (
 
 from ._create_runpath import create_runpath
 from .event import (
+    CorruptStatusSnapshotError,
     EndEvent,
     FullSnapshotEvent,
     SnapshotUpdateEvent,
     StartEvent,
     StatusEvents,
     WorkflowEvent,
+    load_status_snapshot_event,
 )
 
 if TYPE_CHECKING:
@@ -124,6 +126,30 @@ class TooFewRealizationsSucceeded(ErtRunError):
 def delete_runpath(runpath: str) -> None:
     if Path(runpath).exists():
         shutil.rmtree(runpath)
+
+
+def _with_realizations_of_earlier_attempts(
+    snapshot: EnsembleSnapshot, ensemble: Ensemble
+) -> EnsembleSnapshot:
+    try:
+        earlier_attempts = load_status_snapshot_event(
+            ensemble.experiment.status_snapshot_path(ensemble.iteration)
+        )
+    except CorruptStatusSnapshotError:
+        return snapshot
+    if (
+        earlier_attempts is None
+        or earlier_attempts.snapshot is None
+        or earlier_attempts.ensemble_id != ensemble.id
+    ):
+        return snapshot
+    return EnsembleSnapshot.from_nested_dict(
+        {
+            **snapshot.to_dict(),
+            "reals": earlier_attempts.snapshot.to_dict().get("reals", {})
+            | snapshot.to_dict().get("reals", {}),
+        }
+    )
 
 
 class _LogAggregration(logging.Handler):
@@ -681,6 +707,8 @@ class RunModel(RunModelConfig, ABC):
         snapshot = self._iter_snapshot.get(iteration)
         if snapshot is None:
             return
+        if self._is_rerunning_failed_realizations:
+            snapshot = _with_realizations_of_earlier_attempts(snapshot, ensemble)
         event = FullSnapshotEvent(
             iteration_label=f"Running forecast for iteration: {iteration}",
             total_iterations=self._total_iterations,
