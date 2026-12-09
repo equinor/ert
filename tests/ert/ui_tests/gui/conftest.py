@@ -15,7 +15,6 @@ from PyQt6.QtWidgets import (
     QApplication,
     QComboBox,
     QMessageBox,
-    QPushButton,
     QToolButton,
     QWidget,
 )
@@ -23,15 +22,18 @@ from pytestqt.qtbot import QtBot
 
 from ert.base_model_context import use_runtime_plugins
 from ert.config import ErtConfig
-from ert.gui.ertwidgets import ClosableDialog, EnsembleSelector
+from ert.gui.ertwidgets import EnsembleSelector
 from ert.gui.experiments import ExperimentPanel, RunDialog
+from ert.gui.experiments.read_responses_from_runpath_panel import (
+    ReadResponsesFromRunpath,
+    ReadResponsesFromRunpathPanel,
+)
 from ert.gui.experiments.sample_parameters_panel import (
     SampleParameters,
     SampleParametersPanel,
 )
 from ert.gui.experiments.view import RealizationWidget
 from ert.gui.main import ErtMainWindow, _setup_main_window, add_gui_log_handler
-from ert.gui.tools.load_results.load_results_panel import LoadResultsPanel
 from ert.plugins import get_site_plugins
 from ert.run_models import EnsembleExperiment, MultipleDataAssimilation
 from ert.services import ErtServerController, SharedClient
@@ -375,33 +377,29 @@ def active_realizations_fixture() -> Mock:
     return active_reals
 
 
+def select_read_responses_from_runpath(
+    qtbot, gui, ensemble_name
+) -> tuple[ExperimentPanel, ReadResponsesFromRunpathPanel]:
+    button = gui.findChild(QToolButton, "button_Start_experiment")
+    qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
+    experiment_panel = get_child(gui, ExperimentPanel)
+    get_child(experiment_panel, QComboBox, name="experiment_type").setCurrentText(
+        ReadResponsesFromRunpath.display_name()
+    )
+    panel = get_child(experiment_panel, ReadResponsesFromRunpathPanel)
+    ensemble_selector = get_child(panel, EnsembleSelector)
+    index = ensemble_selector.findText(ensemble_name, Qt.MatchFlag.MatchContains)
+    assert index != -1
+    ensemble_selector.setCurrentIndex(index)
+    return experiment_panel, panel
+
+
 def load_results_manually(qtbot, gui, ensemble_name=ENSEMBLE_NAME):
-    def handle_load_results_dialog():
-        dialog = wait_for_child(gui, qtbot, ClosableDialog)
-        panel = get_child(dialog, LoadResultsPanel)
-
-        ensemble_selector = get_child(panel, EnsembleSelector)
-        index = ensemble_selector.findText(ensemble_name, Qt.MatchFlag.MatchContains)
-        assert index != -1
-        ensemble_selector.setCurrentIndex(index)
-
-        # click on "Load"
-        load_button = get_child(panel.parent(), QPushButton, name="Load")
-
-        # Verify that the messagebox is the success kind
-        def handle_popup_dialog():
-            messagebox = QApplication.activeModalWidget()
-            assert isinstance(messagebox, QMessageBox)
-            assert messagebox.text() == "Successfully loaded all realizations"
-            ok_button = messagebox.button(QMessageBox.StandardButton.Ok)
-            qtbot.mouseClick(ok_button, Qt.MouseButton.LeftButton)
-
-        QTimer.singleShot(2000, handle_popup_dialog)
-        qtbot.mouseClick(load_button, Qt.MouseButton.LeftButton)
-        dialog.close()
-
-    QTimer.singleShot(1000, handle_load_results_dialog)
-    gui.load_results_tool.trigger()
+    experiment_panel, _ = select_read_responses_from_runpath(qtbot, gui, ensemble_name)
+    with patch.object(QMessageBox, "information") as information:
+        qtbot.mouseClick(experiment_panel.run_button, Qt.MouseButton.LeftButton)
+    information.assert_called_once()
+    assert information.call_args.args[2] == "Successfully loaded all realizations"
 
 
 def sample_parameters_in_gui(

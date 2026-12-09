@@ -33,7 +33,6 @@ from ert.gui.ertnotifier import ErtNotifier
 from ert.gui.find_ert_info import find_ert_info
 from ert.gui.plotting.plot_window import PlotWindow
 from ert.gui.tools.event_viewer import EventViewerTool, GUILogHandler
-from ert.gui.tools.load_results import LoadResultsTool
 from ert.gui.tools.manage_experiments import ManageExperimentsPanel
 from ert.gui.tools.plugins import PluginHandler, PluginsTool
 from ert.gui.tools.workflows import WorkflowsTool
@@ -363,10 +362,6 @@ class ErtMainWindow(QMainWindow):
         self.workflows_tool = WorkflowsTool(self.ert_config, self.notifier)
         self.workflows_tool.setParent(self)
         tools_menu.addAction(self.workflows_tool.getAction())
-
-        self.load_results_tool = LoadResultsTool(self.ert_config, self.notifier)
-        self.load_results_tool.setParent(self)
-        tools_menu.addAction(self.load_results_tool.getAction())
 
     @override
     def closeEvent(self, closeEvent: QCloseEvent | None) -> None:

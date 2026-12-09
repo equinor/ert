@@ -1,0 +1,175 @@
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+from typing import TYPE_CHECKING, override
+
+from PyQt6.QtCore import pyqtSlot as Slot
+from PyQt6.QtWidgets import QLabel, QMessageBox, QWidget
+
+from ert.config import WarningInfo
+from ert.gui.ertwidgets import (
+    ActiveRealizationsModel,
+    EnsembleSelector,
+    StringBox,
+    Suggestor,
+    TextModel,
+    wait_cursor,
+)
+from ert.run_models.run_model import captured_logs
+from ert.storage.local_ensemble import load_parameters_and_responses_from_runpath
+from ert.validation import RangeStringArgument, StringDefinition
+from ert.validation.active_range import ActiveRange
+
+from ._panel_utils import create_number_of_realizations_container
+from .experiment_config_panel import UtilityAction, UtilityActionPanel
+
+if TYPE_CHECKING:
+    from ert.config import ErtConfig
+    from ert.gui.ertnotifier import ErtNotifier
+    from ert.storage import Ensemble
+
+logger = logging.getLogger(__name__)
+
+
+class ReadResponsesFromRunpath(UtilityAction):
+    @classmethod
+    @override
+    def name(cls) -> str:
+        return "Read responses from runpath"
+
+    @classmethod
+    @override
+    def description(cls) -> str:
+        return "Load parameters and responses from runpath → existing ensemble"
+
+
+class ReadResponsesFromRunpathPanel(UtilityActionPanel):
+    def __init__(self, config: ErtConfig, notifier: ErtNotifier) -> None:
+        super().__init__(ReadResponsesFromRunpath)
+        self._config = config
+        self._notifier = notifier
+        self.setObjectName("Read_responses_from_runpath_panel")
+
+        self._resolved_runpath = str(
+            Path(config.runpath_config.runpath_format_string).resolve()
+        )
+
+        self._ensemble_selector = EnsembleSelector(notifier)
+        self._ensemble_selector.setObjectName("read_responses_ensemble_selector")
+        self.options_layout.addRow("Load into ensemble:", self._ensemble_selector)
+
+        self._experiment_name_label = QLabel()
+        self._experiment_name_label.setObjectName("read_responses_experiment_name")
+
+        self._runpath_field = StringBox(TextModel(self._current_runpath()))
+        self._runpath_field.setValidator(StringDefinition(required=["<IENS>"]))
+        self._runpath_field.validateString()
+        self._runpath_field.setObjectName("read_responses_runpath")
+
+        self._num_realizations = config.runpath_config.num_realizations
+        number_of_realizations_container, _ = create_number_of_realizations_container(
+            self._num_realizations
+        )
+        self._active_realizations_field = StringBox(
+            ActiveRealizationsModel(self._num_realizations),  # type: ignore
+        )
+        self._active_realizations_field.setValidator(
+            RangeStringArgument(self._num_realizations)
+        )
+        self.add_common_settings(
+            self._runpath_field,
+            number_of_realizations_container,
+            self._active_realizations_field,
+            experiment_name=self._experiment_name_label,
+        )
+        self.build_layout()
+
+        for field in (self._active_realizations_field, self._runpath_field):
+            field.getValidationSupport().validationChanged.connect(
+                self.experiment_configuration_changed
+            )
+        self._ensemble_selector.ensemble_populated.connect(self._ensemble_changed)
+        self._ensemble_selector.ensemble_selected.connect(self._ensemble_changed)
+        self._ensemble_changed()
+
+    @override
+    @Slot(QWidget)
+    def experimentTypeChanged(self, w: QWidget) -> None:
+        if isinstance(w, ReadResponsesFromRunpathPanel):
+            self._ensemble_changed()
+
+    def _ensemble_changed(self) -> None:
+        ensemble = self._ensemble_selector.selected_ensemble
+        self._experiment_name_label.setText(
+            ensemble.experiment.name if ensemble else ""
+        )
+        self._runpath_field.setText(self._current_runpath())
+        self.experiment_configuration_changed.emit()
+
+    def _current_runpath(self) -> str:
+        runpath = self._resolved_runpath
+        if ensemble := self._ensemble_selector.selected_ensemble:
+            runpath = runpath.replace("<ERTCASE>", ensemble.name)
+            runpath = runpath.replace("<ERT-CASE>", ensemble.name)
+        return runpath.replace("<ITER>", "0")
+
+    @override
+    def get_selected_ensemble(self) -> Ensemble | None:
+        return self._ensemble_selector.selected_ensemble
+
+    @override
+    def isConfigurationValid(self) -> bool:
+        return (
+            self._ensemble_selector.selected_ensemble is not None
+            and self._active_realizations_field.isValid()
+            and self._runpath_field.isValid()
+        )
+
+    @override
+    def run_action(self) -> None:
+        logger.info("Gui utility: Read responses from runpath was used")
+        ensemble = self._ensemble_selector.selected_ensemble
+        assert ensemble is not None
+        active_realizations = [
+            iens
+            for iens, active in enumerate(
+                ActiveRange(
+                    rangestring=self._active_realizations_field.get_text,
+                    length=self._num_realizations,
+                ).mask
+            )
+            if active
+        ]
+        messages: list[str] = []
+        with (
+            wait_cursor(),
+            captured_logs(messages),
+            self._notifier.write_storage() as write_storage,
+        ):
+            loaded = load_parameters_and_responses_from_runpath(
+                runpath_format=self._runpath_field.get_text,
+                ensemble=write_storage.get_ensemble(ensemble.id),
+                active_realizations=active_realizations,
+            )
+
+        if loaded == len(active_realizations):
+            QMessageBox.information(
+                self, "Success", "Successfully loaded all realizations"
+            )
+        else:
+            txt = (
+                f"Loaded {loaded} of {len(active_realizations)} realization(s)\n"
+                + "\n".join(messages)
+            )
+            Suggestor(
+                errors=[],
+                warnings=[WarningInfo(message=txt)],
+                deprecations=[],
+                continue_action=None,
+                widget_info=(
+                    '<p style="font-size: 28px;">Reading responses failed!</p>'
+                    '<p style="font-size: 16px;">These errors were detected:</p>'
+                ),
+                parent=self,
+            ).show()

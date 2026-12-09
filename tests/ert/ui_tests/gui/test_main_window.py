@@ -72,7 +72,7 @@ from .conftest import (
     wait_for_child,
 )
 
-NUMBER_OF_PANELS = 11
+NUMBER_OF_PANELS = 12
 UTILITIES_HEADER_INDEX = 9
 
 

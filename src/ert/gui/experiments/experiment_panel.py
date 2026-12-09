@@ -45,6 +45,7 @@ from .experiment_config_panel import (
 )
 from .manual_update_panel import ManualUpdatePanel
 from .multiple_data_assimilation_panel import MultipleDataAssimilationPanel
+from .read_responses_from_runpath_panel import ReadResponsesFromRunpathPanel
 from .run_dialog import RunDialog
 from .sample_parameters_panel import SampleParametersPanel
 from .single_test_run_panel import SingleTestRunPanel
@@ -261,6 +262,9 @@ class ExperimentPanel(QWidget):
             disabled_reason=UPDATE_DISABLED_REASON,
         )
         self.addExperimentConfigPanel(SampleParametersPanel(config, notifier), True)
+        self.addExperimentConfigPanel(
+            ReadResponsesFromRunpathPanel(config, notifier), True
+        )
 
         self.configuration_summary = SummaryPanel(config)
         layout.addWidget(self.configuration_summary, 1)

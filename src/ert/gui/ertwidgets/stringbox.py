@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import QLineEdit
 from .validationsupport import ValidationSupport
 
 if TYPE_CHECKING:
-    from ert.validation import ArgumentDefinition
+    from ert.validation import ArgumentDefinition, StringDefinition
 
     from .models import TextModel
 
@@ -29,7 +29,7 @@ class StringBox(QLineEdit):
         QLineEdit.__init__(self)
         self.setMinimumWidth(minimum_width)
         self._validation = ValidationSupport(self)
-        self._validator: ArgumentDefinition | None = None
+        self._validator: ArgumentDefinition | StringDefinition | None = None
         self._model = model
         self._enable_validation = True
 
@@ -92,7 +92,7 @@ class StringBox(QLineEdit):
         return self._model
 
     @override
-    def setValidator(self, validator: ArgumentDefinition) -> None:  # type: ignore
+    def setValidator(self, validator: ArgumentDefinition | StringDefinition) -> None:  # type: ignore
         self._validator = validator
 
     def getValidationSupport(self) -> ValidationSupport:
