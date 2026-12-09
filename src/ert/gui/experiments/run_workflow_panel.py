@@ -3,58 +3,72 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Iterable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtCore import pyqtSignal as Signal
 from PyQt6.QtGui import QMovie
 from PyQt6.QtWidgets import (
     QComboBox,
-    QFormLayout,
     QHBoxLayout,
     QLabel,
     QMessageBox,
-    QPushButton,
     QWidget,
 )
 
 from _ert.threading import ErtThread
 from ert.gui.ertwidgets import EnsembleSelector
-from ert.gui.tools.workflows.workflow_dialog import WorkflowDialog
 from ert.runpaths import Runpaths
 from ert.workflow_runner import WorkflowJobStatus, WorkflowRunner
+
+from .experiment_config_panel import UtilityAction, UtilityActionPanel
+from .workflow_dialog import WorkflowDialog
 
 logger = logging.getLogger(__name__)
 if TYPE_CHECKING:
     from ert.config import ErtConfig
     from ert.gui.ertnotifier import ErtNotifier
+    from ert.storage import Ensemble
 
 
-class RunWorkflowWidget(QWidget):
+class RunWorkflow(UtilityAction):
+    @classmethod
+    @override
+    def name(cls) -> str:
+        return "Run workflow"
+
+    @classmethod
+    @override
+    def description(cls) -> str:
+        return "Run a loaded workflow on an ensemble"
+
+
+class RunWorkflowPanel(UtilityActionPanel):
     workflowSucceeded = Signal(list)
     workflowFailed = Signal()
     workflowKilled = Signal()
 
     def __init__(self, config: ErtConfig, notifier: ErtNotifier) -> None:
+        super().__init__(RunWorkflow)
         self.config = config
-        self.storage = notifier.storage
         self.notifier = notifier
-        QWidget.__init__(self)
-
-        layout = QFormLayout()
+        self.setObjectName("Run_workflow_panel")
 
         self._workflow_combo = QComboBox()
-        sorted_items = sorted(config.workflows.keys(), key=str.lower)
-        self._workflow_combo.addItems(sorted_items)
-
-        layout.addRow("Workflow", self._workflow_combo)
+        self._workflow_combo.setObjectName("workflow_combo")
+        workflow_names = sorted(config.workflows.keys(), key=str.lower)
+        self._workflow_combo.addItems(workflow_names)
+        self.options_layout.addRow("Workflow:", self._workflow_combo)
 
         self.source_ensemble_selector = EnsembleSelector(notifier)
-        layout.addRow("Ensemble", self.source_ensemble_selector)
-
-        self.setLayout(layout)
-
-        self.run_button: QPushButton | None = None
+        self.options_layout.addRow("Ensemble:", self.source_ensemble_selector)
+        self.build_layout(accordions=False)
+        self.source_ensemble_selector.ensemble_populated.connect(
+            self.experiment_configuration_changed
+        )
+        self.source_ensemble_selector.ensemble_selected.connect(
+            self.experiment_configuration_changed
+        )
 
         self._running_workflow_dialog: WorkflowDialog | None = None
 
@@ -107,8 +121,17 @@ class RunWorkflowWidget(QWidget):
         index = self._workflow_combo.currentIndex()
         return sorted(self.config.workflows.keys(), key=str.lower)[index]
 
-    def startWorkflow(self) -> None:
-        logger.info("Gui utility: Run Workflow tool was used")
+    @override
+    def get_selected_ensemble(self) -> Ensemble | None:
+        return self.source_ensemble_selector.selected_ensemble
+
+    @override
+    def isConfigurationValid(self) -> bool:
+        return self._workflow_combo.count() > 0
+
+    @override
+    def run_action(self) -> None:
+        logger.info("Gui utility: Run workflow was used")
         dialog = WorkflowDialog("Running workflow", self.createSpinWidget(), self)
         dialog.closeButtonPressed.connect(self.cancelWorkflow)
         self._running_workflow_dialog = dialog
@@ -127,7 +150,7 @@ class RunWorkflowWidget(QWidget):
             workflow=workflow,
             fixtures={
                 "ensemble": ensemble,
-                "storage": self.storage,
+                "storage": self.notifier.storage,
                 "random_seed": self.config.random_seed,
                 "reports_dir": str(
                     self.config.analysis_config.log_path
@@ -183,6 +206,7 @@ class RunWorkflowWidget(QWidget):
         if self._running_workflow_dialog is not None:
             self._running_workflow_dialog.accept()
             self._running_workflow_dialog = None
+        self.notifier.emitErtChange()
 
     def workflowFinishedWithFail(self) -> None:
         workflow_name = self.getCurrentWorkflowName()
@@ -195,8 +219,10 @@ class RunWorkflowWidget(QWidget):
         if self._running_workflow_dialog is not None:
             self._running_workflow_dialog.reject()
             self._running_workflow_dialog = None
+        self.notifier.emitErtChange()
 
     def workflowStoppedByUser(self) -> None:
         if self._running_workflow_dialog is not None:
             self._running_workflow_dialog.reject()
             self._running_workflow_dialog = None
+        self.notifier.emitErtChange()
