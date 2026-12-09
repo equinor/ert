@@ -69,6 +69,7 @@ from .conftest import (
     load_results_manually,
     open_gui_with_config,
     sample_parameters_in_gui,
+    start_utility_action,
     wait_for_child,
 )
 
@@ -647,8 +648,7 @@ def test_that_sample_parameters_creates_an_experiment_with_sampled_parameters(
     panel._ensemble_name_field.setText("prior")
     panel._active_realizations_field.setText("0-2")
 
-    run_button = get_child(experiment_panel, QWidget, name="run_experiment")
-    qtbot.mouseClick(run_button, Qt.MouseButton.LeftButton)
+    start_utility_action(qtbot, experiment_panel)
 
     assert information_messages == [
         "Sampled parameters for 3 realization(s) into sampled : prior"

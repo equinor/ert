@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from collections import OrderedDict
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, override
@@ -19,10 +20,11 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from ert.config import parameter_config
+from _ert.threading import ErtThread
+from ert.config import ErrorInfo, WarningInfo, parameter_config
 from ert.ensemble_evaluator import EvaluatorServerConfig
 from ert.gui.ertnotifier import ErtNotifier
-from ert.gui.ertwidgets import ErtSummary, wait_cursor
+from ert.gui.ertwidgets import ErtSummary, Suggestor, wait_cursor
 from ert.gui.ertwidgets.card import Card
 from ert.gui.ertwidgets.chip import DataSource
 from ert.gui.ertwidgets.models.ertsummary import count_observations
@@ -42,6 +44,7 @@ from .experiment_config_panel import (
     ExperimentConfigPanel,
     UtilityAction,
     UtilityActionPanel,
+    UtilityActionResult,
 )
 from .manual_update_panel import ManualUpdatePanel
 from .multiple_data_assimilation_panel import MultipleDataAssimilationPanel
@@ -50,9 +53,12 @@ from .run_dialog import RunDialog
 from .run_workflow_panel import RunWorkflowPanel
 from .sample_parameters_panel import SampleParametersPanel
 from .single_test_run_panel import SingleTestRunPanel
+from .utility_action_dialog import UtilityActionDialog
 
 if TYPE_CHECKING:
     from ert.config import ErtConfig
+
+logger = logging.getLogger(__name__)
 
 EXPERIMENT_IS_MANUAL_UPDATE_MESSAGE = "Execute selected"
 UPDATE_DISABLED_REASON = (
@@ -126,6 +132,8 @@ class _CurrentPageStack(QWidget):
 class ExperimentPanel(QWidget):
     experiment_type_changed = Signal(ExperimentConfigPanel)
     experiment_started = Signal(RunDialog)
+    utility_action_finished = Signal()
+    _utility_task_done = Signal(object)
 
     def __init__(
         self,
@@ -156,6 +164,8 @@ class ExperimentPanel(QWidget):
         )
 
         self._experiment_done: bool = True
+        self._utility_action_dialog: UtilityActionDialog | None = None
+        self._utility_task_done.connect(self._on_utility_task_done)
         self.run_button = _RunButton()
         self.run_button.setFixedHeight(36)
         self.run_button.setObjectName("run_experiment")
@@ -412,8 +422,7 @@ class ExperimentPanel(QWidget):
     def run_experiment(self) -> None:
         panel = self._experiment_widgets[self.get_current_experiment_type()]
         if isinstance(panel, UtilityActionPanel):
-            panel.run_action()
-            self._notifier.emitErtChange()
+            self._run_utility_action(panel)
             return
 
         args = self.get_experiment_arguments()
@@ -530,6 +539,58 @@ class ExperimentPanel(QWidget):
             self.toggleExperimentType()
 
         self._dialog.experiment_done.connect(simulation_done_handler)
+
+    def _run_utility_action(self, panel: UtilityActionPanel) -> None:
+        name = panel.get_experiment_type().display_name()
+        task = panel.create_task()
+
+        def run_task() -> None:
+            try:
+                result = task.run()
+            except Exception as err:
+                logger.exception(f"{name} failed")
+                result = UtilityActionResult(
+                    title=f"{name} failed", message="", errors=[str(err)]
+                )
+            self._utility_task_done.emit(result)
+
+        self._experiment_done = False
+        self.run_button.setEnabled(False)
+        self._utility_action_dialog = UtilityActionDialog(
+            name, task.description, task.cancel, self
+        )
+        ErtThread(
+            name="ert_gui_utility_action",
+            target=run_task,
+            daemon=True,
+            should_raise=False,
+        ).start()
+        self._utility_action_dialog.show()
+
+    def _on_utility_task_done(self, result: UtilityActionResult | None) -> None:
+        assert self._utility_action_dialog is not None
+        self._utility_action_dialog.accept()
+        self._utility_action_dialog = None
+        self._experiment_done = True
+        self.validationStatusChanged()
+        self._notifier.emitErtChange()
+        if result is not None:
+            self._show_utility_action_result(result)
+        self.utility_action_finished.emit()
+
+    def _show_utility_action_result(self, result: UtilityActionResult) -> None:
+        if not result.errors and not result.warnings:
+            QMessageBox.information(self, result.title, result.message)
+            return
+        Suggestor(
+            errors=[ErrorInfo(error) for error in result.errors],
+            warnings=[WarningInfo(warning) for warning in result.warnings],
+            widget_info=(
+                f'<p style="font-size: 28px;">{result.title}</p>'
+                f'<p style="font-size: 16px;">{result.message}</p>'
+            ),
+            parent=self,
+        ).show()
 
     def toggleExperimentType(self) -> None:
         current_model = self.get_current_experiment_type()

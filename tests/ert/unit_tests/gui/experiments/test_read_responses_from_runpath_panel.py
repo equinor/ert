@@ -1,7 +1,6 @@
 from unittest.mock import Mock, patch
 
 import pytest
-from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QMessageBox
 
 import ert.gui
@@ -18,7 +17,7 @@ from ert.gui.experiments.sample_parameters_panel import (
     SampleParameters,
     SampleParametersPanel,
 )
-from tests.ert.ui_tests.gui.conftest import get_child
+from tests.ert.ui_tests.gui.conftest import get_child, start_utility_action
 
 
 @pytest.fixture
@@ -34,7 +33,7 @@ def poly_gui_with_ensemble(qtbot, copy_poly_case):
     sample_panel = get_child(experiment_panel, SampleParametersPanel)
     sample_panel._ensemble_name_field.setText("my_ensemble")
     with patch.object(QMessageBox, "information"):
-        qtbot.mouseClick(experiment_panel.run_button, Qt.MouseButton.LeftButton)
+        start_utility_action(qtbot, experiment_panel)
     return gui
 
 
@@ -74,7 +73,7 @@ def test_that_read_responses_from_runpath_loads_from_the_edited_runpath(
         ) as load,
         patch.object(QMessageBox, "information") as information,
     ):
-        qtbot.mouseClick(experiment_panel.run_button, Qt.MouseButton.LeftButton)
+        start_utility_action(qtbot, experiment_panel)
 
     assert load.call_args.kwargs["runpath_format"] == "my_runpath/realization-<IENS>"
     assert load.call_args.kwargs["active_realizations"] == [0, 1, 2]
@@ -84,9 +83,9 @@ def test_that_read_responses_from_runpath_loads_from_the_edited_runpath(
 
 @pytest.mark.parametrize("loaded", [0, 1])
 def test_that_a_warning_is_shown_when_not_all_realizations_are_read_from_runpath(
-    poly_gui_with_ensemble, loaded
+    qtbot, poly_gui_with_ensemble, loaded
 ):
-    _, panel = select_read_responses(poly_gui_with_ensemble)
+    experiment_panel, _ = select_read_responses(poly_gui_with_ensemble)
     with (
         patch(
             "ert.gui.experiments.read_responses_from_runpath_panel."
@@ -96,7 +95,7 @@ def test_that_a_warning_is_shown_when_not_all_realizations_are_read_from_runpath
         patch.object(QMessageBox, "information") as information,
         patch.object(Suggestor, "show") as show_suggestor,
     ):
-        panel.run_action()
+        start_utility_action(qtbot, experiment_panel)
 
     show_suggestor.assert_called_once()
     information.assert_not_called()

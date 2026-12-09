@@ -5,24 +5,27 @@ from pathlib import Path
 from typing import TYPE_CHECKING, override
 
 from PyQt6.QtCore import pyqtSlot as Slot
-from PyQt6.QtWidgets import QLabel, QMessageBox, QWidget
+from PyQt6.QtWidgets import QLabel, QWidget
 
-from ert.config import WarningInfo
 from ert.gui.ertwidgets import (
     ActiveRealizationsModel,
     EnsembleSelector,
     StringBox,
-    Suggestor,
     TextModel,
-    wait_cursor,
 )
 from ert.run_models.run_model import captured_logs
+from ert.storage import open_storage
 from ert.storage.local_ensemble import load_parameters_and_responses_from_runpath
 from ert.validation import RangeStringArgument, StringDefinition
 from ert.validation.active_range import ActiveRange
 
 from ._panel_utils import create_number_of_realizations_container
-from .experiment_config_panel import UtilityAction, UtilityActionPanel
+from .experiment_config_panel import (
+    UtilityAction,
+    UtilityActionPanel,
+    UtilityActionResult,
+    UtilityTask,
+)
 
 if TYPE_CHECKING:
     from ert.config import ErtConfig
@@ -127,10 +130,13 @@ class ReadResponsesFromRunpathPanel(UtilityActionPanel):
         )
 
     @override
-    def run_action(self) -> None:
+    def create_task(self) -> UtilityTask:
         logger.info("Gui utility: Read responses from runpath was used")
         ensemble = self._ensemble_selector.selected_ensemble
         assert ensemble is not None
+        ensemble_id = ensemble.id
+        storage_path = self._notifier.storage.path
+        runpath = self._runpath_field.get_text
         active_realizations = [
             iens
             for iens, active in enumerate(
@@ -141,35 +147,33 @@ class ReadResponsesFromRunpathPanel(UtilityActionPanel):
             )
             if active
         ]
-        messages: list[str] = []
-        with (
-            wait_cursor(),
-            captured_logs(messages),
-            self._notifier.write_storage() as write_storage,
-        ):
-            loaded = load_parameters_and_responses_from_runpath(
-                runpath_format=self._runpath_field.get_text,
-                ensemble=write_storage.get_ensemble(ensemble.id),
-                active_realizations=active_realizations,
-            )
 
-        if loaded == len(active_realizations):
-            QMessageBox.information(
-                self, "Success", "Successfully loaded all realizations"
-            )
-        else:
+        def read_responses() -> UtilityActionResult:
+            messages: list[str] = []
+            with (
+                captured_logs(messages),
+                open_storage(storage_path, mode="w") as storage,
+            ):
+                loaded = load_parameters_and_responses_from_runpath(
+                    runpath_format=runpath,
+                    ensemble=storage.get_ensemble(ensemble_id),
+                    active_realizations=active_realizations,
+                )
+
+            if loaded == len(active_realizations):
+                return UtilityActionResult(
+                    title="Success", message="Successfully loaded all realizations"
+                )
             txt = (
                 f"Loaded {loaded} of {len(active_realizations)} realization(s)\n"
                 + "\n".join(messages)
             )
-            Suggestor(
-                errors=[],
-                warnings=[WarningInfo(message=txt)],
-                deprecations=[],
-                continue_action=None,
-                widget_info=(
-                    '<p style="font-size: 28px;">Reading responses failed!</p>'
-                    '<p style="font-size: 16px;">These errors were detected:</p>'
-                ),
-                parent=self,
-            ).show()
+            return UtilityActionResult(
+                title="Reading responses failed!",
+                message="These errors were detected:",
+                warnings=[txt],
+            )
+
+        return UtilityTask(
+            description=f"Reading responses from {runpath}", run=read_responses
+        )

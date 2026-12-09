@@ -4,16 +4,11 @@ import logging
 from typing import TYPE_CHECKING, override
 
 from PyQt6.QtCore import pyqtSlot as Slot
-from PyQt6.QtWidgets import QMessageBox, QWidget
+from PyQt6.QtWidgets import QWidget
 
-from ert.config import ErrorInfo
-from ert.gui.ertwidgets import (
-    StringBox,
-    Suggestor,
-    TextModel,
-    wait_cursor,
-)
+from ert.gui.ertwidgets import StringBox, TextModel
 from ert.sample_prior import sample_prior
+from ert.storage import open_storage
 from ert.storage.local_experiment import ExperimentConfig, ExperimentType
 from ert.validation import ProperNameArgument
 from ert.validation.active_range import ActiveRange
@@ -25,7 +20,12 @@ from ._panel_utils import (
     create_number_of_realizations_container,
     create_runpath_label,
 )
-from .experiment_config_panel import UtilityAction, UtilityActionPanel
+from .experiment_config_panel import (
+    UtilityAction,
+    UtilityActionPanel,
+    UtilityActionResult,
+    UtilityTask,
+)
 
 if TYPE_CHECKING:
     from ert.config import ErtConfig
@@ -139,8 +139,10 @@ class SampleParametersPanel(UtilityActionPanel):
         )
 
     @override
-    def run_action(self) -> None:
+    def create_task(self) -> UtilityTask:
         logger.info("Gui utility: Sample parameters was used")
+        config = self._config
+        storage_path = self._notifier.storage.path
         experiment_name = self._experiment_name_field.get_text
         ensemble_name = self._ensemble_name_field.get_text
         active_realizations = [
@@ -148,45 +150,50 @@ class SampleParametersPanel(UtilityActionPanel):
             for iens, active in enumerate(
                 ActiveRange(
                     rangestring=self._active_realizations_field.get_text,
-                    length=len(self._config.active_realizations),
+                    length=len(config.active_realizations),
                 ).mask
             )
             if active
         ]
-        design_matrix = self._config.analysis_config.design_matrix
-        try:
-            with wait_cursor(), self._notifier.write_storage() as storage:
-                ensemble = storage.create_experiment(
-                    experiment_config=_manually_sampled_experiment_config(self._config),
-                    name=experiment_name,
-                ).create_ensemble(
-                    name=ensemble_name,
-                    ensemble_size=self._config.ensemble_size,
-                )
-                sample_prior(
-                    ensemble=ensemble,
-                    active_realizations=active_realizations,
-                    random_seed=self._config.random_seed,
-                    num_realizations=self._config.runpath_config.num_realizations,
-                    design_matrix_df=(
-                        design_matrix.design_matrix_df if design_matrix else None
-                    ),
-                )
-        except OSError as err:
-            logger.error(str(err))
-            Suggestor(
-                errors=[ErrorInfo(str(err))],
-                widget_info=(
-                    '<p style="font-size: 28px;">'
-                    "Error writing to storage, parameters not sampled</p>"
-                ),
-                parent=self,
-            ).show()
-            return
+        design_matrix = config.analysis_config.design_matrix
 
-        QMessageBox.information(
-            self,
-            "Parameters sampled",
-            f"Sampled parameters for {len(active_realizations)} realization(s) "
-            f"into {experiment_name} : {ensemble_name}",
+        def sample() -> UtilityActionResult:
+            try:
+                with open_storage(storage_path, mode="w") as storage:
+                    ensemble = storage.create_experiment(
+                        experiment_config=_manually_sampled_experiment_config(config),
+                        name=experiment_name,
+                    ).create_ensemble(
+                        name=ensemble_name,
+                        ensemble_size=config.ensemble_size,
+                    )
+                    sample_prior(
+                        ensemble=ensemble,
+                        active_realizations=active_realizations,
+                        random_seed=config.random_seed,
+                        num_realizations=config.runpath_config.num_realizations,
+                        design_matrix_df=(
+                            design_matrix.design_matrix_df if design_matrix else None
+                        ),
+                    )
+            except OSError as err:
+                logger.error(str(err))
+                return UtilityActionResult(
+                    title="Error writing to storage, parameters not sampled",
+                    message="",
+                    errors=[str(err)],
+                )
+            return UtilityActionResult(
+                title="Parameters sampled",
+                message=(
+                    f"Sampled parameters for {len(active_realizations)} "
+                    f"realization(s) into {experiment_name} : {ensemble_name}"
+                ),
+            )
+
+        return UtilityTask(
+            description=(
+                f"Sampling parameters into {experiment_name} : {ensemble_name}"
+            ),
+            run=sample,
         )
