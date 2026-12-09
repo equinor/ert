@@ -14,6 +14,11 @@ class InitialEnsembleRunModel(RunModel, InitialEnsembleRunModelConfig):
         evaluator_server_config: EvaluatorServerConfig,
         ensemble_storage: LocalEnsemble,
     ) -> LocalEnsemble:
+        self._sample_prior(ensemble_storage)
+        self._evaluate_ensemble(evaluator_server_config, ensemble_storage)
+        return ensemble_storage
+
+    def _sample_prior(self, ensemble_storage: LocalEnsemble) -> None:
         sample_prior(
             ensemble_storage,
             np.where(self.active_realizations)[0],
@@ -25,6 +30,11 @@ class InitialEnsembleRunModel(RunModel, InitialEnsembleRunModelConfig):
             else None,
         )
 
+    def _evaluate_ensemble(
+        self,
+        evaluator_server_config: EvaluatorServerConfig,
+        ensemble_storage: LocalEnsemble,
+    ) -> None:
         prior_args = create_run_arguments(
             self._runpaths,
             np.array(self.active_realizations, dtype=bool),
@@ -35,4 +45,3 @@ class InitialEnsembleRunModel(RunModel, InitialEnsembleRunModelConfig):
             ensemble_storage,
             evaluator_server_config,
         )
-        return ensemble_storage

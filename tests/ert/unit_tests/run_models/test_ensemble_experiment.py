@@ -14,6 +14,7 @@ from ert.ensemble_evaluator import (
 )
 from ert.mode_definitions import ENSEMBLE_EXPERIMENT_MODE
 from ert.run_models import StatusEvents, create_model
+from ert.storage import open_storage
 
 FAIL_REALIZATION_1 = dedent(
     """\
@@ -105,3 +106,16 @@ def test_that_rerunning_only_failed_realizations_meets_min_realizations():
     end_event = rerun_events[-1]
     assert isinstance(end_event, EndEvent)
     assert not end_event.failed, end_event.msg
+
+
+@pytest.mark.slow
+@pytest.mark.usefixtures("copy_poly_case")
+def test_that_rerunning_failed_realizations_completes_the_original_ensemble():
+    config, _ = _rerun_failed_realization_of_ensemble_experiment()
+
+    with open_storage(config.ens_path) as storage:
+        ensembles = list(storage.ensembles)
+        assert len(ensembles) == 1
+        ensemble = ensembles[0]
+        assert ensemble.get_realization_list_with_responses() == [0, 1, 2]
+        assert ensemble.load_parameters("COEFFS").drop_nulls().height == 3
