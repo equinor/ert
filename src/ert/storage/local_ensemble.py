@@ -5,6 +5,7 @@ import contextlib
 import io
 import logging
 import shutil
+import stat
 import time
 from collections import Counter
 from collections.abc import Iterable
@@ -251,8 +252,10 @@ class LocalEnsemble(BaseMode):
         experiment_id: UUID,
     ) -> LocalEnsemble:
         staging_path = storage._swap_path / str(uuid)
+        staging_path.mkdir()
         try:
-            shutil.copytree(self.mount_point, staging_path)
+            shutil.copytree(self.mount_point, staging_path, dirs_exist_ok=True)
+            self._make_directories_writable(staging_path)
             index = _Index.model_validate_json(
                 (staging_path / "index.json").read_text(encoding="utf-8")
             ).model_copy(update={"id": uuid, "experiment_id": experiment_id})
@@ -263,9 +266,17 @@ class LocalEnsemble(BaseMode):
             path.parent.mkdir(parents=True, exist_ok=True)
             staging_path.rename(path)
         finally:
-            shutil.rmtree(staging_path, ignore_errors=True)
+            if staging_path.exists():
+                self._make_directories_writable(staging_path)
+                shutil.rmtree(staging_path)
 
         return LocalEnsemble(storage, path, Mode.WRITE)
+
+    @staticmethod
+    def _make_directories_writable(path: Path) -> None:
+        for directory in (path, *path.rglob("*")):
+            if directory.is_dir() and not directory.is_symlink():
+                directory.chmod(directory.stat().st_mode | stat.S_IWUSR | stat.S_IXUSR)
 
     @property
     def mount_point(self) -> Path:

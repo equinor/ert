@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from textwrap import dedent
 from unittest.mock import MagicMock, PropertyMock, patch
+from uuid import uuid4
 
 import hypothesis.strategies as st
 import numpy as np
@@ -904,6 +905,73 @@ def test_that_storage_copy_rejects_experiment_from_another_storage(tmp_path):
             target_storage._copy_ensemble(source_experiment, source)
 
         assert not list(target_storage.ensembles)
+
+
+def test_that_copy_ensemble_makes_read_only_source_directories_writable(tmp_path):
+    _create_source_batch(tmp_path / "source")
+    source_path = next((tmp_path / "source" / "ensembles").iterdir())
+    source_directories = [
+        path for path in [source_path, *source_path.rglob("*")] if path.is_dir()
+    ]
+    original_modes = {path: path.stat().st_mode for path in source_directories}
+    for path in source_directories:
+        path.chmod(path.stat().st_mode & ~stat.S_IWUSR)
+
+    try:
+        with (
+            open_storage(tmp_path / "source", mode="r") as source_storage,
+            open_storage(tmp_path / "target", mode="w") as target_storage,
+        ):
+            source = source_storage.get_experiment_by_name(
+                "source"
+            ).get_ensemble_by_name("batch_0")
+            experiment = target_storage.create_experiment(
+                experiment_config=_summary_experiment_config(), name="target"
+            )
+            copy = experiment.copy_ensemble(source)
+
+            for directory in (copy.mount_point, *copy.mount_point.rglob("*")):
+                if directory.is_dir():
+                    assert directory.stat().st_mode & stat.S_IWUSR
+            copy.save_response("summary", summary_response(), 1)
+    finally:
+        for path, mode in original_modes.items():
+            path.chmod(mode)
+
+
+def test_that_copy_ensemble_leaves_existing_staging_directory_untouched(tmp_path):
+    _create_source_batch(tmp_path / "source")
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source_storage,
+        open_storage(tmp_path / "target", mode="w") as target_storage,
+    ):
+        source = source_storage.get_experiment_by_name("source").get_ensemble_by_name(
+            "batch_0"
+        )
+        experiment = target_storage.create_experiment(
+            experiment_config=_summary_experiment_config(), name="target"
+        )
+        copy_id = uuid4()
+        staging_path = target_storage._swap_path / str(copy_id)
+        staging_path.mkdir()
+        marker = staging_path / "marker"
+        marker.write_text("existing", encoding="utf-8")
+        staging_path.chmod(0o555)
+
+        try:
+            with (
+                patch("ert.storage.local_storage.uuid4", return_value=copy_id),
+                pytest.raises(FileExistsError),
+            ):
+                experiment.copy_ensemble(source)
+
+            assert staging_path.is_dir()
+            assert marker.read_text(encoding="utf-8") == "existing"
+            assert stat.S_IMODE(staging_path.stat().st_mode) == 0o555
+        finally:
+            if staging_path.exists():
+                staging_path.chmod(0o755)
 
 
 def test_that_copy_ensemble_gives_response_keys_of_source_after_copied_batches(
