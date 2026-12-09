@@ -42,7 +42,6 @@ class EvaluateEnsemble(RunModel, EvaluateEnsembleConfig):
         rerun_failed_realizations: bool = False,
     ) -> None:
         self.log_at_startup()
-        self._is_rerunning_failed_realizations = rerun_failed_realizations
         ensemble = self._storage.get_ensemble(UUID(self.ensemble_id))
         self.set_env_key("_ERT_EXPERIMENT_ID", str(ensemble.experiment.id))
         self.set_env_key("_ERT_ENSEMBLE_ID", str(ensemble.id))

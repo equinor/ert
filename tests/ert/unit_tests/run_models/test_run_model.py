@@ -703,6 +703,24 @@ def test_progress_calculations(
     assert math.isclose(progress, expected_result, abs_tol=0.1)
 
 
+@pytest.mark.parametrize("iteration", [0, 1])
+def test_that_rerun_progress_includes_realizations_finished_before_the_rerun(
+    iteration, use_tmpdir
+):
+    brm = create_run_model(
+        start_iteration=iteration,
+        _total_iterations=iteration + 1,
+        active_realizations=[True, True, True],
+    )
+    brm._is_rerunning_failed_realizations = True
+    brm.active_realizations = [False, True, False]
+    brm._iter_snapshot[iteration] = EnsembleSnapshot.from_nested_dict(
+        {"reals": {"1": {"status": "Running"}}}
+    )
+
+    assert brm.calculate_current_progress() == pytest.approx(2 / 3)
+
+
 @pytest.mark.parametrize(
     ("active_mask", "expected"),
     [

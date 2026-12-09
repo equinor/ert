@@ -426,6 +426,7 @@ class RunModel(RunModelConfig, ABC):
                         f"Run model {self.name()} does not support "
                         f"restart/rerun of failed simulations."
                     )
+                self._is_rerunning_failed_realizations = rerun_failed_realizations
 
                 if rerun_failed_realizations or not self._storage.can_write:
                     self._storage = open_storage(self.storage_path, mode="w")
@@ -580,7 +581,12 @@ class RunModel(RunModelConfig, ABC):
                 for real_id, real in all_realizations.items()
             ].count(True)
 
-            if self._total_iterations != 1:
+            if self._is_rerunning_failed_realizations:
+                done_realizations += (
+                    self._get_number_of_finished_realizations_from_reruns()
+                )
+                current_progress = float(done_realizations) / float(total_initial)
+            elif self._total_iterations != 1:
                 start_iter = min(self._iter_snapshot)
 
                 completed_realizations = 0
