@@ -391,7 +391,7 @@ class LocalExperiment(BaseMode):
                 f"Cannot delete ensemble '{ensemble.name}' because it does not "
                 f"belong to experiment '{self.name}'"
             )
-        self._storage.delete_ensemble(ensemble)
+        self._storage.delete_ensemble(ensemble.id)
         self._index.ensembles = [
             ensemble_id
             for ensemble_id in self._index.ensembles

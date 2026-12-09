@@ -645,31 +645,34 @@ class LocalStorage(BaseMode):
         return ens
 
     @require_write
-    def delete_ensemble(self, ensemble: LocalEnsemble) -> None:
+    def delete_ensemble(self, ensemble_id: UUID) -> None:
         """
         Deletes an ensemble, including all of its data, from the storage.
 
         Parameters
         ----------
-        ensemble : LocalEnsemble
-            The ensemble to delete.
+        ensemble_id : UUID
+            The ID of the ensemble to delete.
 
         Raises
         ------
+        KeyError
+            If the ensemble ID is not in this storage.
         ValueError
             If the ensemble is the prior of another ensemble.
         """
 
-        if any(other.parent == ensemble.id for other in self.ensembles):
+        ensemble = self.get_ensemble(ensemble_id)
+        if any(other.parent == ensemble_id for other in self.ensembles):
             raise ValueError(
                 f"Cannot delete ensemble '{ensemble.name}' because it is the "
                 "prior of another ensemble"
             )
 
-        staging_path = self._swap_path / str(ensemble.id)
+        staging_path = self._swap_path / str(ensemble_id)
         self._swap_path.mkdir(parents=True, exist_ok=True)
         ensemble.mount_point.rename(staging_path)
-        self._ensembles.pop(ensemble.id, None)
+        del self._ensembles[ensemble_id]
         shutil.rmtree(staging_path, ignore_errors=True)
 
     @require_write

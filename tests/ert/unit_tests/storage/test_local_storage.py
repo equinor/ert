@@ -923,6 +923,21 @@ def test_that_delete_ensemble_refuses_ensemble_of_another_experiment(tmp_path):
         assert [e.id for e in other.ensembles] == [ensemble.id]
 
 
+def test_that_delete_ensemble_refuses_an_id_from_another_storage(tmp_path):
+    with open_storage(tmp_path / "source", mode="w") as source:
+        experiment = source.create_experiment()
+        ensemble_id = experiment.create_ensemble(ensemble_size=1, name="batch").id
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source,
+        open_storage(tmp_path / "target", mode="w") as target,
+    ):
+        ensemble = source.get_ensemble(ensemble_id)
+        with pytest.raises(KeyError, match=str(ensemble_id)):
+            target.delete_ensemble(ensemble.id)
+        assert ensemble.mount_point.is_dir()
+
+
 def test_that_delete_ensemble_refuses_ensemble_that_is_a_prior(tmp_path):
     with open_storage(tmp_path / "storage", mode="w") as storage:
         experiment = storage.create_experiment(name="experiment")
