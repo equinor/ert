@@ -1,6 +1,7 @@
 import shutil
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import polars as pl
@@ -10,6 +11,7 @@ from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QFrame,
+    QMessageBox,
     QPushButton,
     QTableWidget,
     QTextEdit,
@@ -23,6 +25,7 @@ from ert.analysis.event import (
 )
 from ert.config import ErtConfig, SummaryConfig
 from ert.gui.ertnotifier import ErtNotifier
+from ert.gui.experiments.sample_parameters_panel import SampleParametersPanel
 from ert.gui.experiments.view.update import ReportLogTable, UpdateLogTable
 from ert.gui.tools.manage_experiments import ManageExperimentsPanel
 from ert.gui.tools.manage_experiments.ensemble_widget import (
@@ -47,10 +50,17 @@ from tests.ert.ui_tests.cli.analysis.test_adaptive_localization import (
 )
 from tests.ert.unit_tests.gui.experiments.conftest import make_workflow_event
 
-from .conftest import add_experiment_in_manage_experiment_dialog
+
+def sample_parameters(config, notifier, experiment_name, ensemble_name):
+    panel = SampleParametersPanel(config, notifier)
+    panel._experiment_name_field.setText(experiment_name)
+    panel._ensemble_name_field.setText(ensemble_name)
+    with patch.object(QMessageBox, "information"):
+        panel.run_action()
+    notifier.emitErtChange()
 
 
-def test_design_matrix_in_manage_experiments_panel(
+def test_that_sample_parameters_uses_design_matrix_values(
     copy_poly_case_with_design_matrix, qtbot, use_tmpdir
 ):
     num_realizations = 10
@@ -67,43 +77,20 @@ def test_design_matrix_in_manage_experiments_panel(
     assert config.ensemble_config.parameter_configuration == []
     assert config.analysis_config.design_matrix is not None
 
-    with notifier.write_storage() as storage:
-        storage.create_experiment(
-            experiment_config={
-                "parameter_configuration": [
-                    pc.model_dump(mode="json")
-                    for pc in (
-                        config.analysis_config.design_matrix.parameter_configurations
-                    )
-                ],
-                "response_configuration": [
-                    rc.model_dump(mode="json")
-                    for rc in config.ensemble_config.response_configuration
-                ],
-            },
-            name="my-experiment",
-        ).create_ensemble(
-            ensemble_size=config.runpath_config.num_realizations,
-            name="my-design",
-        )
+    sample_parameters(config, notifier, "my-experiment", "my-design")
 
-    # Notifier storage is persistent, read-storage is not,
-    # hence we get the ensemble from the read storage
-    ensemble = notifier.storage.get_experiment_by_name(
-        "my-experiment"
-    ).get_ensemble_by_name("my-design")
+    experiment = notifier.storage.get_experiment_by_name("my-experiment")
+    assert {p.name for p in experiment.parameter_configuration.values()} == {
+        "a",
+        "b",
+        "c",
+    }
     assert all(
-        RealizationStorageState.UNDEFINED in s for s in ensemble.get_ensemble_state()
+        p.group_name == "DESIGN_MATRIX"
+        for p in experiment.parameter_configuration.values()
     )
-
-    tool = ManageExperimentsPanel(
-        config, notifier, config.runpath_config.num_realizations
-    )
-    qtbot.mouseClick(
-        tool.findChild(QPushButton, name="initialize_from_scratch_button"),
-        Qt.MouseButton.LeftButton,
-    )
-    assert (
+    ensemble = experiment.get_ensemble_by_name("my-design")
+    assert all(
         RealizationStorageState.PARAMETERS_LOADED in s
         for s in ensemble.get_ensemble_state()
     )
@@ -113,76 +100,30 @@ def test_design_matrix_in_manage_experiments_panel(
     np.testing.assert_array_equal(params["b"].to_list(), np.ones(num_realizations))
     np.testing.assert_array_equal(params["c"].to_list(), 2 * np.ones(num_realizations))
 
-    add_experiment_in_manage_experiment_dialog(
-        qtbot, tool, experiment_name="my-experiment-2", ensemble_name="my-design-2"
-    )
-
-    experiments = list(notifier.storage.experiments)
-    assert len(experiments) == 2
-
-    # The write-storage writes the experiments,
-    # and the read-storage refreshes itself.
-    # There is no guarantee that the experiment UUIDs are in order-of-creation
-    # hence, we do not assert the order here
-    assert {e.name for e in experiments} == {"my-experiment", "my-experiment-2"}
-    exp2 = notifier.storage.get_experiment_by_name("my-experiment-2")
-    ensemble = exp2.get_ensemble_by_name("my-design-2")
-    for param in exp2.parameter_configuration.values():
-        assert param.group_name == "DESIGN_MATRIX"
-    assert {p.name for p in exp2.parameter_configuration.values()} == {"a", "b", "c"}
-    assert all(
-        RealizationStorageState.UNDEFINED in s for s in ensemble.get_ensemble_state()
-    )
-
 
 @pytest.mark.usefixtures("copy_poly_case")
-def test_init_prior(qtbot):
+def test_that_sample_parameters_samples_prior_from_random_seed(qtbot):
     config = ErtConfig.from_file("poly.ert")
     config.random_seed = 1234
     notifier = ErtNotifier()
     notifier.set_storage(config.ens_path)
 
-    with notifier.write_storage() as storage:
-        ensemble = storage.create_experiment(
-            experiment_config={
-                "parameter_configuration": [
-                    pc.model_dump(mode="json")
-                    for pc in config.ensemble_config.parameter_configuration
-                ],
-                "response_configuration": [
-                    rc.model_dump(mode="json")
-                    for rc in config.ensemble_config.response_configuration
-                ],
-            },
-            name="my-experiment",
-        ).create_ensemble(
-            ensemble_size=config.runpath_config.num_realizations,
-            name="prior",
-        )
+    sample_parameters(config, notifier, "my-experiment", "prior")
 
-        assert all(
-            RealizationStorageState.UNDEFINED in s
-            for s in ensemble.get_ensemble_state()
-        )
-
-    tool = ManageExperimentsPanel(
-        config, notifier, config.runpath_config.num_realizations
-    )
-    qtbot.mouseClick(
-        tool.findChild(QPushButton, name="initialize_from_scratch_button"),
-        Qt.MouseButton.LeftButton,
-    )
-    assert (
+    ensemble = notifier.storage.get_experiment_by_name(
+        "my-experiment"
+    ).get_ensemble_by_name("prior")
+    assert all(
         RealizationStorageState.PARAMETERS_LOADED in s
-        for s in notifier.current_ensemble.get_ensemble_state()
+        for s in ensemble.get_ensemble_state()
     )
-    assert notifier.current_ensemble.load_parameters_numpy(
+    assert ensemble.load_parameters_numpy(
         "COEFFS", np.arange(ensemble.ensemble_size)
     ).mean() == pytest.approx(0.0458710649708845)
 
 
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_init_updates_the_info_tab(qtbot):
+def test_that_info_tab_shows_storage_state_of_sampled_ensemble(qtbot):
     config = ErtConfig.from_file("poly.ert")
     notifier = ErtNotifier()
     notifier.set_storage(config.ens_path)
@@ -209,9 +150,7 @@ def test_that_init_updates_the_info_tab(qtbot):
             ensemble_size=config.runpath_config.num_realizations, name="default"
         )
 
-    tool = ManageExperimentsPanel(
-        config, notifier, config.runpath_config.num_realizations
-    )
+    tool = ManageExperimentsPanel(config, notifier)
 
     html_edit = tool.findChild(QTextEdit, name="ensemble_state_text")
     assert not html_edit.toPlainText()
@@ -231,15 +170,13 @@ def test_that_init_updates_the_info_tab(qtbot):
     assert "UNDEFINED" in html_edit.toPlainText()
     assert "RealizationStorageState.UNDEFINED" not in html_edit.toPlainText()
 
-    # Change to the "initialize from scratch" tab
-    tool.setCurrentIndex(1)
-    qtbot.mouseClick(
-        tool.findChild(QPushButton, name="initialize_from_scratch_button"),
-        Qt.MouseButton.LeftButton,
+    sample_parameters(config, notifier, "sampled", "prior")
+    storage_widget._tree_view.expandAll()
+    _select_ensemble_named(
+        storage_widget,
+        _find_root_row_by_name(storage_widget._tree_view.model(), "sampled"),
+        "prior",
     )
-
-    # Change back to first tab
-    tool.setCurrentIndex(0)
     ensemble_widget._current_tab_changed(1)
     assert "PARAMETERS_LOADED" in html_edit.toPlainText()
     assert "RealizationStorageState.PARAMETERS_LOADED" not in html_edit.toPlainText()
@@ -269,9 +206,7 @@ def test_experiment_view(
     notifier = ErtNotifier()
     notifier.set_storage(str(storage.path))
 
-    tool = ManageExperimentsPanel(
-        config, notifier, config.runpath_config.num_realizations
-    )
+    tool = ManageExperimentsPanel(config, notifier)
 
     # select the experiment
     storage_widget = tool.findChild(StorageWidget)
@@ -301,9 +236,7 @@ def test_ensemble_view(
     notifier = ErtNotifier()
     notifier.set_storage(str(storage.path))
 
-    tool = ManageExperimentsPanel(
-        config, notifier, config.runpath_config.num_realizations
-    )
+    tool = ManageExperimentsPanel(config, notifier)
 
     # select the ensemble
     storage_widget = tool.findChild(StorageWidget)
@@ -442,9 +375,7 @@ ANALYSIS_SET_VAR OBSERVATIONS AUTO_SCALE POLY_OBS1_*
     with open_storage(config.ens_path, mode="r") as storage:
         notifier.set_storage(str(storage.path))
 
-        tool = ManageExperimentsPanel(
-            config, notifier, config.runpath_config.num_realizations
-        )
+        tool = ManageExperimentsPanel(config, notifier)
 
         assert storage.get_ensemble(prior_ens_id).name
 
@@ -519,9 +450,7 @@ def test_ensemble_observations_view_on_empty_ensemble(qtbot):
             name="test", ensemble_size=config.runpath_config.num_realizations
         )
 
-    tool = ManageExperimentsPanel(
-        config, notifier, config.runpath_config.num_realizations
-    )
+    tool = ManageExperimentsPanel(config, notifier)
 
     # select the ensemble
     storage_widget = tool.findChild(StorageWidget)
@@ -571,7 +500,7 @@ def observations_of_ensemble_without_responses(
             }
         ).create_ensemble(name="default", ensemble_size=1)
 
-    tool = ManageExperimentsPanel(config, notifier, 1)
+    tool = ManageExperimentsPanel(config, notifier)
     qtbot.addWidget(tool)
     storage_widget = tool.findChild(StorageWidget)
     storage_widget._tree_view.expandAll()
@@ -652,9 +581,7 @@ def test_realization_view(
     notifier = ErtNotifier()
     notifier.set_storage(str(storage.path))
 
-    tool = ManageExperimentsPanel(
-        config, notifier, config.runpath_config.num_realizations
-    )
+    tool = ManageExperimentsPanel(config, notifier)
 
     # select the realization
     storage_widget = tool.findChild(StorageWidget)
@@ -706,9 +633,7 @@ def test_that_parameters_pane_is_populated_correctly(
     notifier = ErtNotifier()
     notifier.set_storage(str(storage.path))
 
-    tool = ManageExperimentsPanel(
-        config, notifier, config.runpath_config.num_realizations
-    )
+    tool = ManageExperimentsPanel(config, notifier)
 
     storage_widget = tool.findChild(StorageWidget)
     storage_widget._tree_view.expandAll()
@@ -766,9 +691,7 @@ def test_that_sub_tab_persists_when_switching_ensembles(qtbot):
             ensemble_size=config.runpath_config.num_realizations, name="posterior"
         )
 
-    tool = ManageExperimentsPanel(
-        config, notifier, config.runpath_config.num_realizations
-    )
+    tool = ManageExperimentsPanel(config, notifier)
 
     storage_widget = tool.findChild(StorageWidget)
     storage_widget._tree_view.expandAll()
@@ -857,9 +780,7 @@ def test_that_update_tab_shows_incoming_update_on_posterior_ensemble(
                 )
             )
 
-    tool = ManageExperimentsPanel(
-        config, notifier, config.runpath_config.num_realizations
-    )
+    tool = ManageExperimentsPanel(config, notifier)
     qtbot.addWidget(tool)
     tool.show()
 
@@ -941,9 +862,7 @@ def test_that_switching_posterior_ensembles_shows_their_own_updates(qtbot, seque
             if sequential:
                 prior = posterior
 
-    tool = ManageExperimentsPanel(
-        config, notifier, config.runpath_config.num_realizations
-    )
+    tool = ManageExperimentsPanel(config, notifier)
     qtbot.addWidget(tool)
     tool.show()
 
@@ -1001,9 +920,7 @@ def test_that_export_parameters_button_opens_the_export_dialog(
     notifier = ErtNotifier()
     notifier.set_storage(str(storage.path))
 
-    tool = ManageExperimentsPanel(
-        config, notifier, config.runpath_config.num_realizations
-    )
+    tool = ManageExperimentsPanel(config, notifier)
 
     storage_widget = tool.findChild(StorageWidget)
     storage_widget._tree_view.expandAll()
@@ -1069,9 +986,7 @@ def test_that_storage_widget_sorts_by_name_and_created(qtbot):
             name="b-ens", ensemble_size=config.runpath_config.num_realizations
         )
 
-    tool = ManageExperimentsPanel(
-        config, notifier, config.runpath_config.num_realizations
-    )
+    tool = ManageExperimentsPanel(config, notifier)
     storage_widget = tool.findChild(StorageWidget)
     assert storage_widget is not None
 
@@ -1106,9 +1021,7 @@ def test_that_workflows_tab_shows_output_stored_for_experiment_when_tab_is_resel
     notifier = ErtNotifier()
     notifier.set_storage(str(storage.path))
 
-    tool = ManageExperimentsPanel(
-        config, notifier, config.runpath_config.num_realizations
-    )
+    tool = ManageExperimentsPanel(config, notifier)
     qtbot.addWidget(tool)
 
     storage_widget = tool.findChild(StorageWidget)
