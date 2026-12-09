@@ -7,7 +7,8 @@ The process begins with parameterization of the model. After that, the next step
 prior, i.e., how are the responses of the ensemble compared with the observations. If the prior response is not able
 to cover the observations, there might be a problem with the parameterization.
 
-To evaluate this we can first create a new experiment, and sample the prior:
+To evaluate this we can first create a new experiment, and sample the prior by selecting
+`Sample parameters` in the experiment type dropdown and pressing `Start`:
 
 .. image:: fig/sample_prior.gif
 

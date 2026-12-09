@@ -38,10 +38,15 @@ from .ensemble_experiment_panel import EnsembleExperimentPanel
 from .ensemble_information_filter_panel import EnsembleInformationFilterPanel
 from .ensemble_smoother_panel import EnsembleSmootherPanel
 from .evaluate_ensemble_panel import EvaluateEnsemblePanel
-from .experiment_config_panel import ExperimentConfigPanel
+from .experiment_config_panel import (
+    ExperimentConfigPanel,
+    UtilityAction,
+    UtilityActionPanel,
+)
 from .manual_update_panel import ManualUpdatePanel
 from .multiple_data_assimilation_panel import MultipleDataAssimilationPanel
 from .run_dialog import RunDialog
+from .sample_parameters_panel import SampleParametersPanel
 from .single_test_run_panel import SingleTestRunPanel
 
 if TYPE_CHECKING:
@@ -172,9 +177,9 @@ class ExperimentPanel(QWidget):
 
         layout.addWidget(self._experiment_stack)
 
-        self._experiment_widgets: dict[type[RunModel], ExperimentConfigPanel] = (
-            OrderedDict()
-        )
+        self._experiment_widgets: dict[
+            type[RunModel | UtilityAction], ExperimentConfigPanel
+        ] = OrderedDict()
         analysis_config = config.analysis_config
         self.addExperimentConfigPanel(
             SingleTestRunPanel(
@@ -255,6 +260,7 @@ class ExperimentPanel(QWidget):
             has_observation_declarations and has_updatable_parameters,
             disabled_reason=UPDATE_DISABLED_REASON,
         )
+        self.addExperimentConfigPanel(SampleParametersPanel(config, notifier), True)
 
         self.configuration_summary = SummaryPanel(config)
         layout.addWidget(self.configuration_summary, 1)
@@ -394,6 +400,12 @@ class ExperimentPanel(QWidget):
         return True
 
     def run_experiment(self) -> None:
+        panel = self._experiment_widgets[self.get_current_experiment_type()]
+        if isinstance(panel, UtilityActionPanel):
+            panel.run_action()
+            self._notifier.emitErtChange()
+            return
+
         args = self.get_experiment_arguments()
         client = self._ert_client
         try:
