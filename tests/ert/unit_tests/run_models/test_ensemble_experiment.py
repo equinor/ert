@@ -7,6 +7,7 @@ import pytest
 
 from ert.config import ErtConfig
 from ert.ensemble_evaluator import (
+    EndEvent,
     EvaluatorServerConfig,
     FullSnapshotEvent,
     SnapshotUpdateEvent,
@@ -82,3 +83,25 @@ def test_that_rerun_progress_includes_realizations_finished_in_the_first_run():
     ][-1]
     assert final_progress.realization_count == 3
     assert final_progress.status_count == {"Finished": 3}
+
+
+@pytest.mark.slow
+@pytest.mark.usefixtures("copy_poly_case")
+def test_that_rerunning_only_failed_realizations_meets_min_realizations():
+    poly_config = Path("poly.ert")
+    poly_config.write_text(
+        poly_config.read_text(encoding="utf-8").replace(
+            "MIN_REALIZATIONS 1", "MIN_REALIZATIONS 3"
+        ),
+        encoding="utf-8",
+    )
+
+    _, rerun_events = _rerun_failed_realization_of_ensemble_experiment()
+
+    rerun_snapshot = next(
+        event.snapshot for event in rerun_events if isinstance(event, FullSnapshotEvent)
+    )
+    assert set(rerun_snapshot.reals) == {"1"}
+    end_event = rerun_events[-1]
+    assert isinstance(end_event, EndEvent)
+    assert not end_event.failed, end_event.msg
