@@ -242,44 +242,17 @@ class LocalEnsemble(BaseMode):
 
         return cls(storage, path, Mode.WRITE)
 
-    @classmethod
-    def create_copy(
-        cls,
+    def _copy_to(
+        self,
         storage: LocalStorage,
         path: Path,
         uuid: UUID,
         *,
-        source: LocalEnsemble,
         experiment_id: UUID,
     ) -> LocalEnsemble:
-        """
-        Create a copy of an ensemble in local storage.
-
-        All files of the source ensemble are copied verbatim, except that the
-        copy gets a new identifier and belongs to the given experiment.
-
-        Parameters
-        ----------
-        storage : LocalStorage
-            Local storage instance.
-        path : Path
-            File system path for the ensemble data of the copy.
-        uuid : UUID
-            Unique identifier for the copy.
-        source : LocalEnsemble
-            The ensemble to copy, possibly from another storage.
-        experiment_id : UUID
-            Identifier of the experiment that the copy belongs to.
-
-        Returns
-        -------
-        local_ensemble : LocalEnsemble
-            Instance of the copied ensemble.
-        """
-
         staging_path = storage._swap_path / str(uuid)
         try:
-            shutil.copytree(source.mount_point, staging_path)
+            shutil.copytree(self.mount_point, staging_path)
             index = _Index.model_validate_json(
                 (staging_path / "index.json").read_text(encoding="utf-8")
             ).model_copy(update={"id": uuid, "experiment_id": experiment_id})
@@ -292,7 +265,7 @@ class LocalEnsemble(BaseMode):
         finally:
             shutil.rmtree(staging_path, ignore_errors=True)
 
-        return cls(storage, path, Mode.WRITE)
+        return LocalEnsemble(storage, path, Mode.WRITE)
 
     @property
     def mount_point(self) -> Path:

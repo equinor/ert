@@ -16,6 +16,7 @@ from hypothesis import given
 
 from ert.config import (
     BreakthroughConfig,
+    GenKwConfig,
     SummaryConfig,
 )
 from ert.config._observations import (
@@ -825,6 +826,84 @@ def test_that_interrupted_copy_ensemble_leaves_no_ensemble_behind(tmp_path):
     with open_storage(tmp_path / "target", mode="r") as target_storage:
         assert not list(target_storage.ensembles)
     assert not any(path.is_dir() for path in (tmp_path / "target" / "swp").iterdir())
+
+
+def test_that_copy_ensemble_rejects_different_finalized_response_keys(tmp_path):
+    _create_source_batch(tmp_path / "source")
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source_storage,
+        open_storage(tmp_path / "target", mode="w") as target_storage,
+    ):
+        source = source_storage.get_experiment_by_name("source").get_ensemble_by_name(
+            "batch_0"
+        )
+        experiment = target_storage.create_experiment(
+            experiment_config=_summary_experiment_config(), name="target"
+        )
+        target_batch = experiment.create_ensemble(
+            ensemble_size=1, iteration=0, name="batch_0"
+        )
+        target_batch.save_response("summary", summary_response(key="FOPT"), 0)
+
+        with pytest.raises(ValueError, match="finalized response keys differ"):
+            experiment.copy_ensemble(source)
+
+        assert [ensemble.name for ensemble in experiment.ensembles] == ["batch_0"]
+
+
+def test_that_copy_ensemble_rejects_different_parameter_configuration(tmp_path):
+    source_parameter = GenKwConfig(
+        name="PARAM",
+        distribution={"name": "normal", "mean": 0, "std": 1},
+    ).model_dump(mode="json")
+    target_parameter = GenKwConfig(
+        name="PARAM",
+        distribution={"name": "normal", "mean": 1, "std": 1},
+    ).model_dump(mode="json")
+
+    with open_storage(tmp_path / "source", mode="w") as storage:
+        source_experiment = storage.create_experiment(
+            experiment_config={"parameter_configuration": [source_parameter]},
+            name="source",
+        )
+        source_experiment.create_ensemble(ensemble_size=1, name="batch_0")
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source_storage,
+        open_storage(tmp_path / "target", mode="w") as target_storage,
+    ):
+        source = source_storage.get_experiment_by_name("source").get_ensemble_by_name(
+            "batch_0"
+        )
+        experiment = target_storage.create_experiment(
+            experiment_config={"parameter_configuration": [target_parameter]},
+            name="target",
+        )
+
+        with pytest.raises(ValueError, match="parameter configurations differ"):
+            experiment.copy_ensemble(source)
+
+        assert not list(experiment.ensembles)
+
+
+def test_that_storage_copy_rejects_experiment_from_another_storage(tmp_path):
+    with open_storage(tmp_path / "source", mode="w") as storage:
+        source_experiment = storage.create_experiment(name="source")
+        source_experiment.create_ensemble(ensemble_size=1, name="batch_0")
+
+    with (
+        open_storage(tmp_path / "source", mode="r") as source_storage,
+        open_storage(tmp_path / "target", mode="w") as target_storage,
+    ):
+        source_experiment = source_storage.get_experiment_by_name("source")
+        source = source_experiment.get_ensemble_by_name("batch_0")
+        target_storage.create_experiment(name="target")
+
+        with pytest.raises(ValueError, match="does not belong to this storage"):
+            target_storage._copy_ensemble(source_experiment, source)
+
+        assert not list(target_storage.ensembles)
 
 
 def test_that_copy_ensemble_gives_response_keys_of_source_after_copied_batches(

@@ -325,9 +325,9 @@ class LocalExperiment(BaseMode):
         Requires ERT to be in write mode.
 
         All files of the source ensemble are copied verbatim. The copy gets a
-        new id and belongs to this experiment. Response keys that are not yet
-        finalized in this experiment are finalized with the keys of the source
-        experiment, if the source ensemble contains data of that response type.
+        new id and belongs to this experiment. Parameter configurations must
+        match. Finalized response keys must match for response types stored in
+        the source ensemble; otherwise the copy is refused.
 
         Parameters
         ----------
@@ -345,24 +345,45 @@ class LocalExperiment(BaseMode):
             If a response type of the source experiment does not exist in this
             experiment.
         ValueError
-            If the source ensemble has a prior ensemble.
+            If the source ensemble has a prior ensemble, or its parameter
+            configuration or finalized response keys differ from this
+            experiment.
         """
 
-        # The source may be finalized by a later batch that is not copied.
-        # Finalize the target only when this copied batch has response data; see
-        # test_that_copy_ensemble_gives_response_keys_of_source_after_copied_batches.
-        keys_to_finalize = {
-            response_type: config.keys
-            for response_type, config in (
-                source.experiment.response_configuration.items()
+        if source.parent is not None:
+            raise ValueError(
+                f"Cannot copy ensemble '{source.name}' because it has a prior ensemble"
             )
-            if not self._has_finalized_response_keys(response_type)
-            and config.are_keys_finalized()
-            and source._has_response_data(response_type)
-        }
 
-        ensemble = self._storage.copy_ensemble(self, source)
+        source_experiment = source.experiment
+        if self.parameter_configuration != source_experiment.parameter_configuration:
+            raise ValueError(
+                "Cannot copy ensemble because parameter configurations differ"
+            )
 
+        keys_to_finalize: dict[str, list[str]] = {}
+        for (
+            response_type,
+            source_config,
+        ) in source_experiment.response_configuration.items():
+            if not source._has_response_data(response_type):
+                continue
+
+            target_is_finalized = self._has_finalized_response_keys(response_type)
+            target_config = self.response_configuration[response_type]
+            if target_is_finalized:
+                if (
+                    not source_config.are_keys_finalized()
+                    or target_config.keys != source_config.keys
+                ):
+                    raise ValueError(
+                        "Cannot copy ensemble because finalized response keys "
+                        f"differ for response type '{response_type}'"
+                    )
+            elif source_config.are_keys_finalized():
+                keys_to_finalize[response_type] = source_config.keys
+
+        ensemble = self._storage._copy_ensemble(self, source)
         self._add_ensemble_id(ensemble.id)
         for response_type, keys in keys_to_finalize.items():
             self._update_response_keys(response_type, keys)

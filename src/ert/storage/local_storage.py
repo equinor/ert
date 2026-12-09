@@ -596,20 +596,20 @@ class LocalStorage(BaseMode):
         return ens
 
     @require_write
-    def copy_ensemble(
+    def _copy_ensemble(
         self,
-        experiment: LocalExperiment | UUID,
+        experiment: LocalExperiment,
         source: LocalEnsemble,
     ) -> LocalEnsemble:
         """
-        Copies an ensemble, possibly from another storage, into the storage.
+        Copies an ensemble into a registered experiment in this storage.
 
         All files of the source ensemble are copied verbatim. The copy gets a
         new id and belongs to the given experiment.
 
         Parameters
         ----------
-        experiment : {LocalExperiment, UUID}
+        experiment : LocalExperiment
             The experiment that the copy belongs to.
         source : LocalEnsemble
             The ensemble to copy.
@@ -622,23 +622,20 @@ class LocalStorage(BaseMode):
         Raises
         ------
         ValueError
-            If the source ensemble has a prior ensemble.
+            If the target experiment does not belong to this storage, or if the
+            source ensemble has a prior ensemble.
         """
 
+        if self._experiments.get(experiment.id) is not experiment:
+            raise ValueError("Target experiment does not belong to this storage")
         if source.parent is not None:
             raise ValueError(
                 f"Cannot copy ensemble '{source.name}' because it has a prior ensemble"
             )
 
-        experiment_id = experiment if isinstance(experiment, UUID) else experiment.id
-
         uuid = uuid4()
-        ens = LocalEnsemble.create_copy(
-            self,
-            self._ensemble_path(uuid),
-            uuid,
-            source=source,
-            experiment_id=experiment_id,
+        ens = source._copy_to(
+            self, self._ensemble_path(uuid), uuid, experiment_id=experiment.id
         )
 
         self._ensembles[ens.id] = ens
