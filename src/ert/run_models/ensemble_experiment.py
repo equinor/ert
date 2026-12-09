@@ -50,7 +50,6 @@ class EnsembleExperiment(InitialEnsembleRunModel, EnsembleExperimentConfig):
         rerun_failed_realizations: bool = False,
     ) -> None:
         self.log_at_startup()
-        self._rerun_failed_realizations = rerun_failed_realizations
 
         self.run_workflows(fixtures=PreExperimentFixtures(random_seed=self.random_seed))
 

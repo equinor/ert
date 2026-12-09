@@ -426,6 +426,7 @@ class RunModel(RunModelConfig, ABC):
                         f"Run model {self.name()} does not support "
                         f"restart/rerun of failed simulations."
                     )
+                self._is_rerunning_failed_realizations = rerun_failed_realizations
 
                 if rerun_failed_realizations or not self._storage.can_write:
                     self._storage = open_storage(self.storage_path, mode="w")
