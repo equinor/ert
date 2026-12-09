@@ -39,6 +39,7 @@ from ert.gui.ertwidgets.suggestor._suggestor_message import SuggestorMessage
 from ert.gui.experiments import ExperimentPanel, RunDialog
 from ert.gui.experiments.combobox_with_description import GROUP_TITLE_ROLE
 from ert.gui.experiments.ensemble_smoother_panel import EnsembleSmoother
+from ert.gui.experiments.run_workflow_panel import RunWorkflow
 from ert.gui.main import ErtMainWindow, GUILogHandler, _setup_main_window
 from ert.gui.main_window import SidebarToolButton
 from ert.gui.plotting.plot_window import (
@@ -72,7 +73,8 @@ from .conftest import (
     wait_for_child,
 )
 
-NUMBER_OF_PANELS = 12
+NUMBER_OF_PANELS = 13
+RUN_WORKFLOW_INDEX = 12
 UTILITIES_HEADER_INDEX = 9
 
 
@@ -269,6 +271,7 @@ def test_that_the_ui_show_no_errors_and_enables_update_for_poly_example(qapp):
         for i in range(combo_box.count()):
             assert combo_box.model().item(i).isEnabled() == (
                 combo_box.itemData(i, GROUP_TITLE_ROLE) is None
+                and i != RUN_WORKFLOW_INDEX
             )
         assert combo_box.currentText() == SingleTestRun.display_name()
 
@@ -289,9 +292,9 @@ def test_gui_shows_a_warning_and_disables_update_when_there_are_no_observations(
         combo_box = get_child(gui, QComboBox, name="experiment_type")
         assert combo_box.count() == NUMBER_OF_PANELS
 
-        for i in (*range(1, 4), *range(UTILITIES_HEADER_INDEX + 1, NUMBER_OF_PANELS)):
+        for i in (*range(1, 4), *range(UTILITIES_HEADER_INDEX + 1, RUN_WORKFLOW_INDEX)):
             assert combo_box.model().item(i).isEnabled()
-        for i in (0, *range(4, UTILITIES_HEADER_INDEX + 1)):
+        for i in (0, *range(4, UTILITIES_HEADER_INDEX + 1), RUN_WORKFLOW_INDEX):
             assert not combo_box.model().item(i).isEnabled()
 
         assert gui.windowTitle().startswith("ERT - config.ert")
@@ -319,10 +322,15 @@ def test_that_esmda_remains_selectable_when_parameters_are_missing(qapp):
         for i in (
             *range(1, 4),
             esmda_index,
-            *range(UTILITIES_HEADER_INDEX + 1, NUMBER_OF_PANELS),
+            *range(UTILITIES_HEADER_INDEX + 1, RUN_WORKFLOW_INDEX),
         ):
             assert combo_box.model().item(i).isEnabled()
-        for i in (0, 4, *range(esmda_index + 1, UTILITIES_HEADER_INDEX + 1)):
+        for i in (
+            0,
+            4,
+            *range(esmda_index + 1, UTILITIES_HEADER_INDEX + 1),
+            RUN_WORKFLOW_INDEX,
+        ):
             assert not combo_box.model().item(i).isEnabled()
 
         assert gui.windowTitle().startswith("ERT - poly-no-gen-kw.ert")
@@ -355,19 +363,19 @@ def test_that_there_is_a_link_to_github_in_the_suggester(tmp_path, qtbot):
 
 
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_the_run_workflow_tool_is_disabled_when_there_are_no_workflows(qapp):
+def test_that_run_workflow_is_disabled_when_there_are_no_workflows(qapp):
     args = Mock()
     args.config = "poly.ert"
     with add_gui_log_handler() as log_handler:
         gui, *_ = ert.gui.main._start_initial_gui_window(args, log_handler)
         assert gui.windowTitle().startswith("ERT - poly.ert")
-        assert not gui.workflows_tool.getAction().isEnabled()
+        combo_box = get_child(gui, QComboBox, name="experiment_type")
+        assert combo_box.itemText(RUN_WORKFLOW_INDEX) == RunWorkflow.display_name()
+        assert not combo_box.model().item(RUN_WORKFLOW_INDEX).isEnabled()
 
 
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
-def test_that_the_run_workflow_tool_is_enabled_when_there_are_workflows(
-    qapp, tmp_path: Path
-):
+def test_that_run_workflow_is_enabled_when_there_are_workflows(qapp, tmp_path: Path):
     config_file = tmp_path / "config.ert"
 
     with Path(config_file).open("a+", encoding="utf-8") as ert_file:
@@ -386,7 +394,9 @@ def test_that_the_run_workflow_tool_is_enabled_when_there_are_workflows(
     with add_gui_log_handler() as log_handler:
         gui, *_ = ert.gui.main._start_initial_gui_window(args, log_handler)
         assert gui.windowTitle().startswith("ERT - config.ert")
-        assert gui.workflows_tool.getAction().isEnabled()
+        combo_box = get_child(gui, QComboBox, name="experiment_type")
+        assert combo_box.itemText(RUN_WORKFLOW_INDEX) == RunWorkflow.display_name()
+        assert combo_box.model().item(RUN_WORKFLOW_INDEX).isEnabled()
 
 
 @pytest.mark.usefixtures("copy_poly_case")

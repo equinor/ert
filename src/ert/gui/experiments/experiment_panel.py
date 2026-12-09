@@ -47,6 +47,7 @@ from .manual_update_panel import ManualUpdatePanel
 from .multiple_data_assimilation_panel import MultipleDataAssimilationPanel
 from .read_responses_from_runpath_panel import ReadResponsesFromRunpathPanel
 from .run_dialog import RunDialog
+from .run_workflow_panel import RunWorkflowPanel
 from .sample_parameters_panel import SampleParametersPanel
 from .single_test_run_panel import SingleTestRunPanel
 
@@ -264,6 +265,11 @@ class ExperimentPanel(QWidget):
         self.addExperimentConfigPanel(SampleParametersPanel(config, notifier), True)
         self.addExperimentConfigPanel(
             ReadResponsesFromRunpathPanel(config, notifier), True
+        )
+        self.addExperimentConfigPanel(
+            RunWorkflowPanel(config, notifier),
+            len(config.workflows) > 0,
+            disabled_reason="There are no workflows loaded.",
         )
 
         self.configuration_summary = SummaryPanel(config)
