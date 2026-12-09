@@ -146,6 +146,9 @@ class LocalStorage(BaseMode):
             self._ensembles: dict[UUID, LocalEnsemble] = {}
             self._index: _Index = _Index()
 
+            if mode.can_write:
+                self._cleanup_swap_path()
+
             try:
                 self.version = _storage_version(self.path)
             except FileNotFoundError as err:
@@ -413,6 +416,31 @@ class LocalStorage(BaseMode):
     def _swap_path(self) -> Path:
         return self.path / self.SWAP_PATH
 
+    def _cleanup_swap_path(self) -> None:
+        try:
+            for entry in self._swap_path.iterdir():
+                self._remove_swap_entry(entry)
+        except FileNotFoundError:
+            return
+        except OSError:
+            logger.warning(
+                "Failed to inspect storage swap directory '%s'",
+                self._swap_path,
+                exc_info=True,
+            )
+
+    @staticmethod
+    def _remove_swap_entry(path: Path) -> None:
+        try:
+            if path.is_symlink() or not path.is_dir():
+                path.unlink()
+            else:
+                shutil.rmtree(path)
+        except OSError:
+            logger.warning(
+                "Failed to remove storage swap entry '%s'", path, exc_info=True
+            )
+
     def __enter__(self) -> Self:
         return self
 
@@ -670,7 +698,7 @@ class LocalStorage(BaseMode):
         self._swap_path.mkdir(parents=True, exist_ok=True)
         ensemble.mount_point.rename(staging_path)
         del self._ensembles[ensemble_id]
-        shutil.rmtree(staging_path, ignore_errors=True)
+        self._remove_swap_entry(staging_path)
 
     @require_write
     def _add_migration_information(

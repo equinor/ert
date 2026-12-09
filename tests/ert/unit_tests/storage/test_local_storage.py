@@ -97,6 +97,76 @@ def test_open_empty_write(tmp_path):
     assert (tmp_path / "empty").is_dir()
 
 
+def test_that_writable_open_removes_swap_leftovers(tmp_path):
+    storage_path = tmp_path / "storage"
+    with open_storage(storage_path, mode="w"):
+        pass
+
+    swap_path = storage_path / "swp"
+    leftover_directory = swap_path / "staging"
+    leftover_directory.mkdir(parents=True)
+    (leftover_directory / "data").write_text("staged", encoding="utf-8")
+    leftover_file = swap_path / "transaction"
+    leftover_file.write_text("temporary", encoding="utf-8")
+
+    with open_storage(storage_path, mode="w"):
+        pass
+
+    assert not leftover_directory.exists()
+    assert not leftover_file.exists()
+
+
+def test_that_read_only_open_leaves_swap_leftovers(tmp_path):
+    storage_path = tmp_path / "storage"
+    with open_storage(storage_path, mode="w"):
+        pass
+
+    swap_path = storage_path / "swp"
+    leftover_directory = swap_path / "staging"
+    leftover_directory.mkdir(parents=True)
+    (leftover_directory / "data").write_text("staged", encoding="utf-8")
+    leftover_file = swap_path / "transaction"
+    leftover_file.write_text("temporary", encoding="utf-8")
+
+    with open_storage(storage_path, mode="r"):
+        pass
+
+    assert (leftover_directory / "data").read_text(encoding="utf-8") == "staged"
+    assert leftover_file.read_text(encoding="utf-8") == "temporary"
+
+
+def test_that_writable_open_logs_swap_cleanup_failure(tmp_path, caplog):
+    storage_path = tmp_path / "storage"
+    with open_storage(storage_path, mode="w"):
+        pass
+
+    swap_path = storage_path / "swp"
+    leftover_directory = swap_path / "staging"
+    leftover_directory.mkdir(parents=True)
+    (leftover_directory / "data").write_text("staged", encoding="utf-8")
+    leftover_directory.chmod(0o555)
+
+    original_rmtree = shutil.rmtree
+
+    def fail_for_leftover(path, *args, **kwargs):
+        if Path(path) == leftover_directory:
+            raise PermissionError("cannot remove staged directory")
+        original_rmtree(path, *args, **kwargs)
+
+    with (
+        patch("ert.storage.local_storage.shutil.rmtree", side_effect=fail_for_leftover),
+        caplog.at_level(logging.WARNING),
+        open_storage(storage_path, mode="w"),
+    ):
+        pass
+
+    assert leftover_directory.exists()
+    assert stat.S_IMODE(leftover_directory.stat().st_mode) == 0o555
+    assert "Failed to remove storage swap entry" in caplog.text
+    leftover_directory.chmod(0o755)
+    original_rmtree(leftover_directory)
+
+
 def test_open_with_no_permissions(tmp_path):
     with open_storage(tmp_path, mode="w") as storage:
         experiment = storage.create_experiment()
@@ -1131,6 +1201,35 @@ def test_that_delete_ensemble_removes_the_ensemble_from_storage(tmp_path):
         experiment = storage.get_experiment_by_name("experiment")
         assert [ensemble.id for ensemble in experiment.ensembles] == [kept.id]
         assert experiment._index.ensembles == [kept.id]
+
+
+def test_that_delete_ensemble_logs_cleanup_failure(tmp_path, caplog):
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = storage.create_experiment(name="experiment")
+        ensemble = experiment.create_ensemble(ensemble_size=1, name="deleted")
+        staging_path = storage._swap_path / str(ensemble.id)
+        original_rmtree = shutil.rmtree
+
+        def fail_for_staging(path, *args, **kwargs):
+            if Path(path) == staging_path:
+                if kwargs.get("ignore_errors"):
+                    return
+                raise PermissionError("cannot remove staged directory")
+            original_rmtree(path, *args, **kwargs)
+
+        with (
+            patch(
+                "ert.storage.local_storage.shutil.rmtree",
+                side_effect=fail_for_staging,
+            ),
+            caplog.at_level(logging.WARNING),
+        ):
+            experiment.delete_ensemble(ensemble)
+
+        assert not list(experiment.ensembles)
+        assert staging_path.exists()
+        assert "Failed to remove storage swap entry" in caplog.text
+        original_rmtree(staging_path)
 
 
 def test_that_delete_ensemble_refuses_ensemble_of_another_experiment(tmp_path):
