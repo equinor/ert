@@ -24,9 +24,9 @@ from ert.storage import open_storage
 from tests.ert.rft_generator import cell_start, create_egrid
 
 from .conftest import (
-    add_experiment_manually,
     get_child,
     load_results_manually,
+    sample_parameters_in_gui,
     wait_for_child,
 )
 
@@ -113,7 +113,7 @@ def test_that_all_rft_visualizations_are_unchanged(
             rft_config, args_mock, log_handler, rft_config.ens_path
         )
         qtbot.addWidget(gui)
-        add_experiment_manually(qtbot, gui)
+        sample_parameters_in_gui(qtbot, gui)
         load_results_manually(qtbot, gui)
 
         button_plot_tool = gui.findChild(QToolButton, "button_Create_plot")
