@@ -11,6 +11,7 @@ from ert.run_models import SingleTestRun
 
 from ._panel_utils import (
     add_parameter_configuration_rows,
+    experiment_name_in_use_hint,
     merge_design_matrix_parameters,
 )
 from .experiment_config_panel import ExperimentConfigPanel
@@ -43,12 +44,15 @@ class SingleTestRunPanel(ExperimentConfigPanel):
         lab.setAlignment(Qt.AlignmentFlag.AlignLeft)
         layout.addRow(lab)
 
+        experiment_name_label = QLabel(f"<b>{_EXPERIMENT_NAME}</b>")
+        experiment_name_label.setToolTip(experiment_name_in_use_hint(_EXPERIMENT_NAME))
+
         # A test run has no settings to change, so show them read only.
         self.add_common_settings(
             runpath,
             QLabel("<b>1</b>"),
             QLabel("<b>0</b>"),
-            experiment_name=QLabel(f"<b>{_EXPERIMENT_NAME}</b>"),
+            experiment_name=experiment_name_label,
         )
 
         parameter_configuration = merge_design_matrix_parameters(

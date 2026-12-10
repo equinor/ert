@@ -106,3 +106,13 @@ def test_that_configuration_is_invalid_while_truncation_text_is_outside_the_rang
         spinner.setValue(0.5)
 
     assert panel.isConfigurationValid()
+
+
+def test_that_an_experiment_name_in_use_is_valid_and_sent_as_typed(qtbot: QtBot):
+    panel = _create_panel(qtbot)
+    panel.notifier.storage._setup_mocked_run("ensemble", "name_in_use", [])
+
+    panel._experiment_name_field.setText("name_in_use")
+
+    assert panel.isConfigurationValid()
+    assert panel.get_experiment_arguments().experiment_name == "name_in_use"
