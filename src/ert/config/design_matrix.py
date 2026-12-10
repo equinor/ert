@@ -328,7 +328,7 @@ class DesignMatrixConfig:
         valid_options = ["DESIGN_SHEET", "DEFAULT_SHEET", "PRIORITY", "UPDATE"]
         option_errors = [
             ErrorInfo(
-                f"Option {option} is not a valid option for DESIGN_MATRIX/FMU_DESIGN. "
+                f"Option {option} is not a valid DESIGN_MATRIX option. "
                 f"Valid options are {', '.join(valid_options)}."
             ).set_context(config_list)
             for option in options
