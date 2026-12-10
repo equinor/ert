@@ -1071,7 +1071,7 @@ def test_that_interrupted_accepted_start_waits_for_real_server_cancellation(
     "stop_result", [False, httpx.ConnectError("server unavailable")]
 )
 @pytest.mark.parametrize("thread_remains_alive", [False, True])
-def test_that_rejected_cancellation_shuts_down_server_before_bounded_event_thread_join(
+def test_that_failed_cancellation_shuts_down_server_before_waiting_for_event_thread_with_timeout(
     monkeypatch,
     caplog,
     stop_result: bool | httpx.RequestError,
