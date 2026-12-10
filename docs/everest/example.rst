@@ -210,7 +210,9 @@ everest_config.yml::
 
 ``output_folder``: folder path where the optimization information will be written.
 
-``random_seed``: integer used to make optimization experiments reproducible
+``random_seed``: integer used to make optimization experiments reproducible.
+If omitted, a seed is generated and written to the copy of the configuration
+file in the output folder.
 
 
 Putting all together

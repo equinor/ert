@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import DEFAULT, patch
 
 import pytest
+import yaml
 
 from ert.config import QueueSystem
 from ert.ensemble_evaluator import EndEvent
@@ -13,7 +14,11 @@ from ert.storage.local_experiment import ExperimentType
 from everest.bin.everest_script import everest_entry
 from everest.bin.kill_script import kill_entry
 from everest.bin.monitor_script import monitor_entry
-from tests.everest.utils import capture_streams, everest_config_with_defaults
+from tests.everest.utils import (
+    MIN_CONFIG,
+    capture_streams,
+    everest_config_with_defaults,
+)
 
 CONFIG_FILE_MINIMAL = "config_minimal.yml"
 
@@ -593,6 +598,7 @@ def _write_everest_storage(output_dir: Path, simulation_dir: Path) -> None:
             experiment_config={
                 "experiment_type": ExperimentType.EVEREST,
                 "simulation_dir": str(simulation_dir),
+                "random_seed": 1234,
             }
         )
         experiment.create_ensemble(ensemble_size=1, name="batch_0")
@@ -711,3 +717,66 @@ def test_that_everest_run_starts_when_continue_from_folders_do_not_overlap(
     start_server_mock.assert_called_once()
     assert Path("everest_output", "simulation_results").is_dir()
     assert Path("everest_output_2").is_dir()
+
+
+def _submitted_and_saved_random_seeds(client_mock, saved_config: Path) -> list[int]:
+    (request,) = client_mock.get_client.return_value.start_experiment.call_args.args
+    saved = yaml.safe_load(saved_config.read_text(encoding="utf-8"))
+    return [request["environment"]["random_seed"], saved["environment"]["random_seed"]]
+
+
+@patch("everest.bin.everest_script.run_server_monitor_async")
+@patch("everest.bin.everest_script.start_server")
+@patch("everest.config.ServerConfig.get_server_context_from_conn_info")
+@patch(
+    "everest.bin.everest_script.ErtClient",
+    **{"get_client.side_effect": [TimeoutError(), DEFAULT]},
+)
+def test_that_everest_run_submits_and_saves_the_generated_random_seed(
+    everest_script_api_mock,
+    get_server_context_from_conn_info_mock,
+    start_server_mock,
+    start_monitor_mock,
+    use_tmpdir,
+):
+    Path("config.yml").write_text(MIN_CONFIG, encoding="utf-8")
+
+    everest_entry(["config.yml"])
+
+    submitted, saved = _submitted_and_saved_random_seeds(
+        everest_script_api_mock, Path("everest_output/config.yml")
+    )
+    assert submitted > 0
+    assert saved == submitted
+
+
+@patch("everest.bin.everest_script.run_server_monitor_async")
+@patch("everest.bin.everest_script.start_server")
+@patch("everest.config.ServerConfig.get_server_context_from_conn_info")
+@patch(
+    "everest.bin.everest_script.ErtClient",
+    **{"get_client.side_effect": [TimeoutError(), DEFAULT]},
+)
+def test_that_everest_run_submits_and_saves_the_recorded_random_seed(
+    everest_script_api_mock,
+    get_server_context_from_conn_info_mock,
+    start_server_mock,
+    start_monitor_mock,
+    use_tmpdir,
+):
+    _write_everest_storage(
+        Path("everest_output"), Path.cwd() / "everest_output" / "simulation_folder"
+    )
+    config = yaml.safe_load(MIN_CONFIG) | {
+        "environment": {
+            "output_folder": "everest_output_2",
+            "continue_from": "everest_output",
+        }
+    }
+    Path("config.yml").write_text(yaml.safe_dump(config), encoding="utf-8")
+
+    everest_entry(["config.yml"])
+
+    assert _submitted_and_saved_random_seeds(
+        everest_script_api_mock, Path("everest_output_2/config.yml")
+    ) == [1234, 1234]

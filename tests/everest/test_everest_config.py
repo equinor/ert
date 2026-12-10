@@ -4,11 +4,14 @@ from pathlib import Path
 from textwrap import dedent
 
 import pytest
+import yaml
 
 from ert.base_model_context import use_runtime_plugins
 from ert.config import LocalQueueOptions
 from ert.config.queue_config import parse_string_to_bytes
 from ert.plugins import ErtRuntimePlugins
+from ert.storage import open_storage
+from ert.storage.local_experiment import ExperimentType
 from everest.config import (
     EverestConfig,
     EverestValidationError,
@@ -19,13 +22,108 @@ from everest.config.control_config import ControlConfig
 from everest.config.control_variable_config import ControlVariableConfig
 from everest.config.cvar_config import CVaRConfig
 from everest.config.optimization_config import OptimizationConfig
-from tests.everest.utils import everest_config_with_defaults
+from everest.strings import STORAGE_DIR
+from tests.everest.utils import MIN_CONFIG, everest_config_with_defaults
 
 
 @pytest.mark.usefixtures("use_tmpdir")
 def test_that_default_test_config_directory_is_the_tests_tmp_path(tmp_path):
     config = everest_config_with_defaults()
     assert Path(config.config_path).resolve() == tmp_path.resolve()
+
+
+def _write_source_storage(output_dir: Path, random_seed: int) -> None:
+    with open_storage(output_dir / STORAGE_DIR, mode="w") as storage:
+        experiment = storage.create_experiment(
+            experiment_config={
+                "experiment_type": ExperimentType.EVEREST,
+                "random_seed": random_seed,
+            }
+        )
+        experiment.create_ensemble(ensemble_size=1, name="batch_0")
+
+
+@pytest.mark.usefixtures("use_tmpdir")
+@pytest.mark.parametrize(
+    ("environment", "expected"), [({}, 1234), ({"random_seed": 5678}, 5678)]
+)
+def test_that_continue_from_uses_the_recorded_random_seed_if_none_is_given(
+    environment: dict[str, int], expected: int
+):
+    _write_source_storage(Path("source"), random_seed=1234)
+
+    config = everest_config_with_defaults(
+        environment={"continue_from": "source", **environment}
+    )
+
+    assert config.environment.random_seed == expected
+
+
+@pytest.mark.usefixtures("use_tmpdir")
+def test_that_continue_from_without_recorded_results_generates_a_random_seed():
+    config = everest_config_with_defaults(environment={"continue_from": "missing"})
+
+    assert config.environment.random_seed > 0
+
+
+def test_that_the_config_dict_includes_the_random_seed_without_environment_input():
+    config = everest_config_with_defaults()
+
+    assert config.to_dict()["environment"] == {
+        "random_seed": config.environment.random_seed
+    }
+
+
+@pytest.mark.usefixtures("use_tmpdir")
+def test_that_validate_continuation_allows_the_listed_changes():
+    source_config = everest_config_with_defaults(
+        environment={"random_seed": 1234}
+    ).model_dump(mode="json")
+    config = everest_config_with_defaults(
+        environment={
+            "continue_from": "source",
+            "output_folder": "continued",
+            "simulation_folder": "continued_simulations",
+            "random_seed": 1234,
+        },
+        optimization={
+            "max_batch_num": 3,
+            "max_function_evaluations": 4,
+            "max_iterations": 5,
+        },
+        simulator={"delete_run_path": True},
+        server={"max_runtime": 123},
+    )
+
+    config.validate_continuation(source_config)
+
+
+@pytest.mark.parametrize(
+    ("changes", "difference"),
+    [
+        ({"environment": {"random_seed": 5678}}, "environment.random_seed"),
+        (
+            {"optimization": {"convergence_tolerance": 0.2}},
+            "optimization.convergence_tolerance",
+        ),
+        (
+            {"controls": [yaml.safe_load(MIN_CONFIG)["controls"][0] | {"max": 0.2}]},
+            "controls",
+        ),
+    ],
+)
+def test_that_validate_continuation_rejects_other_changes(
+    changes: dict[str, object], difference: str
+):
+    source_config = everest_config_with_defaults(
+        environment={"random_seed": 1234}
+    ).model_dump(mode="json")
+    config = everest_config_with_defaults(
+        **({"environment": {"random_seed": 1234}} | changes)
+    )
+
+    with pytest.raises(ValueError, match=rf"settings differ: {re.escape(difference)}$"):
+        config.validate_continuation(source_config)
 
 
 def test_that_str_type_failures_are_propagated(tmp_path, monkeypatch):
