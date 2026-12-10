@@ -196,7 +196,9 @@ class File(Reporter):
             stderr_file = None
             if fm_step.std_err:
                 if Path(fm_step.std_err).exists():
-                    stderr = Path(fm_step.std_err).read_text(encoding="utf-8")
+                    stderr = Path(fm_step.std_err).read_text(
+                        encoding="utf-8", errors="replace"
+                    )
                     if stderr:
                         stderr_file = Path.cwd() / fm_step.std_err
                     else:
