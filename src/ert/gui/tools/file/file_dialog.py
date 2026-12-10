@@ -42,7 +42,9 @@ class FileDialog(QDialog):
 
         try:
             # We take care to close this file in _quit_thread()
-            self._file = Path(file_name).open(encoding="utf-8")  # ruff: ignore[open-file-with-context-handler]
+            self._file = Path(file_name).open(  # ruff: ignore[open-file-with-context-handler]
+                encoding="utf-8", errors="replace"
+            )
         except OSError as error:
             self._mb = QMessageBox(
                 QMessageBox.Icon.Critical,
