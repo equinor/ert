@@ -26,6 +26,34 @@
 
 Highlighted changes
 ===================
+Version 28.0
+------------
+
+Status event hook for plugins
+#############################
+
+Plugins can now listen to the status events emitted while an experiment runs,
+such as progress updates and snapshot updates, by implementing the
+``on_status_event`` hook. Events are passed to the plugin from a separate
+thread, so the listener does not delay the experiment.
+
+The hook is called for experiments started from the Ert GUI and for Everest
+optimizations. Experiments started from the Ert command line do not call it
+yet. See :doc:`/getting_started/howto/plugin_system` for details.
+
+.. code-block:: python
+
+    import logging
+
+    import ert
+
+    logger = logging.getLogger(__name__)
+
+    @ert.plugin(name="event_logger")
+    def on_status_event(experiment_run_id, event):
+        logger.info(f"Experiment run {experiment_run_id} emitted {event.event_type}")
+
+
 Version 27.0
 ------------
 
