@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from _ert.events import EnsembleEvaluationWarning
+from ert.scheduler._tail_textfile import tail_textfile
 from ert.scheduler.driver import SIGNAL_OFFSET, Driver
 from ert.scheduler.local_driver import LocalDriver
 from ert.scheduler.lsf_driver import LsfDriver
@@ -339,3 +340,10 @@ async def test_that_driver_emits_warning_event_when_polling_fails_for_timeout_pe
     elif isinstance(driver, SlurmDriver):
         driver._squeue = old_poll_cmd
     await poll_task
+
+
+def test_that_tail_textfile_replaces_non_utf8_bytes(tmp_path):
+    file = tmp_path / "job.stderr"
+    file.write_bytes("Størrelse på blokk\n".encode("latin-1"))
+
+    assert tail_textfile(file, 100).startswith("St\ufffdrrelse p\ufffd blokk")
