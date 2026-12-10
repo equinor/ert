@@ -400,10 +400,21 @@ async def run_ert(
                 break
             run.publish(event)
 
+    except asyncio.CancelledError:
+        logging.getLogger(__name__).warning(
+            "Experiment interrupted by server shutdown, cancelling"
+        )
+        model.cancel()
+        _finalize(run, EndEvent(failed=True, msg="Experiment interrupted by shutdown"))
+        return
     except Exception as error:
         logging.getLogger(__name__).exception("Experiment failed")
         terminal_event = EndEvent(failed=True, msg=str(error))
 
+    _finalize(run, terminal_event)
+
+
+def _finalize(run: ErtExperimentRunnerState, terminal_event: EndEvent) -> None:
     if run.status.status != ExperimentState.stopped:
         run.status = ExperimentStatus(
             message=terminal_event.msg,
