@@ -1,5 +1,7 @@
+import asyncio
 import json
 import shutil
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 from queue import SimpleQueue
@@ -508,6 +510,42 @@ async def test_that_setup_failure_closes_storage_and_publishes_one_failed_end_ev
             failed=True,
             msg="Exception occurred during setup: Address already in use",
         )
+    ]
+    assert state.status.status == ExperimentState.failed
+    assert state.finalized.is_set()
+
+
+@pytest.mark.asyncio
+async def test_that_server_shutdown_cancels_the_run_and_publishes_a_failed_end_event(
+    monkeypatch: pytest.MonkeyPatch, mock_experiment_status_event_timestamp
+):
+    loop = asyncio.get_running_loop()
+    simulation_started = asyncio.Event()
+    cancelled = threading.Event()
+
+    def start_simulations_thread(*args, **kwargs):
+        loop.call_soon_threadsafe(simulation_started.set)
+        cancelled.wait(timeout=10)
+
+    model = Mock(spec=RunModel)
+    model._storage = Mock(spec=LocalStorage)
+    model.queue_config = SimpleNamespace(queue_system=QueueSystem.LOCAL)
+    model.start_simulations_thread.side_effect = start_simulations_thread
+    model.cancel.side_effect = cancelled.set
+    state = ert_runner.ErtExperimentRunnerState(
+        run_model=model, status_queue=SimpleQueue()
+    )
+    monkeypatch.setitem(_experiments, str(uuid4()), state)
+    monkeypatch.setattr(ert_runner, "EvaluatorServerConfig", Mock())
+
+    task = asyncio.create_task(ert_runner.run_ert(state))
+    await simulation_started.wait()
+    task.cancel()
+    await task
+
+    model.cancel.assert_called_once_with()
+    assert state.events == [
+        EndEvent(failed=True, msg="Experiment interrupted by shutdown")
     ]
     assert state.status.status == ExperimentState.failed
     assert state.finalized.is_set()
