@@ -23,18 +23,13 @@ from ert.scheduler.driver import Driver, FailedSubmit
 from ert.scheduler.event import StartedEvent
 from ert.services.ert_client import ErtClient
 from ert.storage import ErtStorageException, open_storage
-from ert.storage.local_experiment import (
-    ExperimentState,
-    ExperimentStatus,
-    ExperimentType,
-)
+from ert.storage.local_experiment import ExperimentState, ExperimentStatus
 from ert.trace import get_traceparent, trace
 from ert.utils import makedirs_if_needed
 from everest.config import EverestConfig, ServerConfig
 from everest.strings import EVEREST, STORAGE_DIR
-from everest.util import (
-    version_info,
-)
+from everest.util import version_info
+from everest.util._utils import find_continue_from_experiment
 
 from .monitor import (
     run_empty_server_monitor,
@@ -199,14 +194,7 @@ def _recorded_simulation_dir(storage_dir: Path) -> Path:
         raise ValueError(f"No Everest results found in {storage_dir}")
     try:
         with open_storage(storage_dir, mode="r") as storage:
-            experiment = next(
-                (
-                    experiment
-                    for experiment in storage.experiments
-                    if experiment.experiment_type == ExperimentType.EVEREST
-                ),
-                None,
-            )
+            experiment = find_continue_from_experiment(storage)
             simulation_dir = (
                 None
                 if experiment is None

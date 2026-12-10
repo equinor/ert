@@ -32,12 +32,26 @@ class EnvironmentConfig(BaseModel, extra="forbid"):
         default=None,
         description=dedent(
             """
-            Output folder of an earlier run to continue from.
+            Output folder of an earlier run to continue from. Its storage must
+            contain exactly one EVEREST experiment.
 
             If the provided path is not absolute, it is assumed to be relative
             to the directory of the configuration file. The `output_folder` and
             `simulation_folder` of the new run must not overlap the output and
             simulation folders of the earlier run.
+
+            The configuration must be the same as the configuration of the
+            earlier run, except for:
+
+            - The location of the configuration file.
+            - In the `environment` section: `output_folder`,
+              `simulation_folder` and `continue_from`.
+            - In the `optimization` section: `max_batch_num`,
+              `max_function_evaluations` and `max_iterations`.
+            - The `server` and `simulator` sections.
+
+            If `random_seed` is not set, the random seed of the earlier run is
+            used.
             """
         ),
     )
@@ -59,6 +73,11 @@ class EnvironmentConfig(BaseModel, extra="forbid"):
 
             A positive integer used to seed the random number generator that is
             used to generate perturbed controls for gradient estimation.
+
+            If not set, a new seed is generated, unless `continue_from` is set,
+            in which case the seed of the earlier run is used. The copy of the
+            configuration file in the output folder contains the seed that was
+            used.
             """
         ),
     )  # type: ignore
