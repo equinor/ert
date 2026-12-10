@@ -7,6 +7,7 @@ from functools import partial
 from pathlib import Path
 from textwrap import dedent
 
+from ert.ensemble_evaluator import EndEvent
 from ert.services.ert_client import ErtClient
 from ert.storage import ErtStorageException, ExperimentState
 from everest.config import EverestConfig, ServerConfig
@@ -78,12 +79,18 @@ def monitor_everest(options: argparse.Namespace) -> None:
             Path(ServerConfig.get_session_dir(config.output_dir)), connect_timeout=1
         )
         experiment_id = client.experiment_ids()[-1]
-        run_server_monitor(client=client, experiment_id=experiment_id)
+        end_event = run_server_monitor(client=client, experiment_id=experiment_id)
 
-        try:
+        try:  # ruff: ignore[too-many-statements-in-try-clause]
             experiment_status = get_experiment_status(str(config.storage_dir))
             if experiment_status and experiment_status.status == ExperimentState.failed:
                 raise SystemExit(experiment_status.message or "Optimization failed")
+            if (
+                experiment_status is None
+                and isinstance(end_event, EndEvent)
+                and end_event.failed
+            ):
+                raise SystemExit(end_event.msg or "Optimization failed")
             if experiment_status:
                 print(
                     experiment_status.message or "Optimization completed successfully"

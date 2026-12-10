@@ -56,10 +56,11 @@ def test_that_monitor_delivers_events_after_end_event(monitor_client):
     monitor_client.iter_events.return_value = (event for event in events)
     callback = MagicMock()
 
-    start_monitor(monitor_client, callback, "experiment")
+    end_event = start_monitor(monitor_client, callback, "experiment")
 
     monitor_client.iter_events.assert_called_once_with("experiment")
     assert [call.args[0][SIM_PROGRESS_ID] for call in callback.call_args_list] == events
+    assert end_event is events[-1]
 
 
 async def test_that_async_monitor_delivers_events_on_the_callers_event_loop(
@@ -76,11 +77,12 @@ async def test_that_async_monitor_delivers_events_on_the_callers_event_loop(
     monitor_client.iter_events_async.return_value = event_stream()
     callback = MagicMock()
 
-    await start_monitor_async(monitor_client, callback, "experiment")
+    end_event = await start_monitor_async(monitor_client, callback, "experiment")
 
     monitor_client.iter_events.assert_not_called()
     monitor_client.iter_events_async.assert_called_once_with("experiment")
     assert [call.args[0][SIM_PROGRESS_ID] for call in callback.call_args_list] == events
+    assert end_event is events[-1]
 
 
 @pytest.mark.parametrize("exception_type", [RuntimeError, asyncio.CancelledError])
@@ -119,10 +121,11 @@ async def test_that_async_server_monitor_consumes_events_with_optional_display(
 
     monitor_client.iter_events_async.return_value = event_stream()
 
-    await run_server_monitor_async(
+    end_event = await run_server_monitor_async(
         monitor_client, "experiment", disable_monitoring=disable_monitoring
     )
 
+    assert end_event is event
     consumed.assert_called_once()
     if disable_monitoring:
         update.assert_not_called()
@@ -140,10 +143,12 @@ def test_that_empty_monitor_consumes_all_events_without_output(monitor_client, c
 
     monitor_client.iter_events.return_value = iter_events()
 
-    run_empty_server_monitor(monitor_client, "experiment")
+    end_event = run_empty_server_monitor(monitor_client, "experiment")
 
     assert consumed == ["first", "last"]
     assert not capsys.readouterr().out
+    assert isinstance(end_event, EndEvent)
+    assert end_event.msg == "last"
 
 
 @pytest.mark.parametrize("exception_type", [RuntimeError, KeyboardInterrupt])
@@ -344,7 +349,7 @@ def test_that_the_monitor_shows_running_jobs(
             ),
         ]
     )
-    run_server_monitor(monitor_client, experiment_id="test-experiment-id")
+    end_event = run_server_monitor(monitor_client, experiment_id="test-experiment-id")
     captured = capsys.readouterr()
     expected = [
         "============ Running forward models (Batch #0) =============\n",
@@ -356,6 +361,8 @@ def test_that_the_monitor_shows_running_jobs(
     assert captured.out.translate({ord(c): None for c in string.whitespace}) == "".join(
         expected
     ).translate({ord(c): None for c in string.whitespace})
+    assert isinstance(end_event, EndEvent)
+    assert end_event.msg == "Experiment completed"
 
 
 def test_that_a_forward_model_message_reaches_the_cli(
