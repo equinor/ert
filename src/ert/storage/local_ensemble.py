@@ -333,10 +333,10 @@ class LocalEnsemble(BaseMode):
         )
 
     @cached_property
-    def _existing_scalars(self) -> dict[str, list[int]]:
+    def _existing_scalars(self) -> dict[str, set[int]]:
         scalar_blob_uri = self._scalar_blob_uri
-        genkw_mask: dict[str, list[int]] = {
-            param_name: []
+        genkw_mask: dict[str, set[int]] = {
+            param_name: set()
             for param_name, param in self.experiment.parameter_configuration.items()
             if param.cardinality
             == ParameterCardinality.multiple_configs_per_ensemble_dataset
@@ -345,7 +345,7 @@ class LocalEnsemble(BaseMode):
             return genkw_mask
         df = pl.scan_parquet(self._path / BLOB_DATA_DIR / scalar_blob_uri)
         cols = df.collect_schema().names()
-        real = (
+        real = set(
             df.select("realization")
             .unique()
             .collect()
@@ -420,6 +420,16 @@ class LocalEnsemble(BaseMode):
     def get_ensemble_state(self) -> list[set[RealizationStorageState]]:
         response_configs = self.experiment.simulation_response_configuration
         existing_scalars = self._existing_scalars
+        realizations_with_all_scalars = (
+            set.intersection(*existing_scalars.values())
+            if existing_scalars
+            else set(range(self.ensemble_size))
+        )
+        non_scalar_parameters = [
+            parameter
+            for parameter in self.experiment.parameter_configuration.values()
+            if parameter.name not in existing_scalars
+        ]
 
         def _parameters_exist_for_realization(realization: int) -> bool:
             """
@@ -436,16 +446,10 @@ class LocalEnsemble(BaseMode):
             exists : bool
                 True if parameters exist for realization.
             """
-            if not self.experiment.parameter_configuration:
-                return True
             path = self._realization_dir(realization)
-            return all(
-                (
-                    parameter.name in existing_scalars
-                    and realization in existing_scalars[parameter.name]
-                )
-                or ((path / (_escape_filename(parameter.name) + ".nc")).exists())
-                for parameter in self.experiment.parameter_configuration.values()
+            return realization in realizations_with_all_scalars and all(
+                (path / (_escape_filename(parameter.name) + ".nc")).exists()
+                for parameter in non_scalar_parameters
             )
 
         def _responses_exist_for_realization(
