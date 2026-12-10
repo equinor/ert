@@ -544,7 +544,7 @@ async def log_warnings_from_forward_model(
     ) -> int:
         """Returns how many times a warning was logged"""
         captured: list[str] = []
-        file_text = await anyio.Path(file).read_text(encoding="utf-8")
+        file_text = await anyio.Path(file).read_text(encoding="utf-8", errors="replace")
         for line in file_text.splitlines():
             if len(captured) >= max_warnings_to_log:
                 break
