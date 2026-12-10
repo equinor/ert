@@ -2,7 +2,7 @@ import re
 import shutil
 import warnings
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from textwrap import dedent
 
@@ -189,6 +189,83 @@ def test_that_date_columns_in_fmu_design_are_converted_to_strings_with_warning(
         "FAULT_POSITION"
     ]
     assert fault_position.dtype == pl.String
+
+
+@pytest.mark.parametrize(
+    ("date1", "date2"),
+    [
+        pytest.param(
+            datetime(2000, 1, 1, 1, 1, 1),  # ruff: ignore[call-datetime-without-tzinfo]
+            date(2001, 1, 1),
+            id="datetime_and_date",
+        ),
+        pytest.param(
+            datetime(2002, 1, 1, 0, 0, 0),  # ruff: ignore[call-datetime-without-tzinfo]
+            date(2003, 1, 1),
+            id="midnight_datetime_and_date",
+        ),
+        pytest.param(date(2004, 1, 1), date(2005, 1, 1), id="only_dates"),
+        pytest.param(
+            datetime(2006, 1, 1, 0, 0, 0),  # ruff: ignore[call-datetime-without-tzinfo]
+            datetime(2007, 1, 1, 0, 0, 0),  # ruff: ignore[call-datetime-without-tzinfo]
+            id="only_midnight_datetimes",
+        ),
+    ],
+)
+def test_that_date_columns_in_fmu_design_are_parsed_identically_to_design_matrix(
+    use_tmpdir, date1, date2
+):
+    design_file = "design.xlsx"
+    write_fmu_design_workbook(
+        design_file,
+        design_values="breakthrough,,scenario,BREAKTHROUGH_DATE,early,-1,late,1",
+        default_values="BREAKTHROUGH_DATE,0",
+    )
+    workbook = openpyxl.load_workbook(design_file)
+    # senscase value 1 and 2 are located at F2 and H2 in designinput
+    workbook["designinput"]["F2"] = date1
+    workbook["designinput"]["H2"] = date2
+    workbook.save(design_file)
+
+    generated_file = "foo.xlsx"
+    random_seed = 123
+    FmudesignDesignMatrix(
+        excel_to_config(design_file, fallback_distribution_seed=random_seed)
+    ).to_xlsx(generated_file)
+
+    design_matrix = parse_ert_config_with_fmu_design(
+        f"DESIGN_MATRIX {generated_file} "
+        "DESIGN_SHEET:DesignSheet01 DEFAULT_SHEET:DefaultValues\n"
+    ).analysis_config.design_matrix
+    fmu_design = parse_ert_config_with_fmu_design(
+        f"FMU_DESIGN {design_file}\nRANDOM_SEED {random_seed}"
+    ).analysis_config.design_matrix
+
+    assert_frame_equal(fmu_design.design_matrix_df, design_matrix.design_matrix_df)
+    assert replace(fmu_design, origin="") == replace(design_matrix, origin="")
+
+
+def test_that_millisecond_datetime_precision_is_preserved_when_using_fmudesign_keyword(
+    use_tmpdir,
+):
+    design_file = "design.xlsx"
+    write_fmu_design_workbook(
+        design_file,
+        design_values="faults,,scenario,BREAKTHROUGH_DATE,early,-1,late,1",
+        default_values="BREAKTHROUGH_DATE,0",
+    )
+    workbook = openpyxl.load_workbook(design_file)
+    # senscase value 1 and 2 are located at F2 and H2 in designinput
+    workbook["designinput"]["F2"] = datetime(2010, 1, 1, 0, 0, 0, 500000)  # ruff: ignore[call-datetime-without-tzinfo]
+    workbook["designinput"]["H2"] = datetime(2010, 1, 1, 0, 0, 0, 800000)  # ruff: ignore[call-datetime-without-tzinfo]
+    workbook.save(design_file)
+
+    fmu_design = parse_ert_config_with_fmu_design(
+        f"FMU_DESIGN {design_file}"
+    ).analysis_config.design_matrix
+    datetimes = fmu_design.design_matrix_df["BREAKTHROUGH_DATE"].to_list()
+    # microseconds are rounded to milliseconds
+    assert datetimes == ["2010-01-01 00:00:00.500", "2010-01-01 00:00:00.800"]
 
 
 def test_that_fmu_design_samples_are_reproducible_with_ert_random_seed(use_tmpdir):

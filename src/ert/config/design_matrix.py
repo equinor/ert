@@ -503,6 +503,14 @@ def _validate_design_values(
             f"{', '.join(map(str, affected_param_names))}."
         )
         design_matrix_df = design_matrix_df.with_columns(
+            pl.col(series.name).cast(pl.Date)
+            for series in design_matrix_df.select(pl.col(pl.Datetime))
+            if (series.dt.truncate("1d") == series).all()
+        )
+        design_matrix_df = design_matrix_df.with_columns(
+            pl.col(pl.Datetime).dt.cast_time_unit("ms")
+        )
+        design_matrix_df = design_matrix_df.with_columns(
             pl.col(pl.Date, pl.Datetime).cast(pl.String)
         )
 
