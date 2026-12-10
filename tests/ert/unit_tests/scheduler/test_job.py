@@ -624,6 +624,24 @@ async def test_old_warnings_are_not_logged(realization, caplog, mocker):
 
 
 @pytest.mark.usefixtures("use_tmpdir")
+async def test_that_non_utf8_bytes_in_step_output_do_not_prevent_warning_logging(
+    realization, caplog, mocker
+):
+    mocker.patch("asyncio.sleep")
+
+    start_time = time.time()
+    Path(realization.run_arg.runpath).mkdir()
+    (Path(realization.run_arg.runpath) / "foo.stdout.0").write_bytes(
+        "Størrelse på blokk\nFutureWarning: Feature XYZ\n".encode("latin-1")
+    )
+    realization.fm_steps = [
+        ForwardModelStep(name="foo", executable="foo", stdout_file="foo.stdout")
+    ]
+    with pytest.warns(PostExperimentWarning, match="FutureWarning: Feature XYZ"):
+        await log_warnings_from_forward_model(realization, start_time - 1)
+
+
+@pytest.mark.usefixtures("use_tmpdir")
 async def test_long_warning_from_forward_model_is_truncated(
     realization, caplog, mocker
 ):
