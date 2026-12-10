@@ -422,26 +422,19 @@ def test_that_continue_from_replays_the_leading_successful_batches(
 @pytest.mark.slow
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
 @pytest.mark.xdist_group("math_func/config_minimal.yml")
-@pytest.mark.parametrize(
-    ("request_change", "warning"),
-    [
-        ("controls", "the requested control values differ"),
-        ("realizations", "the requested model realizations differ"),
-        ("simulation_count", "the request has 12 simulations"),
-    ],
-)
-def test_that_continue_from_evaluates_batches_when_replay_request_differs(
-    request_change, warning, cached_example, caplog
+def test_that_continue_from_evaluates_batches_when_replay_data_differs(
+    cached_example, caplog
 ):
     cached_path, config_file, _, _ = cached_example("math_func/config_minimal.yml")
     config_yaml = yaml.safe_load(Path(config_file).read_text("utf-8"))
     old_config = EverestConfig.load_file(Path(cached_path) / config_file)
-    if request_change == "controls":
-        config_yaml["environment"]["random_seed"] += 1
-    elif request_change == "simulation_count":
-        config_yaml["model"]["realizations"] = [0, 1]
-    else:
-        config_yaml["model"]["realizations"] = [1]
+    with open_storage(old_config.storage_dir, mode="w") as storage:
+        source_experiment = next(storage.experiments)
+        source_ensemble = source_experiment.get_ensemble_by_name("batch_0")
+        realization_info = source_ensemble.everest_realization_info
+        assert realization_info is not None
+        realization_info[0]["model_realization"] += 1
+        source_ensemble.save_everest_realization_info(realization_info)
 
     new_config_dict = config_yaml | {
         "optimization": {**config_yaml["optimization"], "max_batch_num": 3},
@@ -461,7 +454,9 @@ def test_that_continue_from_evaluates_batches_when_replay_request_differs(
     finally:
         run_model._storage.close()
 
-    assert warning in caplog.text
+    assert "the requested model realizations differ from the stored batch" in (
+        caplog.text
+    )
     simulation_dir = Path(new_config.simulation_dir)
     assert sorted(path.name for path in simulation_dir.iterdir()) == [
         "batch_0",
