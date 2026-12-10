@@ -133,6 +133,7 @@ def test_that_es_mda_arguments_are_forwarded_to_the_ert_server():
             experiment.ensembles, key=lambda ensemble: ensemble.iteration
         )
         assert [ensemble.name for ensemble in ensembles] == ["served-0", "served-1"]
+        assert experiment.relative_weights == "1"
         for ensemble in ensembles:
             assert np.flatnonzero(
                 ensemble.get_realization_mask_with_responses()
