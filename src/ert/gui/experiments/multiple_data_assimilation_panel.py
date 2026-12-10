@@ -45,6 +45,7 @@ from ._panel_utils import (
     create_experiment_name_field,
     create_number_of_realizations_container,
     create_target_ensemble_format_field,
+    experiment_name_in_use_hint,
     merge_design_matrix_parameters,
 )
 from ._update_strategy_summary_widget import UpdateStrategySummaryWidget
@@ -137,9 +138,7 @@ class MultipleDataAssimilationPanel(ExperimentConfigPanel):
         layout = self.options_layout
         self.setObjectName("ES_MDA_panel")
 
-        self._experiment_name_field = create_experiment_name_field(
-            self.notifier.storage, ES_MDA_MODE
-        )
+        self._experiment_name_field = create_experiment_name_field(ES_MDA_MODE)
 
         self._ensemble_selector = create_prior_ensemble_selector(notifier)
         self._previous_ensemble_realizations_validator = EnsembleRealizationsArgument(
@@ -251,7 +250,6 @@ class MultipleDataAssimilationPanel(ExperimentConfigPanel):
                 self.experiment_configuration_changed
             )
 
-        self.notifier.ertChanged.connect(self._update_experiment_name_placeholder)
         self._active_realizations_field.textChanged.connect(
             self._update_default_threshold
         )
@@ -265,17 +263,6 @@ class MultipleDataAssimilationPanel(ExperimentConfigPanel):
         )
         if count is not None:
             self._analysis_module_edit.set_ensemble_size(count)
-
-    @override
-    @Slot(QWidget)
-    def experimentTypeChanged(self, w: QWidget) -> None:
-        if isinstance(w, MultipleDataAssimilationPanel):
-            self._update_experiment_name_placeholder()
-
-    def _update_experiment_name_placeholder(self) -> None:
-        self._experiment_name_field.setPlaceholderText(
-            self.notifier.storage.get_unique_experiment_name(ES_MDA_MODE)
-        )
 
     def _parameter_configuration_changed(self) -> None:
         prior_ensemble = self._selected_prior_ensemble
@@ -304,6 +291,9 @@ class MultipleDataAssimilationPanel(ExperimentConfigPanel):
         self._experiment_name_field.clear()
         self._experiment_name_field.enable_validation(not checked)
         self._experiment_name_field.setEnabled(not checked)
+        self._experiment_name_field.setToolTip(
+            "" if checked else experiment_name_in_use_hint(ES_MDA_MODE)
+        )
         if checked:
             assert self._ensemble_selector.selected_ensemble is not None
             self._show_experiment_name_for_prior(

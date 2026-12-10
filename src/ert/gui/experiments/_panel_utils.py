@@ -10,7 +10,7 @@ from ert.gui.ertwidgets import (
     TargetEnsembleModel,
     TextModel,
 )
-from ert.validation import ExperimentValidation, ProperNameFormatArgument
+from ert.validation import ProperNameArgument, ProperNameFormatArgument
 from ert.validation.active_range import ActiveRange
 from ert.validation.range_string_argument import RangeSubsetStringArgument
 
@@ -23,16 +23,17 @@ if TYPE_CHECKING:
     from ert.config import AnalysisConfig, ParameterConfig
     from ert.config.design_matrix import DesignMatrix
     from ert.gui.ertnotifier import ErtNotifier
-    from ert.storage import Storage
 
 
-def create_experiment_name_field(storage: Storage, mode: str) -> StringBox:
-    name_field = StringBox(
-        TextModel(""),
-        placeholder_text=storage.get_unique_experiment_name(mode),
-    )
+def experiment_name_in_use_hint(name: str) -> str:
+    return f"A number is appended if the name is already in use (e.g. {name}_0)"
+
+
+def create_experiment_name_field(mode: str) -> StringBox:
+    name_field = StringBox(TextModel(""), placeholder_text=mode)
     name_field.setMinimumWidth(250)
-    name_field.setValidator(ExperimentValidation(storage))
+    name_field.setValidator(ProperNameArgument())
+    name_field.setToolTip(experiment_name_in_use_hint(mode))
     name_field.setObjectName("experiment_field")
     return name_field
 

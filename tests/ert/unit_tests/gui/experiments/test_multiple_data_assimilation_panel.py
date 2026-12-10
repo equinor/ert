@@ -517,7 +517,6 @@ def test_that_multiple_data_assimilation_panel_sets_active_realizations_to_initi
     active_realizations_string = "0-1, 3-4"
 
     mock_notifier = MagicMock()
-    mock_notifier.storage.get_unique_experiment_name.return_value = "foo"
     mda_panel = MultipleDataAssimilationPanel(
         analysis_config=AnalysisConfig(minimum_required_realizations=1),
         parameter_configuration=MagicMock(),
@@ -676,6 +675,20 @@ def test_that_experiment_name_is_the_experiment_created_when_running_from_prior(
         assert (
             panel.get_experiment_arguments().experiment_name == created_experiment_name
         )
+
+
+def test_that_experiment_name_hint_is_only_shown_when_not_running_from_prior(
+    qtbot: QtBot,
+):
+    panel = _create_panel_with_prior_ensembles(qtbot, ErtNotifier(), ["first_ensemble"])
+    select_prior = panel.findChild(QCheckBox, "select_prior_checkbox_esmda")
+    assert "es_mda_0" in panel._experiment_name_field.toolTip()
+
+    select_prior.click()
+    assert not panel._experiment_name_field.toolTip()
+
+    select_prior.click()
+    assert "es_mda_0" in panel._experiment_name_field.toolTip()
 
 
 def test_that_experiment_name_follows_the_prior_selected_after_a_storage_change(
