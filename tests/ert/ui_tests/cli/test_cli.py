@@ -1368,7 +1368,7 @@ def test_that_missing_summary_files_fails_gracefully():
     ) in server_log
 
 
-@pytest.mark.timeout(120)
+@pytest.mark.timeout(15)
 @pytest.mark.usefixtures("copy_poly_case")
 def test_that_connection_errors_do_not_affect_final_result(install_plugin):
     install_plugin(
