@@ -86,7 +86,7 @@ def test_that_discard_if_unstarted_distinguishes_started_experiments(
     assert ErtClient(transport).discard_registration_if_unstarted("config") is discarded
 
 
-def test_that_discard_if_unstarted_reports_other_conflicts():
+def test_that_discard_if_unstarted_raises_when_experiment_is_being_started():
     transport = MagicMock(spec=SharedClient)
     transport.conn_info.auth_token = "token"
     transport.request.return_value = httpx.Response(
