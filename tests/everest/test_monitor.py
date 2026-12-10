@@ -119,10 +119,11 @@ async def test_that_async_server_monitor_consumes_events_with_optional_display(
 
     monitor_client.iter_events_async.return_value = event_stream()
 
-    await run_server_monitor_async(
+    end_event = await run_server_monitor_async(
         monitor_client, "experiment", disable_monitoring=disable_monitoring
     )
 
+    assert end_event is event
     consumed.assert_called_once()
     if disable_monitoring:
         update.assert_not_called()
