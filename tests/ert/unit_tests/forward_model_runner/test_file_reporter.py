@@ -185,6 +185,18 @@ def test_dump_error_file_with_stderr(reporter):
 
 
 @pytest.mark.usefixtures("use_tmpdir")
+def test_that_dump_error_file_tolerates_non_utf8_stderr(reporter):
+    Path("stderr.out.0").write_bytes("E_MASSIVE_FAILURE æøå\n".encode("latin-1"))
+
+    reporter._dump_error_file(
+        ForwardModelStep({"name": "fmstep1", "stderr": "stderr.out.0"}, 0),
+        "massive_failure",
+    )
+
+    assert "E_MASSIVE_FAILURE" in Path(ERROR_file).read_text(encoding="utf-8")
+
+
+@pytest.mark.usefixtures("use_tmpdir")
 def test_old_file_deletion(reporter):
     # touch all files that are to be removed
     for f in [ERROR_file, STATUS_file]:
