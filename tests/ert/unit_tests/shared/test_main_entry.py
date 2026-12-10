@@ -128,7 +128,16 @@ def test_main_logging_argparse(monkeypatch, caplog):
 
 @pytest.mark.slow
 @pytest.mark.usefixtures("copy_poly_case")
-def test_storage_exception_is_not_unexpected_error(caplog):
+def test_storage_exception_is_not_unexpected_error(caplog, install_plugin):
+    install_plugin(
+        "zero_storage_lock_timeout",
+        """
+        from ert.storage import LocalStorage
+
+        LocalStorage.LOCK_TIMEOUT = 0
+        """,
+        server_only=True,
+    )
     caplog.set_level(logging.ERROR)
     Path("storage").mkdir()
 
