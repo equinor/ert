@@ -38,6 +38,14 @@ class EnvironmentConfig(BaseModel, extra="forbid"):
             to the directory of the configuration file. The `output_folder` and
             `simulation_folder` of the new run must not overlap the output and
             simulation folders of the earlier run.
+
+            The configuration must be the same as the configuration of the
+            earlier run, except for the location of the configuration file,
+            `output_folder`, `simulation_folder`, `continue_from`, the
+            `max_batch_num`, `max_function_evaluations` and `max_iterations`
+            settings in the `optimization` section, and the `server` and
+            `simulator` sections. If `random_seed` is not set, the random seed
+            of the earlier run is used.
             """
         ),
     )
@@ -59,6 +67,11 @@ class EnvironmentConfig(BaseModel, extra="forbid"):
 
             A positive integer used to seed the random number generator that is
             used to generate perturbed controls for gradient estimation.
+
+            If not set, a new seed is generated, unless `continue_from` is set,
+            in which case the seed of the earlier run is used. The copy of the
+            configuration file in the output folder contains the seed that was
+            used.
             """
         ),
     )  # type: ignore

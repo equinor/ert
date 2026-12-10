@@ -49,9 +49,9 @@ from ert.plugins import ErtRuntimePlugins
 from ert.run_arg import RunArg, create_run_arguments
 from ert.run_models.run_model_configs import EverestRunModelConfig
 from ert.runpaths import Runpaths
-from ert.storage import ExperimentState, ExperimentStatus
+from ert.storage import ExperimentState, ExperimentStatus, open_storage
 from ert.storage.local_ensemble import EverestRealizationInfo
-from ert.storage.local_experiment import LocalExperiment
+from ert.storage.local_experiment import ExperimentType, LocalExperiment
 from ert.substitutions import Substitutions
 from everest.config import (
     ControlConfig,
@@ -59,7 +59,7 @@ from everest.config import (
 )
 from everest.config.forward_model_config import ForwardModelStepConfig, SummaryResults
 from everest.optimizer.everest2ropt import everest2ropt
-from everest.strings import EVEREST
+from everest.strings import EVEREST, STORAGE_DIR
 from everest.util.ropt_unpacker import unpack_ropt_results
 
 from .event import EverestBatchResultEvent, EverestStatusEvent
@@ -84,6 +84,35 @@ class EverestExitCode(IntEnum):
 
 
 logger = logging.getLogger(EVEREST)
+
+
+def _validate_continue_from(everest_config: EverestConfig) -> None:
+    continue_from_dir = everest_config.continue_from_dir
+    if continue_from_dir is None:
+        return
+
+    storage_path = Path(continue_from_dir).resolve() / STORAGE_DIR
+    with open_storage(storage_path, mode="r") as storage:
+        source_experiment = next(
+            (
+                experiment
+                for experiment in storage.experiments
+                if experiment.experiment_type == ExperimentType.EVEREST
+            ),
+            None,
+        )
+        if source_experiment is None:
+            raise ValueError(
+                f"No Everest experiment found in continue_from storage {storage_path}"
+            )
+        try:
+            source_config = source_experiment.load_everest_config()
+        except FileNotFoundError as err:
+            raise ValueError(
+                "The source run has no recorded Everest configuration"
+            ) from err
+
+    everest_config.validate_continuation(source_config)
 
 
 def _get_well_file(ever_config: EverestConfig) -> tuple[Path, str]:
@@ -179,6 +208,9 @@ def _get_workflows(
 class EverestRunModel(RunModel, EverestRunModelConfig):
     _exit_code: EverestExitCode | None = PrivateAttr(default=None)
     _experiment: Experiment | None = PrivateAttr(default=None)
+    _everest_config_dump_for_storage: dict[str, object] | None = PrivateAttr(
+        default=None
+    )
     _eval_server_cfg: EvaluatorServerConfig | None = PrivateAttr(default=None)
     _batch_id: int = PrivateAttr(default=0)
 
@@ -197,6 +229,8 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
         status_queue: queue.SimpleQueue[StatusEvents] | None = None,
         runtime_plugins: ErtRuntimePlugins | None = None,
     ) -> EverestRunModel:
+        _validate_continue_from(everest_config)
+
         logger.info(
             "Using random seed: %d. To deterministically reproduce this experiment, "
             "add the above random seed to your configuration file.",
@@ -447,7 +481,7 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
             and everest_config.simulator.delete_run_path
         )
 
-        return cls(
+        run_model = cls(
             experiment_name=experiment_name,
             target_ensemble=target_ensemble,
             simulation_dir=everest_config.simulation_dir,
@@ -477,6 +511,10 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
             shape_registry=ShapeRegistry(),  # this one is not expected to be used,
             # but is needed for the observation localization
         )
+        run_model._everest_config_dump_for_storage = everest_config.model_dump(
+            mode="json"
+        )
+        return run_model
 
     @property
     def _everest_control_configs(self) -> list[EverestControl]:
@@ -727,9 +765,12 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
         return obj_config
 
     def _create_experiment_storage(self) -> LocalExperiment:
-        return self._storage.create_experiment(
+        experiment = self._storage.create_experiment(
             name=self.experiment_name, experiment_config=self.to_experiment_config()
         )
+        assert self._everest_config_dump_for_storage is not None
+        experiment.save_everest_config(self._everest_config_dump_for_storage)
+        return experiment
 
     def run_experiment(
         self,
