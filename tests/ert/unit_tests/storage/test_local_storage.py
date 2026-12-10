@@ -62,6 +62,18 @@ def test_create_experiment(tmp_path):
             assert index["name"] == "test-experiment"
 
 
+def test_that_the_everest_config_is_saved_in_a_separate_file(tmp_path):
+    config = {"environment": {"random_seed": 1234}}
+    with open_storage(tmp_path, mode="w") as storage:
+        experiment = storage.create_experiment(name="test-experiment")
+        experiment.save_everest_config(config)
+
+        assert experiment.load_everest_config() == config
+        assert (experiment.mount_point / "everest_config.json").is_file()
+        index = (experiment.mount_point / "index.json").read_text(encoding="utf-8")
+        assert "random_seed" not in index
+
+
 def test_that_loading_non_existing_experiment_throws(tmp_path):
     with (
         open_storage(tmp_path, mode="r") as storage,
