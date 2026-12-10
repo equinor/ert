@@ -14,7 +14,7 @@ from pydantic.dataclasses import dataclass
 from ert.config.parameter_config import LocalizationType, ParameterType
 
 from .analysis_module import ESSettings
-from .design_matrix import DesignMatrix, DesignMatrixConfig
+from .design_matrix import DesignMatrix, DesignMatrixConfig, FmuDesignConfig
 from .parsing import (
     ConfigDict,
     ConfigKeys,
@@ -336,12 +336,10 @@ class AnalysisConfig:
                 f"keyword is supported, occurred '{num_occurrences}' times"
             )
         for config in fmu_design_configuration:
-            dm_config = DesignMatrixConfig.from_config_list(
-                config, default_design_sheet="designinput"
-            )
+            fmu_design_config = FmuDesignConfig.from_config_list(config)
             design_matrices.append(
                 DesignMatrix.from_fmu_design_config(
-                    dm_config,
+                    fmu_design_config,
                     config_dict.get(ConfigKeys.RANDOM_SEED),
                     parameter_type_update_strategies.get(ParameterType.GEN_KW),
                 )

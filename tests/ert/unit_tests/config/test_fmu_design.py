@@ -21,6 +21,7 @@ from fmudesign.fmudesignrunner import EXAMPLES
 def write_fmu_design_workbook(
     path: str | Path,
     *,
+    general_sheet: str = "general_input",
     design_sheet: str = "designinput",
     default_sheet: str = "defaultvalues",
     design_values: str = "faults,,scenario,FAULT_POSITION,east,-1,west,1",
@@ -29,7 +30,7 @@ def write_fmu_design_workbook(
     distribution_seed: str = "None",
 ) -> None:
     sheets = {
-        "general_input": dedent(
+        general_sheet: dedent(
             f"""\
             designtype,onebyone
             repeats,1
@@ -67,23 +68,25 @@ def parse_ert_config_with_fmu_design(
 
 def test_that_sheet_names_can_be_provided_to_fmu_design_config_keyword(use_tmpdir):
     design_file = "design.xlsx"
-    custom_design_sheet = "foo"
-    custom_default_sheet = "bar"
+    custom_general_sheet = "foo"
+    custom_design_sheet = "bar"
+    custom_default_sheet = "baz"
     write_fmu_design_workbook(
         design_file,
+        general_sheet=custom_general_sheet,
         design_sheet=custom_design_sheet,
         default_sheet=custom_default_sheet,
     )
 
     ert_config = parse_ert_config_with_fmu_design(
-        f"FMU_DESIGN {design_file} "
+        f"FMU_DESIGN {design_file} GENERAL_SHEET:{custom_general_sheet} "
         f"DESIGN_SHEET:{custom_design_sheet} DEFAULT_SHEET:{custom_default_sheet}"
     )
 
     design_matrix = ert_config.analysis_config.design_matrix
     assert (
-        design_matrix.origin
-        == f"{design_file} ({custom_design_sheet} {custom_default_sheet})"
+        design_matrix.origin == f"{design_file} "
+        f"({custom_general_sheet} {custom_design_sheet} {custom_default_sheet})"
     )
 
 
