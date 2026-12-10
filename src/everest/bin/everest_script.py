@@ -17,12 +17,17 @@ from opentelemetry.trace import Status, StatusCode
 
 from _ert.threading import ErtThread
 from ert.config import QueueSystem
+from ert.ensemble_evaluator import EndEvent
 from ert.scheduler import create_driver
 from ert.scheduler.driver import Driver, FailedSubmit
 from ert.scheduler.event import StartedEvent
 from ert.services.ert_client import ErtClient
 from ert.storage import ErtStorageException, open_storage
-from ert.storage.local_experiment import ExperimentState, ExperimentType
+from ert.storage.local_experiment import (
+    ExperimentState,
+    ExperimentStatus,
+    ExperimentType,
+)
 from ert.trace import get_traceparent, trace
 from ert.utils import makedirs_if_needed
 from everest.config import EverestConfig, ServerConfig
@@ -347,22 +352,30 @@ async def run_everest(options: argparse.Namespace) -> None:
     experiment_id = client.start_experiment(config_dict)
 
     # blocks until the run is finished
+    end_event: EndEvent | None = None
     if options.gui:
         from everest.gui.main import run_gui  # ruff: ignore[import-outside-top-level]
 
-        monitor_thread = ErtThread(
-            target=run_empty_server_monitor
+        monitor = (
+            run_empty_server_monitor
             if options.disable_monitoring
-            else run_server_monitor,
+            else run_server_monitor
+        )
+
+        def run_monitor() -> None:
+            nonlocal end_event
+            end_event = monitor(client, experiment_id)
+
+        monitor_thread = ErtThread(
+            target=run_monitor,
             name="EVEREST CLI monitor thread",
-            args=[client, experiment_id],
             daemon=True,
         )
         monitor_thread.start()
         run_gui(options.config.output_dir)
         monitor_thread.join()
     else:
-        await run_server_monitor_async(
+        end_event = await run_server_monitor_async(
             client=client,
             experiment_id=experiment_id,
             disable_monitoring=options.disable_monitoring,
@@ -370,8 +383,9 @@ async def run_everest(options: argparse.Namespace) -> None:
 
     msg: str = ""
     experiment_status = get_experiment_status(options.config.storage_dir)
-    if experiment_status and experiment_status.state == ExperimentState.failed:
-        msg = f"EVEREST run failed with: {experiment_status.message or 'Unknown error'}"
+    failure_message = _get_failure_message(experiment_status, end_event)
+    if failure_message is not None:
+        msg = f"EVEREST run failed with: {failure_message}"
         logger.error(msg)
         err = SystemExit(msg)
         span = trace.get_current_span()
@@ -385,6 +399,19 @@ async def run_everest(options: argparse.Namespace) -> None:
         )
         logger.info(msg)
         print(msg)
+
+
+def _get_failure_message(
+    experiment_status: ExperimentStatus | None, end_event: EndEvent | None
+) -> str | None:
+    if experiment_status is None:
+        # Storage lists no experiment before its first batch is created.
+        if isinstance(end_event, EndEvent) and end_event.failed:
+            return end_event.msg or "Unknown error"
+        return None
+    if experiment_status.state == ExperimentState.failed:
+        return experiment_status.message or "Unknown error"
+    return None
 
 
 def experiment_already_running(options: argparse.Namespace) -> bool:

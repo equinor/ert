@@ -261,16 +261,16 @@ class _ServerMonitor:
 def run_server_monitor(
     client: ErtClient,
     experiment_id: str,
-) -> None:
+) -> EndEvent | None:
     monitor = _ServerMonitor()
-    start_monitor(client, callback=monitor.update, experiment_id=experiment_id)
+    return start_monitor(client, callback=monitor.update, experiment_id=experiment_id)
 
 
 def run_empty_server_monitor(
     client: ErtClient,
     experiment_id: str,
-) -> None:
-    start_monitor(client, callback=lambda _: None, experiment_id=experiment_id)
+) -> EndEvent | None:
+    return start_monitor(client, callback=lambda _: None, experiment_id=experiment_id)
 
 
 def get_opt_status_from_batch_result_event(
@@ -296,31 +296,40 @@ def start_monitor(
     client: ErtClient,
     callback: Callable[[dict[str, Any]], None],
     experiment_id: str,
-) -> None:
+) -> EndEvent | None:
     """
     Checks status on EVEREST server and calls callback when status changes
 
-    Monitoring stops when the server stops answering.
+    Monitoring stops when the server stops answering. Returns the last
+    EndEvent received, if any.
     """
     from ert.run_models.event import (  # ruff: ignore[import-outside-top-level]
         EverestBatchResultEvent,
     )
 
+    end_event: EndEvent | None = None
     for event in client.iter_events(experiment_id):
         if isinstance(event, EverestBatchResultEvent):
             callback({OPT_PROGRESS_ID: get_opt_status_from_batch_result_event(event)})
         else:
             callback({SIM_PROGRESS_ID: event})
+        if isinstance(event, EndEvent):
+            end_event = event
+    return end_event
 
 
 async def start_monitor_async(
     client: ErtClient,
     callback: Callable[[dict[str, Any]], None],
     experiment_id: str,
-) -> None:
+) -> EndEvent | None:
+    end_event: EndEvent | None = None
     async with aclosing(client.iter_events_async(experiment_id)) as events:
         async for event in events:
             callback(_monitor_event(event))
+            if isinstance(event, EndEvent):
+                end_event = event
+    return end_event
 
 
 def _monitor_event(event: StatusEvents) -> dict[str, Any]:
@@ -338,6 +347,8 @@ async def run_server_monitor_async(
     experiment_id: str,
     *,
     disable_monitoring: bool = False,
-) -> None:
+) -> EndEvent | None:
     callback = (lambda _: None) if disable_monitoring else _ServerMonitor().update
-    await start_monitor_async(client, callback=callback, experiment_id=experiment_id)
+    return await start_monitor_async(
+        client, callback=callback, experiment_id=experiment_id
+    )

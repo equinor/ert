@@ -6,6 +6,7 @@ from unittest.mock import DEFAULT, patch
 import pytest
 
 from ert.config import QueueSystem
+from ert.ensemble_evaluator import EndEvent
 from ert.run_models.everest_run_model import ExperimentStatus
 from ert.storage import ExperimentState, open_storage
 from ert.storage.local_experiment import ExperimentType
@@ -366,6 +367,134 @@ def test_exception_raised_when_server_run_fails_monitor(
 
     with pytest.raises(SystemError, match="Reality was ripped to shreds!"):
         monitor_entry(["config.yml"])
+
+
+@patch("everest.bin.everest_script.get_experiment_status", return_value=None)
+@patch(
+    "everest.bin.everest_script.run_server_monitor_async",
+    return_value=EndEvent(failed=True, msg="Configuration mismatch"),
+)
+@patch("everest.bin.everest_script.start_server")
+@patch(
+    "everest.bin.everest_script.ErtClient",
+    **{"get_client.side_effect": [TimeoutError(), DEFAULT]},
+)
+def test_that_everest_run_reports_a_failed_end_event_if_storage_has_no_status(
+    everest_script_api_mock,
+    start_server_mock,
+    start_monitor_mock,
+    get_experiment_status_mock,
+    use_tmpdir,
+):
+    Path("config.yml").touch()
+    config = everest_config_with_defaults(config_path="./config.yml")
+    config.write_to_file("config.yml")
+
+    with pytest.raises(
+        SystemExit, match=r"^EVEREST run failed with: Configuration mismatch$"
+    ):
+        everest_entry(["config.yml"])
+
+    start_monitor_mock.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("disable_monitoring", "monitor"),
+    [(False, "run_server_monitor"), (True, "run_empty_server_monitor")],
+)
+@patch("everest.gui.main.run_gui")
+@patch("everest.bin.everest_script.get_experiment_status", return_value=None)
+@patch("everest.bin.everest_script.start_server")
+@patch(
+    "everest.bin.everest_script.ErtClient",
+    **{"get_client.side_effect": [TimeoutError(), DEFAULT]},
+)
+def test_that_everest_run_with_gui_reports_a_failed_end_event(
+    everest_script_api_mock,
+    start_server_mock,
+    get_experiment_status_mock,
+    run_gui_mock,
+    disable_monitoring,
+    monitor,
+    use_tmpdir,
+):
+    Path("config.yml").touch()
+    config = everest_config_with_defaults(config_path="./config.yml")
+    config.write_to_file("config.yml")
+    args = ["config.yml", "--gui"]
+    if disable_monitoring:
+        args.append("--disable-monitoring")
+
+    with (
+        patch(
+            f"everest.bin.everest_script.{monitor}",
+            return_value=EndEvent(failed=True, msg="Configuration mismatch"),
+        ) as monitor_mock,
+        pytest.raises(
+            SystemExit, match=r"^EVEREST run failed with: Configuration mismatch$"
+        ),
+    ):
+        everest_entry(args)
+
+    monitor_mock.assert_called_once()
+    run_gui_mock.assert_called_once()
+
+
+@patch(
+    "everest.bin.everest_script.get_experiment_status",
+    return_value=ExperimentStatus(
+        state=ExperimentState.stopped, message="Optimization aborted."
+    ),
+)
+@patch(
+    "everest.bin.everest_script.run_server_monitor_async",
+    return_value=EndEvent(failed=True, msg="Optimization aborted"),
+)
+@patch("everest.bin.everest_script.start_server")
+@patch(
+    "everest.bin.everest_script.ErtClient",
+    **{"get_client.side_effect": [TimeoutError(), DEFAULT]},
+)
+def test_that_everest_run_reports_the_stored_status_instead_of_the_end_event(
+    everest_script_api_mock,
+    start_server_mock,
+    start_monitor_mock,
+    get_experiment_status_mock,
+    use_tmpdir,
+):
+    Path("config.yml").touch()
+    config = everest_config_with_defaults(config_path="./config.yml")
+    config.write_to_file("config.yml")
+
+    with capture_streams() as (out, _):
+        everest_entry(["config.yml"])
+
+    assert "EVEREST run finished with: Optimization aborted." in out.getvalue()
+
+
+@patch(
+    "everest.bin.monitor_script.run_server_monitor",
+    return_value=EndEvent(failed=True, msg="Configuration mismatch"),
+)
+@patch("everest.bin.monitor_script.get_experiment_status", return_value=None)
+@patch(
+    "everest.bin.monitor_script.ErtClient",
+    **{"get_client.return_value.experiment_ids.return_value": ["test-experiment-id"]},
+)
+def test_that_everest_monitor_reports_a_failed_end_event_if_storage_has_no_status(
+    monitor_script_api_mock,
+    get_experiment_status_mock,
+    start_monitor_mock,
+    use_tmpdir,
+):
+    Path("config.yml").touch()
+    config = everest_config_with_defaults(config_path="./config.yml")
+    config.write_to_file("config.yml")
+
+    with pytest.raises(SystemExit, match=r"^Configuration mismatch$"):
+        monitor_entry(["config.yml"])
+
+    start_monitor_mock.assert_called_once()
 
 
 class ServerStatus:
