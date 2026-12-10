@@ -61,6 +61,14 @@ def test_create_experiment(tmp_path):
             assert index["id"] == str(experiment.id)
             assert index["name"] == "test-experiment"
 
+        config = {"environment": {"random_seed": 1234}}
+        experiment.save_everest_config(config)
+        assert experiment.load_everest_config() == config
+        assert (experiment_path / "everest_config.json").is_file()
+        assert "everest_config" not in (experiment_path / "index.json").read_text(
+            encoding="utf-8"
+        )
+
 
 def test_that_loading_non_existing_experiment_throws(tmp_path):
     with (

@@ -6,6 +6,7 @@ from unittest.mock import DEFAULT, patch
 import pytest
 
 from ert.config import QueueSystem
+from ert.ensemble_evaluator import EndEvent
 from ert.run_models.everest_run_model import ExperimentStatus
 from ert.storage import ExperimentState, open_storage
 from ert.storage.local_experiment import ExperimentType
@@ -343,6 +344,34 @@ def test_exception_raised_when_server_run_fails(
         everest_entry(["config.yml"])
 
     start_monitor_mock.assert_awaited_once()
+
+
+@patch("everest.bin.everest_script.get_experiment_status", return_value=None)
+@patch(
+    "everest.bin.everest_script.run_server_monitor_async",
+    return_value=EndEvent(failed=True, msg="Configuration mismatch"),
+)
+@patch("everest.bin.everest_script.start_server")
+@patch("everest.config.ServerConfig.get_server_context_from_conn_info")
+@patch(
+    "everest.bin.everest_script.ErtClient",
+    **{"get_client.side_effect": [TimeoutError(), DEFAULT]},
+)
+def test_that_everest_entry_reports_failure_from_end_event(
+    everest_script_api_mock,
+    get_server_context_from_conn_info_mock,
+    start_server_mock,
+    start_monitor_mock,
+    get_experiment_status_mock,
+    use_tmpdir,
+):
+    Path("config.yml").touch()
+    everest_config_with_defaults(config_path="./config.yml").write_to_file("config.yml")
+
+    with pytest.raises(SystemExit, match="Configuration mismatch"):
+        everest_entry(["config.yml"])
+
+    get_experiment_status_mock.assert_called_once()
 
 
 @patch(

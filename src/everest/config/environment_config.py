@@ -84,4 +84,5 @@ class EnvironmentConfig(BaseModel, extra="forbid"):
     def validate_random_seed(self) -> Self:
         if self.random_seed is None:
             self.random_seed = SeedSequence().entropy
+            self.model_fields_set.discard("random_seed")
         return self

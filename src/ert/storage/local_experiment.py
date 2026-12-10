@@ -1040,6 +1040,22 @@ class LocalExperiment(BaseMode):
         return self._path / "workflow_events.jsonl"
 
     @require_write
+    def save_everest_config(self, config: dict[str, Any]) -> None:
+        """Save the Everest configuration used for this experiment."""
+        self._storage._write_transaction(
+            self._path / "everest_config.json",
+            json.dumps(config, indent=2).encode("utf-8"),
+        )
+
+    def load_everest_config(self) -> dict[str, Any]:
+        """Load the Everest configuration saved for this experiment."""
+        with (self._path / "everest_config.json").open(encoding="utf-8") as file:
+            config = json.load(file)
+        if not isinstance(config, dict):
+            raise ValueError("The saved Everest configuration must be a JSON object")
+        return config
+
+    @require_write
     def append_workflow_events(self, lines: Iterable[str]) -> None:
         """Append already JSON-serialized workflow log events, one per line."""
         events_path = self.workflow_events_path

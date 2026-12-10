@@ -17,6 +17,7 @@ from opentelemetry.trace import Status, StatusCode
 
 from _ert.threading import ErtThread
 from ert.config import QueueSystem
+from ert.ensemble_evaluator import EndEvent
 from ert.scheduler import create_driver
 from ert.scheduler.driver import Driver, FailedSubmit
 from ert.scheduler.event import StartedEvent
@@ -347,22 +348,33 @@ async def run_everest(options: argparse.Namespace) -> None:
     experiment_id = client.start_experiment(config_dict)
 
     # blocks until the run is finished
+    end_event: EndEvent | None = None
     if options.gui:
         from everest.gui.main import run_gui  # ruff: ignore[import-outside-top-level]
 
+        end_events: list[EndEvent] = []
+
+        def monitor_server() -> None:
+            monitor = (
+                run_empty_server_monitor
+                if options.disable_monitoring
+                else run_server_monitor
+            )
+            end_event = monitor(client, experiment_id)
+            if isinstance(end_event, EndEvent):
+                end_events.append(end_event)
+
         monitor_thread = ErtThread(
-            target=run_empty_server_monitor
-            if options.disable_monitoring
-            else run_server_monitor,
+            target=monitor_server,
             name="EVEREST CLI monitor thread",
-            args=[client, experiment_id],
             daemon=True,
         )
         monitor_thread.start()
         run_gui(options.config.output_dir)
         monitor_thread.join()
+        end_event = end_events[-1] if end_events else None
     else:
-        await run_server_monitor_async(
+        end_event = await run_server_monitor_async(
             client=client,
             experiment_id=experiment_id,
             disable_monitoring=options.disable_monitoring,
@@ -372,6 +384,14 @@ async def run_everest(options: argparse.Namespace) -> None:
     experiment_status = get_experiment_status(options.config.storage_dir)
     if experiment_status and experiment_status.status == ExperimentState.failed:
         msg = f"EVEREST run failed with: {experiment_status.message or 'Unknown error'}"
+        logger.error(msg)
+        err = SystemExit(msg)
+        span = trace.get_current_span()
+        span.set_status(Status(StatusCode.ERROR))
+        span.record_exception(err)
+        raise err
+    if isinstance(end_event, EndEvent) and end_event.failed:
+        msg = f"EVEREST run failed with: {end_event.msg or 'Unknown error'}"
         logger.error(msg)
         err = SystemExit(msg)
         span = trace.get_current_span()
