@@ -814,12 +814,7 @@ def test_cli_runs_without_observations_for_non_update_modes(mode):
 
     run_cli(mode, "--disable-monitoring", "poly.ert")
 
-
-@pytest.mark.usefixtures("copy_poly_case")
-def test_that_test_run_starts_the_registered_experiment_and_monitors_its_events(
-    monkeypatch,
-):
-    server = Mock(spec=ErtServerController)
+def get_default_mock_client() -> Mock:
     client = Mock(spec=ErtClient)
     client.register_ert_experiment.return_value = "registered-config"
     client.get_runmodel_data.return_value = {
@@ -827,6 +822,14 @@ def test_that_test_run_starts_the_registered_experiment_and_monitors_its_events(
         "number_of_active_realizations": 1,
     }
     client.runpath_exists.return_value = False
+    return client
+
+@pytest.mark.usefixtures("copy_poly_case")
+def test_that_test_run_starts_the_registered_experiment_and_monitors_its_events(
+    monkeypatch,
+):
+    server = Mock(spec=ErtServerController)
+    client = get_default_mock_client()
     event_queue = SimpleQueue()
     event_thread = Mock()
     event_thread.is_alive.return_value = False
@@ -865,13 +868,7 @@ def test_that_cli_prints_run_warnings_only_when_monitoring_is_enabled(
     capsys, disable_monitoring: bool
 ):
     server = Mock(spec=ErtServerController)
-    client = Mock(spec=ErtClient)
-    client.register_ert_experiment.return_value = "registered-config"
-    client.get_runmodel_data.return_value = {
-        "number_of_existing_runpaths": 0,
-        "number_of_active_realizations": 1,
-    }
-    client.runpath_exists.return_value = False
+    client = get_default_mock_client()
     event_queue = SimpleQueue()
     event_queue.put(WarningEvent(msg="NUM_CPU overspending"))
     event_queue.put(WarningEvent(msg="REALIZATION_MEMORY overspending"))
@@ -922,13 +919,7 @@ def test_that_interrupted_event_stream_setup_discards_the_unstarted_experiment(
     interrupt_at: str,
 ):
     server = Mock(spec=ErtServerController)
-    client = Mock(spec=ErtClient)
-    client.register_ert_experiment.return_value = "registered-config"
-    client.get_runmodel_data.return_value = {
-        "number_of_existing_runpaths": 0,
-        "number_of_active_realizations": 1,
-    }
-    client.runpath_exists.return_value = False
+    client = get_default_mock_client()
     event_thread = Mock()
     event_thread.is_alive.return_value = False
     if interrupt_at == "setup":
@@ -964,13 +955,7 @@ def test_that_interrupted_start_cancels_or_discards_before_server_shutdown(
     accepted, start_error: BaseException
 ):
     server = Mock(spec=ErtServerController)
-    client = Mock(spec=ErtClient)
-    client.register_ert_experiment.return_value = "registered-config"
-    client.get_runmodel_data.return_value = {
-        "number_of_existing_runpaths": 0,
-        "number_of_active_realizations": 1,
-    }
-    client.runpath_exists.return_value = False
+    client = get_default_mock_client()
     client.start_experiment_ert.side_effect = start_error
     client.stop_server.return_value = True
     client.discard_registration_if_unstarted.return_value = not accepted
@@ -1010,13 +995,7 @@ def test_that_interrupted_start_cancels_or_discards_before_server_shutdown(
 @pytest.mark.usefixtures("copy_poly_case")
 def test_that_interrupted_start_reports_lost_connection_before_cancellation():
     server = Mock(spec=ErtServerController)
-    client = Mock(spec=ErtClient)
-    client.register_ert_experiment.return_value = "registered-config"
-    client.get_runmodel_data.return_value = {
-        "number_of_existing_runpaths": 0,
-        "number_of_active_realizations": 1,
-    }
-    client.runpath_exists.return_value = False
+    client = get_default_mock_client()
     client.start_experiment_ert.side_effect = KeyboardInterrupt
     client.stop_server.return_value = True
     client.discard_registration_if_unstarted.return_value = False
@@ -1078,13 +1057,7 @@ def test_that_failed_cancellation_shuts_down_server_before_waiting_for_event_thr
     thread_remains_alive: bool,
 ):
     server = Mock(spec=ErtServerController)
-    client = Mock(spec=ErtClient)
-    client.register_ert_experiment.return_value = "registered-config"
-    client.get_runmodel_data.return_value = {
-        "number_of_existing_runpaths": 0,
-        "number_of_active_realizations": 1,
-    }
-    client.runpath_exists.return_value = False
+    client = get_default_mock_client()
     if isinstance(stop_result, Exception):
         client.stop_server.side_effect = stop_result
     else:
