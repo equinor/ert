@@ -215,11 +215,13 @@ def test_that_date_columns_in_fmu_design_are_converted_to_strings_with_warning(
 def test_that_date_columns_in_fmu_design_are_parsed_identically_to_design_matrix(
     use_tmpdir, date1, date2
 ):
+    random_seed = "123"
     design_file = "design.xlsx"
     write_fmu_design_workbook(
         design_file,
         design_values="breakthrough,,scenario,BREAKTHROUGH_DATE,early,-1,late,1",
         default_values="BREAKTHROUGH_DATE,0",
+        distribution_seed=random_seed,
     )
     workbook = openpyxl.load_workbook(design_file)
     # senscase value 1 and 2 are located at F2 and H2 in designinput
@@ -228,10 +230,7 @@ def test_that_date_columns_in_fmu_design_are_parsed_identically_to_design_matrix
     workbook.save(design_file)
 
     generated_file = "foo.xlsx"
-    random_seed = 123
-    FmudesignDesignMatrix(
-        excel_to_config(design_file, fallback_distribution_seed=random_seed)
-    ).to_xlsx(generated_file)
+    FmudesignDesignMatrix(excel_to_config(design_file)).to_xlsx(generated_file)
 
     design_matrix = parse_ert_config_with_fmu_design(
         f"DESIGN_MATRIX {generated_file} "
@@ -334,10 +333,14 @@ def test_that_fmudesign_examples_are_parsed_identical_by_fmudesign_and_design_ma
     shutil.copytree(examples_dir, ".", dirs_exist_ok=True)
 
     generated_file = f"generated_{example.filename}"
-    random_seed = 123
-    FmudesignDesignMatrix(
-        excel_to_config(example.filename, fallback_distribution_seed=random_seed)
-    ).to_xlsx(generated_file)
+    config = excel_to_config(example.filename)
+    # If fmudesign have no seed, we must give it ert's.
+    # If fmudesign has a seed, we must give it to ert.
+    random_seed = (
+        config.distribution_seed if config.distribution_seed is not None else 123
+    )
+    config.distribution_seed = random_seed
+    FmudesignDesignMatrix(config).to_xlsx(generated_file)
 
     design_matrix = parse_ert_config_with_fmu_design(
         f"DESIGN_MATRIX {generated_file} "

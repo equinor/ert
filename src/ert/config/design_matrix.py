@@ -99,7 +99,7 @@ class DesignMatrix:
     def from_fmu_design_config(
         cls,
         config: DesignMatrixConfig,
-        fallback_distribution_seed: int | None,
+        random_seed: int | None,
         gen_kw_update_strategy: LocalizationType | None = None,
     ) -> DesignMatrix:
         default_sheet = config.default_sheet or "defaultvalues"
@@ -108,21 +108,24 @@ class DesignMatrix:
                 input_filename=str(config.filename),
                 design_input_sheet=config.design_sheet,
                 default_val_sheet=default_sheet,
-                fallback_distribution_seed=fallback_distribution_seed,
             )
             if fmudesign_config.distribution_seed is None:
-                ConfigWarning.warn(
-                    "Neither 'distribution_seed' in fmudesign general_input or "
-                    "RANDOM_SEED in the ert configuration was provided.\nConsider "
-                    "adding a random seed to make the fmudesign sampling reproducible.",
-                    config.filename,
-                )
+                fmudesign_config.distribution_seed = random_seed
             design = FmudesignDesignMatrix(fmudesign_config)
         except ValueError as err:
             raise ConfigValidationError(
                 f"Error when generating design matrix with FMU_DESIGN:\n{err}",
                 str(config.filename),
             ) from err
+
+        if fmudesign_config.distribution_seed is None:
+            ConfigWarning.warn(
+                "Neither 'distribution_seed' in fmudesign general_input or "
+                "RANDOM_SEED in the ert configuration was provided.\n"
+                "Consider adding a random seed to make the fmudesign sampling "
+                "reproducible.",
+                config.filename,
+            )
 
         mix_typed_cols = [
             col
