@@ -881,12 +881,12 @@ def test_that_es_mda_select_prior_run_box_is_disabled_when_there_are_no_valid_ca
 
     add_experiment_manually(qtbot, gui, ensemble_name="test_ensemble")
 
-    assert ensemble_selector.count() == 0
-    assert not select_prior_button.isEnabled()
+    assert ensemble_selector.count() == 1
+    assert select_prior_button.isEnabled()
 
     run_experiment(EnsembleExperiment, gui)
 
-    assert ensemble_selector.count() == 1
+    assert ensemble_selector.count() == 2
     assert select_prior_button.isEnabled()
 
 

@@ -91,15 +91,16 @@ def create_prior_ensemble_selector(notifier: ErtNotifier) -> EnsembleSelector:
         ensembles: Iterable[Ensemble],
     ) -> Iterable[Ensemble]:
         """
-        Ensemble experiment type, which consists just from one iteration,
-        is always eligible as an MDA prior ensemble. Used to spare some computing
-        time if users decide to run ES-MDA based on Ensemble Experiment
-        results.
+        Ensemble experiment and manually sampled ensembles, which consist of
+        just one iteration, are always eligible as an MDA prior ensemble. Used
+        to spare some computing time if users decide to run ES-MDA based on
+        Ensemble Experiment results or on an evaluated manually sampled ensemble.
         """
         return (
             ensemble
             for ensemble in ensembles
-            if ensemble.experiment.experiment_type == ExperimentType.ENSEMBLE_EXPERIMENT
+            if ensemble.experiment.experiment_type
+            in {ExperimentType.ENSEMBLE_EXPERIMENT, ExperimentType.MANUALLY_SAMPLED}
         )
 
     filters: list[Callable[[Iterable[Ensemble]], Iterable[Ensemble]]] = [

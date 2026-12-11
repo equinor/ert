@@ -245,7 +245,7 @@ class StorageWidget(QWidget):
                                 for d in self._ert_config.observation_declarations
                             ],
                             "ert_templates": self._ert_config.ert_templates,
-                            "experiment_type": ExperimentType.MANUAL,
+                            "experiment_type": ExperimentType.MANUALLY_SAMPLED,
                             "shape_registry": self._ert_config.shape_registry.model_dump(  # ruff: ignore[line-too-long]
                                 mode="json"
                             ),
