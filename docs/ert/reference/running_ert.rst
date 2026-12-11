@@ -54,6 +54,21 @@ Contact the named user if you need help checking or removing the file.
    machines. Deleting a lock file while it is in use can allow multiple ERT
    processes to use the same storage folder at once.
 
+.. _experiment_names:
+
+Experiment names
+~~~~~~~~~~~~~~~~
+
+An experiment name does not have to be unique. If there already is an
+experiment with the same name, ERT adds a number to the name of the new
+experiment. The existing experiment is not changed or overwritten.
+
+For example, running three experiments named ``my_experiment`` gives the
+experiments ``my_experiment``, ``my_experiment_0`` and ``my_experiment_1``.
+
+Multiple data assimilation run from a prior ensemble is an exception. The
+experiment is always named ``Run from <prior ensemble>``.
+
 Command line interface (CLI)
 ----------------------------
 
