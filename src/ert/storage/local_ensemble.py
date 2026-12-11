@@ -13,7 +13,6 @@ from datetime import UTC, datetime
 from functools import cache
 from multiprocessing.pool import ThreadPool
 from pathlib import Path
-from tempfile import mkdtemp
 from typing import TYPE_CHECKING, assert_never, cast
 from uuid import UUID
 
@@ -253,24 +252,17 @@ class LocalEnsemble(BaseMode):
         *,
         experiment_id: UUID,
     ) -> LocalEnsemble:
-        staging_path = Path(mkdtemp(dir=storage._swap_path))
         try:
-            shutil.copytree(self.mount_point, staging_path, dirs_exist_ok=True)
-            self._make_directories_writable(staging_path)
-            index = _Index.model_validate_json(
-                (staging_path / "index.json").read_text(encoding="utf-8")
-            ).model_copy(update={"id": uuid, "experiment_id": experiment_id})
-            storage._write_transaction(
-                staging_path / "index.json",
-                index.model_dump_json(indent=2).encode("utf-8"),
-            )
-            path.parent.mkdir(parents=True, exist_ok=True)
-            staging_path.rename(path)
+            shutil.copytree(self.mount_point, path, dirs_exist_ok=True)
         finally:
-            if staging_path.exists():
-                self._make_directories_writable(staging_path)
-                shutil.rmtree(staging_path)
-
+            self._make_directories_writable(path)
+        index = _Index.model_validate_json(
+            (path / "index.json").read_text(encoding="utf-8")
+        ).model_copy(update={"id": uuid, "experiment_id": experiment_id})
+        storage._write_transaction(
+            path / "index.json",
+            index.model_dump_json(indent=2).encode("utf-8"),
+        )
         return LocalEnsemble(storage, path, Mode.WRITE)
 
     @staticmethod

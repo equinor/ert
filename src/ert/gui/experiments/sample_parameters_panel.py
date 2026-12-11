@@ -159,16 +159,18 @@ class SampleParametersPanel(UtilityActionPanel):
 
         def sample() -> UtilityActionResult:
             try:
-                with open_storage(storage_path, mode="w") as storage:
-                    ensemble = storage.create_experiment(
+                with (
+                    open_storage(storage_path, mode="w") as storage,
+                    storage.create_experiment(
                         experiment_config=_manually_sampled_experiment_config(config),
                         name=experiment_name,
-                    ).create_ensemble(
+                    ).create_ensemble_transaction(
                         name=ensemble_name,
                         ensemble_size=config.ensemble_size,
-                    )
+                    ) as transaction,
+                ):
                     sample_prior(
-                        ensemble=ensemble,
+                        ensemble=transaction.ensemble,
                         active_realizations=active_realizations,
                         random_seed=config.random_seed,
                         num_realizations=config.runpath_config.num_realizations,
@@ -176,6 +178,7 @@ class SampleParametersPanel(UtilityActionPanel):
                             design_matrix.design_matrix_df if design_matrix else None
                         ),
                     )
+                    transaction.commit()
             except OSError as err:
                 logger.error(str(err))
                 return UtilityActionResult(
