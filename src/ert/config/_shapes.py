@@ -90,7 +90,10 @@ class PolygonShapeConfig(ShapeConfig):
         line_strings = xtgeo_polygons.get_shapely_objects()
 
         try:
-            separate_polygons = [shapely.Polygon(poly.coords) for poly in line_strings]
+            separate_polygons = [
+                shapely.make_valid(shapely.Polygon(poly.coords))
+                for poly in line_strings
+            ]
             polygon_union = shapely.union_all(separate_polygons)
         except Exception as e:
             raise ValueError(f"Failed to create polygon from file {filepath}") from e
@@ -145,6 +148,13 @@ class PolygonShapeConfig(ShapeConfig):
         return np.asarray(
             shapely.contains_xy(self._polygon, east, north), dtype=np.bool_
         )
+
+    def get_polygon_outline_vertices(self) -> list[list[tuple[float, float]]]:
+        """Return the (east, north) vertices of the outline of each polygon."""
+        return [
+            [(float(east), float(north)) for east, north in polygon.exterior.coords]
+            for polygon in self._polygon.geoms
+        ]
 
     def __eq__(self, other: object) -> bool:
         """Compare two PolygonShapeConfig instances by geometry.

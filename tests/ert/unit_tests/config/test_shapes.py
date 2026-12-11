@@ -360,6 +360,39 @@ def test_that_polygons_are_equal_within_tolerance(mocked_files):
     assert shape1 == shape2
 
 
+def test_that_self_intersecting_polygon_is_split_into_valid_polygons(mocked_files):
+    bowtie_crossing_at_5_5 = dedent(
+        """
+        0.0 0.0 0.0
+        10.0 10.0 0.0
+        10.0 0.0 0.0
+        0.0 10.0 0.0
+        0.0 0.0 0.0
+        999.0 999.0 999.0
+        """
+    )
+    separate_square = dedent(
+        """
+        20.0 0.0 0.0
+        20.0 1.0 0.0
+        21.0 1.0 0.0
+        21.0 0.0 0.0
+        20.0 0.0 0.0
+        999.0 999.0 999.0
+        """
+    )
+
+    mocked_files["polygon.pol"] = bowtie_crossing_at_5_5 + separate_square
+    shape = PolygonShapeConfig.from_file("polygon.pol")
+
+    expected = [
+        [(20.0, 0.0), (20.0, 1.0), (21.0, 1.0), (21.0, 0.0), (20.0, 0.0)],
+        [(5.0, 5.0), (10.0, 10.0), (10.0, 0.0), (5.0, 5.0)],
+        [(0.0, 0.0), (0.0, 10.0), (5.0, 5.0), (0.0, 0.0)],
+    ]
+    assert shape == _polygon_from_coords(expected)
+
+
 def test_that_polygons_are_not_equal_outside_tolerance(mocked_files):
     mocked_files["polygon1.pol"] = dedent(
         """
@@ -423,3 +456,32 @@ def test_that_polygons_are_not_equal_to_circles():
     shape2 = CircleShapeConfig(east=1.0, north=1.0, radius=1.0)
 
     assert shape1 != shape2
+
+
+def test_that_polygon_outline_vertices_are_one_closed_ring_per_polygon(mocked_files):
+    polygon = dedent(
+        """
+        0.0 0.0 0.0
+        0.0 1.0 0.0
+        1.0 1.0 0.0
+        1.0 0.0 0.0
+        0.0 0.0 0.0
+        999.0 999.0 999.0
+        2.0 2.0 0.0
+        2.0 3.0 0.0
+        3.0 3.0 0.0
+        3.0 2.0 0.0
+        2.0 2.0 0.0
+        999.0 999.0 999.0
+        """
+    )
+
+    mocked_files["disjoint.pol"] = polygon
+    shape = PolygonShapeConfig.from_file("disjoint.pol").get_polygon_outline_vertices()
+
+    assert len(shape) == 2
+    assert all(outline[0] == outline[-1] for outline in shape)
+    assert sorted(sorted(set(outline)) for outline in shape) == [
+        [(0.0, 0.0), (0.0, 1.0), (1.0, 0.0), (1.0, 1.0)],
+        [(2.0, 2.0), (2.0, 3.0), (3.0, 2.0), (3.0, 3.0)],
+    ]
