@@ -110,23 +110,25 @@ def _announce_truncated_normal_change(
         for parameter in truncated_normal_parameters
         if isinstance(parameter.distribution, TruncNormalSettings)
     }
+    if not shares_on_limits:
+        return
+
     affected = ", ".join(
         f"{name} {share:.0%}"
         for name, share in shares_on_limits.items()
         if share >= 0.01
     )
+    message = (
+        "In a future release, TRUNCATED_NORMAL will sample a truncated normal "
+        "distribution, which has the shape of the normal distribution between "
+        "the limits and gives zero probability to a value exactly at either "
+        "limit. Currently, values outside the limits are set to the nearest "
+        f"limit. Replace TRUNCATED_NORMAL with CLAMPED_NORMAL in {parameter_file} "
+        "to keep the current behaviour."
+    )
     if affected:
-        ConfigWarning.deprecation_warn(
-            "In a future release, TRUNCATED_NORMAL will sample a truncated normal "
-            "distribution, which has the shape of the normal distribution between "
-            "the limits and gives zero probability to a value exactly at either "
-            "limit. Currently, values outside the limits are set to the nearest "
-            f"limit. In {parameter_file}, the expected share of realizations "
-            f"currently set to a limit is: {affected}. "
-            "Replace TRUNCATED_NORMAL with CLAMPED_NORMAL to keep the current "
-            "behaviour.",
-            parameter_file,
-        )
+        message += f" Expected share of realizations clamped to a limit: {affected}."
+    ConfigWarning.deprecation_warn(message, parameter_file)
 
 
 class GenKwConfig(ParameterConfig):

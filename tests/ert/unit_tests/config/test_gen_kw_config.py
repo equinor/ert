@@ -51,7 +51,7 @@ number_regex = r"[-+]?(?:\d*\.\d+|\d+)"
         ),
         ("UNIFORM 0 1", False, r"KW_NAME:MY_KEYWORD " + number_regex),
         (
-            "TRUNCATED_NORMAL 1 0.25 0 10",
+            "CLAMPED_NORMAL 1 0.25 0 10",
             False,
             r"KW_NAME:MY_KEYWORD " + number_regex,
         ),
@@ -135,9 +135,9 @@ async def test_gen_kw_is_log_or_not(
         ("NORMAL", "0", "1", None),
         ("NORMAL", "-1", "1", None),
         ("NORMAL", "0", "-1", ["STD"]),
-        ("TRUNCATED_NORMAL", "-1", "1", None),
-        ("TRUNCATED_NORMAL", "0", "1", None),
-        ("TRUNCATED_NORMAL", "0", "-1", ["STD"]),
+        ("CLAMPED_NORMAL", "-1", "1", None),
+        ("CLAMPED_NORMAL", "0", "1", None),
+        ("CLAMPED_NORMAL", "0", "-1", ["STD"]),
     ],
 )
 def test_gen_kw_distribution_errors(tmpdir, distribution, mean, std, error):
@@ -145,8 +145,8 @@ def test_gen_kw_distribution_errors(tmpdir, distribution, mean, std, error):
         with Path("template.txt").open("w", encoding="utf-8") as fh:
             fh.writelines("MY_KEYWORD <MY_KEYWORD>")
 
-        if distribution == "TRUNCATED_NORMAL":
-            distribution_line = f"MY_KEYWORD {distribution} {mean} {std} -10 10"
+        if distribution == "CLAMPED_NORMAL":
+            distribution_line = f"MY_KEYWORD {distribution} {mean} {std} -1 1"
         else:
             distribution_line = f"MY_KEYWORD {distribution} {mean} {std}"
 
@@ -198,12 +198,16 @@ def test_that_truncated_normal_with_values_on_its_limits_announces_its_change():
     assert "DISTANT" not in message
 
 
-def test_that_truncated_normal_with_distant_limits_gives_no_warning():
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
+def test_that_truncated_normal_with_distant_limits_still_recommends_clamped_normal():
+    with pytest.warns(
+        ConfigWarning, match="Replace TRUNCATED_NORMAL with CLAMPED_NORMAL"
+    ) as announcements:
         GenKwConfig.from_config_list(
             ["GROUP", ("priors.txt", "A TRUNCATED_NORMAL 0 1 -3 3"), {}]
         )
+
+    (announcement,) = announcements
+    assert "priors.txt" in str(announcement.message)
 
 
 def test_that_clamped_normal_with_values_on_its_limits_gives_no_warning():

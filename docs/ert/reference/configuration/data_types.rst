@@ -134,8 +134,9 @@ TRUNCATED_NORMAL: Truncated Normal Distribution
    This is the distribution fmudesign samples for ``normal`` with four parameters.
 
    Replace ``TRUNCATED_NORMAL`` with ``CLAMPED_NORMAL`` to keep the current behaviour.
-   ERT warns about parameters where at least 1% of the realizations
-   are expected to be set to a limit.
+   ERT warns once per parameter file that uses ``TRUNCATED_NORMAL``.
+   For parameters where at least 1% of realizations are expected to be clamped,
+   the warning also gives that percentage.
    When little of the normal distribution lies outside the interval,
    the two distributions are similar,
    but an update that moves a parameter towards a limit can amplify the difference.
