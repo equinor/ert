@@ -160,10 +160,6 @@ class ExperimentStatus(BaseModel, extra="forbid"):
 class _Index(BaseModel, extra="forbid"):
     id: UUID
     name: str
-    # An experiment may point to ensembles that are originated
-    # from a different experiment. For example, a manual update
-    # is a separate experiment from the one that created the prior.
-    ensembles: list[UUID]
     experiment: ExperimentConfig = Field(default_factory=ExperimentConfig)
     status: ExperimentStatus | None = Field(default=None)
 
@@ -233,7 +229,7 @@ class LocalExperiment(BaseMode):
             name = datetime.now(tz=UTC).date().isoformat()
         storage._write_transaction(
             path / cls._index_file,
-            _Index(id=uuid, name=name, ensembles=[], experiment=experiment_config)
+            _Index(id=uuid, name=name, experiment=experiment_config)
             .model_dump_json(indent=2, exclude_none=True)
             .encode("utf-8"),
         )
@@ -454,7 +450,7 @@ class LocalExperiment(BaseMode):
         if index == self._index:
             return
         self._index = index
-        self._write_ensemble_ids()
+        self._write_index()
         self.__dict__.pop("response_key_to_response_type", None)
         self.__dict__.pop("response_type_to_response_keys", None)
 
@@ -482,18 +478,8 @@ class LocalExperiment(BaseMode):
                 f"belong to experiment '{self.name}'"
             )
         self._storage.delete_ensemble(ensemble.id)
-        self._index.ensembles = [
-            ensemble_id
-            for ensemble_id in self._index.ensembles
-            if ensemble_id != ensemble.id
-        ]
-        self._write_ensemble_ids()
 
-    def _add_ensemble_id(self, ensemble_id: UUID) -> None:
-        self._index.ensembles.append(ensemble_id)
-        self._write_ensemble_ids()
-
-    def _write_ensemble_ids(self) -> None:
+    def _write_index(self) -> None:
         self._storage._write_transaction(
             self._path / "index.json",
             self._index.model_dump_json(indent=2).encode("utf-8"),

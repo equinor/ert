@@ -1126,14 +1126,12 @@ def test_that_copy_ensemble_is_rolled_back_when_experiment_update_fails(tmp_path
             experiment.copy_ensemble(source)
 
         assert not list(target_storage.ensembles)
-        assert not experiment._index.ensembles
         assert not experiment._has_finalized_response_keys("summary")
     assert not (tmp_path / "target" / "ensembles").exists()
 
     experiment_index = json.loads(
         (experiment.mount_point / "index.json").read_text(encoding="utf-8")
     )
-    assert experiment_index["ensembles"] == []
     (summary_config,) = experiment_index["experiment"]["response_configuration"]
     assert not summary_config["has_finalized_keys"]
 
@@ -1154,7 +1152,7 @@ def test_that_copy_ensemble_raises_original_error_when_rollback_fails(tmp_path, 
         with (
             patch.object(
                 LocalExperiment,
-                "_add_ensemble_id",
+                "_update_response_keys",
                 side_effect=OSError("index write failed"),
             ),
             patch.object(
@@ -1264,7 +1262,6 @@ def test_that_an_ensemble_transaction_left_by_an_error_leaves_storage_unchanged(
             sample_and_fail(experiment)
 
         assert not list(storage.ensembles)
-        assert not experiment._index.ensembles
 
     assert not any((tmp_path / "storage" / "swp").iterdir())
     with open_storage(tmp_path / "storage", mode="r") as storage:
@@ -1291,12 +1288,9 @@ def test_that_a_failing_ensemble_transaction_commit_leaves_storage_unchanged(
         monkeypatch.undo()
 
         assert not list(storage.ensembles)
-        assert not experiment._index.ensembles
 
     assert not any((tmp_path / "storage" / "swp").iterdir())
     assert not list((tmp_path / "storage" / LocalStorage.ENSEMBLES_PATH).glob("*"))
-    experiment_index = json.loads((experiment.mount_point / "index.json").read_text())
-    assert not experiment_index["ensembles"]
     with open_storage(tmp_path / "storage", mode="r") as storage:
         assert not list(storage.ensembles)
 
@@ -1318,7 +1312,6 @@ def test_that_a_failure_while_staging_a_new_ensemble_leaves_no_staged_files(
         monkeypatch.undo()
 
         assert not list(storage.ensembles)
-        assert not experiment._index.ensembles
 
     assert not any((tmp_path / "storage" / "swp").iterdir())
 
@@ -1334,7 +1327,6 @@ def test_that_committing_an_ensemble_transaction_twice_raises(tmp_path):
                 transaction.commit()
 
         assert [e.id for e in storage.ensembles] == [ensemble.id]
-        assert experiment._index.ensembles == [ensemble.id]
 
 
 def test_that_an_ensemble_transaction_is_only_visible_after_commit(tmp_path):
@@ -1353,7 +1345,6 @@ def test_that_an_ensemble_transaction_is_only_visible_after_commit(tmp_path):
             ensemble = transaction.commit()
 
         assert [e.id for e in storage.ensembles] == [ensemble.id]
-        assert experiment._index.ensembles == [ensemble.id]
 
     assert not any((tmp_path / "storage" / "swp").iterdir())
     with open_storage(tmp_path / "storage", mode="r") as storage:
@@ -1395,7 +1386,6 @@ def test_that_delete_ensemble_removes_the_ensemble_from_storage(tmp_path):
     with open_storage(tmp_path / "storage", mode="r") as storage:
         experiment = storage.get_experiment_by_name("experiment")
         assert [ensemble.id for ensemble in experiment.ensembles] == [kept.id]
-        assert experiment._index.ensembles == [kept.id]
 
 
 def test_that_delete_ensemble_logs_cleanup_failure(tmp_path, caplog):

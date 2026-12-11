@@ -54,7 +54,6 @@ class EnsembleTransaction:
             raise RuntimeError(f"Ensemble '{self._ensemble.name}' is already committed")
         path = self._storage._ensemble_path(self._ensemble.id)
         ensemble = LocalEnsemble(self._storage, self._ensemble.mount_point, Mode.WRITE)
-        self._experiment._add_ensemble_id(self._ensemble.id)
         path.parent.mkdir(parents=True, exist_ok=True)
         self._ensemble.mount_point.rename(path)
         self._committed = True
