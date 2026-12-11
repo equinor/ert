@@ -4,6 +4,8 @@ import pytest
 from PyQt6.QtWidgets import QMessageBox
 
 import ert.gui
+from ert.config import ErtConfig
+from ert.gui.ertnotifier import ErtNotifier
 from ert.gui.ertwidgets import Suggestor
 from ert.gui.experiments import ExperimentPanel
 from ert.gui.experiments.sample_parameters_panel import (
@@ -98,3 +100,36 @@ def test_that_manage_experiments_panel_lists_sampled_experiments(qtbot, poly_gui
     model = get_child(manage_panel, StorageWidget)._tree_view.model()
     experiment_names = {model.index(row, 0).data() for row in range(model.rowCount())}
     assert "my_experiment" in experiment_names
+
+
+@pytest.mark.usefixtures("copy_poly_case")
+def test_that_sample_parameters_can_be_retried_with_the_same_names_after_failing(
+    qtbot,
+):
+    config = ErtConfig.from_file("poly.ert")
+    notifier = ErtNotifier()
+    notifier.set_storage(str(config.ens_path))
+    panel = SampleParametersPanel(config, notifier)
+    qtbot.addWidget(panel)
+    panel._experiment_name_field.setText("my_experiment")
+    panel._ensemble_name_field.setText("my_ensemble")
+
+    with (
+        patch(
+            "ert.gui.experiments.sample_parameters_panel.sample_prior",
+            side_effect=ValueError("sampling failed"),
+        ),
+        pytest.raises(ValueError, match="sampling failed"),
+    ):
+        panel.create_task().run()
+
+    notifier.storage.reload()
+    assert not list(notifier.storage.ensembles)
+
+    panel.create_task().run()
+
+    notifier.storage.reload()
+    ensemble = notifier.storage.get_experiment_by_name(
+        "my_experiment"
+    ).get_ensemble_by_name("my_ensemble")
+    assert ensemble.get_realization_mask_with_parameters().all()

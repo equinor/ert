@@ -706,6 +706,9 @@ def test_that_dumped_manual_update_matches_snapshot(
         unittest.mock.patch(  # Ensure deterministic uuid generation
             "ert.storage.local_storage.uuid4", return_value=uuid.UUID(int=0)
         ),
+        unittest.mock.patch(
+            "ert.storage.local_experiment.uuid4", return_value=uuid.UUID(int=0)
+        ),
     ):
         prior = storage.create_experiment(name="my_experiment").create_ensemble(
             ensemble_size=config.runpath_config.num_realizations,
@@ -741,6 +744,9 @@ def test_that_dumped_evaluate_ensemble_matches_snapshot(
         open_storage(config.ens_path, mode="w") as storage,
         unittest.mock.patch(  # Ensure deterministic uuid generation
             "ert.storage.local_storage.uuid4", return_value=uuid.UUID(int=0)
+        ),
+        unittest.mock.patch(
+            "ert.storage.local_experiment.uuid4", return_value=uuid.UUID(int=0)
         ),
     ):
         prior = storage.create_experiment(name="my_experiment").create_ensemble(

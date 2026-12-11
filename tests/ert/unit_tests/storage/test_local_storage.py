@@ -1,5 +1,7 @@
+import errno
 import json
 import logging
+import os
 import shutil
 import stat
 from datetime import datetime, timedelta
@@ -973,7 +975,7 @@ def test_that_storage_copy_rejects_experiment_from_another_storage(tmp_path):
         target_storage.create_experiment(name="target")
 
         with pytest.raises(ValueError, match="does not belong to this storage"):
-            target_storage._copy_ensemble(source_experiment, source)
+            target_storage._copy_ensemble_transaction(source_experiment, source)
 
         assert not list(target_storage.ensembles)
 
@@ -1010,7 +1012,56 @@ def test_that_copy_ensemble_makes_read_only_source_directories_writable(tmp_path
             path.chmod(mode)
 
 
-def test_that_copy_ensemble_leaves_existing_staging_directory_untouched(tmp_path):
+def test_that_a_failed_copy_of_a_read_only_source_leaves_no_swap_entries(tmp_path):
+    _create_source_batch(tmp_path / "source")
+    source_path = next((tmp_path / "source" / "ensembles").iterdir())
+    source_directories = [
+        path for path in [source_path, *source_path.rglob("*")] if path.is_dir()
+    ]
+    original_modes = {path: path.stat().st_mode for path in source_directories}
+    for path in source_directories:
+        path.chmod(path.stat().st_mode & ~stat.S_IWUSR)
+
+    copytree = shutil.copytree
+
+    def copy_file_or_fail(src, dst, **kwargs):
+        if Path(src).name != "index.json":
+            raise OSError(errno.ENOSPC, "No space left on device", src)
+        return shutil.copy2(src, dst, **kwargs)
+
+    def copytree_with_full_disk(src, dst, *args, **kwargs):
+        if args:
+            return copytree(src, dst, *args, **kwargs)
+        return copytree(src, dst, copy_function=copy_file_or_fail, **kwargs)
+
+    try:
+        with (
+            open_storage(tmp_path / "source", mode="r") as source_storage,
+            open_storage(tmp_path / "target", mode="w") as target_storage,
+        ):
+            source = source_storage.get_experiment_by_name(
+                "source"
+            ).get_ensemble_by_name("batch_0")
+            experiment = target_storage.create_experiment(
+                experiment_config=_summary_experiment_config(), name="target"
+            )
+            with (
+                patch(
+                    "ert.storage.local_ensemble.shutil.copytree",
+                    side_effect=copytree_with_full_disk,
+                ),
+                pytest.raises(shutil.Error, match="No space left on device"),
+            ):
+                experiment.copy_ensemble(source)
+
+            assert not list(target_storage.ensembles)
+            assert not list(target_storage._swap_path.iterdir())
+    finally:
+        for path, mode in original_modes.items():
+            path.chmod(mode)
+
+
+def test_that_copy_ensemble_refuses_to_reuse_an_existing_staging_directory(tmp_path):
     _create_source_batch(tmp_path / "source")
 
     with (
@@ -1031,11 +1082,13 @@ def test_that_copy_ensemble_leaves_existing_staging_directory_untouched(tmp_path
         staging_path.chmod(0o555)
 
         try:
-            with patch("ert.storage.local_storage.uuid4", return_value=copy_id):
-                copy = experiment.copy_ensemble(source)
+            with (
+                patch("ert.storage.local_storage.uuid4", return_value=copy_id),
+                pytest.raises(FileExistsError),
+            ):
+                experiment.copy_ensemble(source)
 
-            assert copy.id == copy_id
-            assert copy.mount_point == target_storage.path / "ensembles" / str(copy_id)
+            assert not list(target_storage.ensembles)
             assert list(target_storage._swap_path.iterdir()) == [staging_path]
             assert marker.read_text(encoding="utf-8") == "existing"
             assert stat.S_IMODE(staging_path.stat().st_mode) == 0o555
@@ -1075,7 +1128,7 @@ def test_that_copy_ensemble_is_rolled_back_when_experiment_update_fails(tmp_path
         assert not list(target_storage.ensembles)
         assert not experiment._index.ensembles
         assert not experiment._has_finalized_response_keys("summary")
-    assert not list((tmp_path / "target" / "ensembles").iterdir())
+    assert not (tmp_path / "target" / "ensembles").exists()
 
     experiment_index = json.loads(
         (experiment.mount_point / "index.json").read_text(encoding="utf-8")
@@ -1105,16 +1158,16 @@ def test_that_copy_ensemble_raises_original_error_when_rollback_fails(tmp_path, 
                 side_effect=OSError("index write failed"),
             ),
             patch.object(
-                LocalStorage,
-                "delete_ensemble",
-                side_effect=OSError("delete failed"),
+                LocalExperiment,
+                "_restore_index",
+                side_effect=OSError("restore failed"),
             ),
             caplog.at_level(logging.ERROR),
             pytest.raises(OSError, match="index write failed"),
         ):
             experiment.copy_ensemble(source)
 
-    assert "Failed to roll back copy of ensemble 'batch_0'" in caplog.text
+    assert "Failed to discard ensemble 'batch_0'" in caplog.text
 
 
 def test_that_copy_ensemble_gives_response_keys_of_source_after_copied_batches(
@@ -1181,6 +1234,149 @@ def test_that_copy_ensemble_raises_for_response_type_missing_in_target(tmp_path)
         with pytest.raises(KeyError, match="Response type summary does not exist"):
             experiment.copy_ensemble(source)
         assert not list(experiment.ensembles)
+
+
+def _experiment_with_parameter(storage):
+    parameter = GenKwConfig(
+        name="PARAM", distribution={"name": "normal", "mean": 0, "std": 1}
+    ).model_dump(mode="json")
+    return storage.create_experiment(
+        experiment_config={"parameter_configuration": [parameter]},
+        name="experiment",
+    )
+
+
+def test_that_an_ensemble_transaction_left_by_an_error_leaves_storage_unchanged(
+    tmp_path,
+):
+    def sample_and_fail(experiment):
+        with experiment.create_ensemble_transaction(
+            ensemble_size=2, name="ensemble"
+        ) as transaction:
+            transaction.ensemble.save_parameters(
+                pl.DataFrame({"realization": [0, 1], "PARAM": [0.1, 0.2]})
+            )
+            raise ValueError("sampling failed")
+
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = _experiment_with_parameter(storage)
+        with pytest.raises(ValueError, match="sampling failed"):
+            sample_and_fail(experiment)
+
+        assert not list(storage.ensembles)
+        assert not experiment._index.ensembles
+
+    assert not any((tmp_path / "storage" / "swp").iterdir())
+    with open_storage(tmp_path / "storage", mode="r") as storage:
+        assert not list(storage.ensembles)
+
+
+def test_that_a_failing_ensemble_transaction_commit_leaves_storage_unchanged(
+    tmp_path, monkeypatch
+):
+    def fail_to_open(*_):
+        raise OSError("could not read the ensemble index")
+
+    def commit_and_fail_to_open(experiment):
+        with experiment.create_ensemble_transaction(
+            ensemble_size=2, name="ensemble"
+        ) as transaction:
+            monkeypatch.setattr(LocalEnsemble, "__init__", fail_to_open)
+            transaction.commit()
+
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = _experiment_with_parameter(storage)
+        with pytest.raises(OSError, match="could not read the ensemble index"):
+            commit_and_fail_to_open(experiment)
+        monkeypatch.undo()
+
+        assert not list(storage.ensembles)
+        assert not experiment._index.ensembles
+
+    assert not any((tmp_path / "storage" / "swp").iterdir())
+    assert not list((tmp_path / "storage" / LocalStorage.ENSEMBLES_PATH).glob("*"))
+    experiment_index = json.loads((experiment.mount_point / "index.json").read_text())
+    assert not experiment_index["ensembles"]
+    with open_storage(tmp_path / "storage", mode="r") as storage:
+        assert not list(storage.ensembles)
+
+
+def test_that_a_failure_while_staging_a_new_ensemble_leaves_no_staged_files(
+    tmp_path, monkeypatch
+):
+    create = LocalEnsemble.create
+
+    def create_and_fail(*args, **kwargs):
+        create(*args, **kwargs)
+        raise OSError("disk full")
+
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = _experiment_with_parameter(storage)
+        monkeypatch.setattr(LocalEnsemble, "create", create_and_fail)
+        with pytest.raises(OSError, match="disk full"):
+            experiment.create_ensemble_transaction(ensemble_size=2, name="ensemble")
+        monkeypatch.undo()
+
+        assert not list(storage.ensembles)
+        assert not experiment._index.ensembles
+
+    assert not any((tmp_path / "storage" / "swp").iterdir())
+
+
+def test_that_committing_an_ensemble_transaction_twice_raises(tmp_path):
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = _experiment_with_parameter(storage)
+        with experiment.create_ensemble_transaction(
+            ensemble_size=2, name="ensemble"
+        ) as transaction:
+            ensemble = transaction.commit()
+            with pytest.raises(RuntimeError, match="already committed"):
+                transaction.commit()
+
+        assert [e.id for e in storage.ensembles] == [ensemble.id]
+        assert experiment._index.ensembles == [ensemble.id]
+
+
+def test_that_an_ensemble_transaction_is_only_visible_after_commit(tmp_path):
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = _experiment_with_parameter(storage)
+        with experiment.create_ensemble_transaction(
+            ensemble_size=2, name="ensemble"
+        ) as transaction:
+            transaction.ensemble.save_parameters(
+                pl.DataFrame({"realization": [0, 1], "PARAM": [0.1, 0.2]})
+            )
+            with open_storage(tmp_path / "storage", mode="r") as reader:
+                assert not list(reader.ensembles)
+            assert not list(storage.ensembles)
+
+            ensemble = transaction.commit()
+
+        assert [e.id for e in storage.ensembles] == [ensemble.id]
+        assert experiment._index.ensembles == [ensemble.id]
+
+    assert not any((tmp_path / "storage" / "swp").iterdir())
+    with open_storage(tmp_path / "storage", mode="r") as storage:
+        ensemble = storage.get_experiment_by_name("experiment").get_ensemble_by_name(
+            "ensemble"
+        )
+        assert ensemble.load_scalar_keys(["PARAM"], transformed=False)[
+            "PARAM"
+        ].to_list() == [0.1, 0.2]
+
+
+def test_that_a_committed_ensemble_directory_gets_the_permissions_of_the_umask(
+    tmp_path,
+):
+    old_umask = os.umask(0o002)
+    try:
+        with open_storage(tmp_path / "storage", mode="w") as storage:
+            ensemble = _experiment_with_parameter(storage).create_ensemble(
+                ensemble_size=1, name="ensemble"
+            )
+            assert stat.S_IMODE(ensemble.mount_point.stat().st_mode) == 0o775
+    finally:
+        os.umask(old_umask)
 
 
 def test_that_delete_ensemble_removes_the_ensemble_from_storage(tmp_path):
