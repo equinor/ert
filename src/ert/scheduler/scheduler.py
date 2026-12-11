@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import time
 import traceback
@@ -10,7 +11,6 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import orjson
 from pydantic.dataclasses import dataclass
 
 from _ert.events import (
@@ -409,9 +409,11 @@ class Scheduler:
         )
         jobs_path = Path(runpath) / "jobs.json"
         try:
-            data = orjson.loads(jobs_path.read_bytes())
+            data = json.loads(jobs_path.read_bytes())
             data.update(asdict(jobs))
-            jobs_path.write_bytes(orjson.dumps(data, option=orjson.OPT_INDENT_2))
+            jobs_path.write_text(
+                json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"
+            )
         except OSError as err:
             error_msg = f"Could not update jobs.json: {err}"
             self._jobs[iens].unschedule(error_msg)

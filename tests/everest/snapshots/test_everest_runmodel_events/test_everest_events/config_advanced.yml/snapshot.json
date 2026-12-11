@@ -66,7 +66,7 @@
           },
           {
             "control_name": "point.x.1",
-            "x-0_coord": -0.000038
+            "x-0_coord": -3.8e-05
           },
           {
             "control_name": "point.x.2",
@@ -282,11 +282,11 @@
           },
           {
             "control_name": "point.x.1",
-            "x-0_coord": -0.000039
+            "x-0_coord": -3.9e-05
           },
           {
             "control_name": "point.x.2",
-            "x-0_coord": 0.000039
+            "x-0_coord": 3.9e-05
           }
         ],
         "objective_gradient_values": [
@@ -498,11 +498,11 @@
           },
           {
             "control_name": "point.x.1",
-            "x-0_coord": 0.000021
+            "x-0_coord": 2.1e-05
           },
           {
             "control_name": "point.x.2",
-            "x-0_coord": 0.000026
+            "x-0_coord": 2.6e-05
           }
         ],
         "objective_gradient_values": [
@@ -714,11 +714,11 @@
           },
           {
             "control_name": "point.x.1",
-            "x-0_coord": -2e-6
+            "x-0_coord": -2e-06
           },
           {
             "control_name": "point.x.2",
-            "x-0_coord": -0.000015
+            "x-0_coord": -1.5e-05
           }
         ],
         "objective_gradient_values": [
@@ -930,11 +930,11 @@
           },
           {
             "control_name": "point.x.1",
-            "x-0_coord": 0.000014
+            "x-0_coord": 1.4e-05
           },
           {
             "control_name": "point.x.2",
-            "x-0_coord": -7e-6
+            "x-0_coord": -7e-06
           }
         ],
         "objective_gradient_values": [

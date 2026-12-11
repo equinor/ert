@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 import threading
@@ -8,7 +9,6 @@ from textwrap import dedent
 from unittest.mock import MagicMock
 
 import numpy as np
-import orjson
 import pytest
 import xtgeo
 
@@ -754,7 +754,7 @@ async def test_num_cpu_subst(append, numcpu, make_runpath):
     )
     await make_runpath(config)
 
-    jobs = orjson.loads(
+    jobs = json.loads(
         Path("simulations/realization-0/iter-0/jobs.json").read_text(encoding="utf-8")
     )
     assert [str(numcpu)] == jobs["jobList"][0]["argList"]
@@ -1066,7 +1066,7 @@ async def test_when_manifest_files_are_written_loading_succeeds(storage, itr):
             if itr == 0
             else set()
         )
-        manifest = orjson.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         assert {runpath + "/" + f for f in manifest.values()} == expected_files
 
         # write files in manifest
