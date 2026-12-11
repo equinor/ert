@@ -25,6 +25,7 @@ from ert.config import ErtConfig
 from ert.shared import __version__
 
 from .blob_data import BlobInfo, BlobStorageData, BlobType
+from .ensemble_transaction import EnsembleTransaction
 from .local_ensemble import LocalEnsemble
 from .local_experiment import ExperimentConfig, LocalExperiment
 from .mode import BaseMode, Mode, ModeLiteral, require_write
@@ -582,6 +583,29 @@ class LocalStorage(BaseMode):
         path = self._ensemble_path(uuid)
         path.mkdir(parents=True, exist_ok=False)
 
+        ens = self._write_new_ensemble(
+            path,
+            uuid,
+            experiment_id=experiment_id,
+            ensemble_size=ensemble_size,
+            iteration=iteration,
+            name=name,
+            prior_ensemble=prior_ensemble,
+        )
+        self._ensembles[ens.id] = ens
+        return ens
+
+    def _write_new_ensemble(
+        self,
+        path: Path,
+        uuid: UUID,
+        *,
+        experiment_id: UUID,
+        ensemble_size: int,
+        iteration: int,
+        name: str | None,
+        prior_ensemble: LocalEnsemble | UUID | None,
+    ) -> LocalEnsemble:
         prior_ensemble_id: UUID | None = None
         if isinstance(prior_ensemble, UUID):
             prior_ensemble_id = prior_ensemble
@@ -617,21 +641,20 @@ class LocalStorage(BaseMode):
                         RealizationStorageState.FAILURE_IN_PARENT,
                         f"Failure from prior: {state}",
                     )
-
-        self._ensembles[ens.id] = ens
         return ens
 
     @require_write
-    def _copy_ensemble(
+    def _copy_ensemble_transaction(
         self,
         experiment: LocalExperiment,
         source: LocalEnsemble,
-    ) -> LocalEnsemble:
+    ) -> EnsembleTransaction:
         """
         Copies an ensemble into a registered experiment in this storage.
 
         All files of the source ensemble are copied verbatim. The copy gets a
-        new id and belongs to the given experiment.
+        new id and belongs to the given experiment once the returned
+        transaction is committed.
 
         Parameters
         ----------
@@ -642,8 +665,8 @@ class LocalStorage(BaseMode):
 
         Returns
         -------
-        local_ensemble : LocalEnsemble
-            The copied ensemble.
+        transaction : EnsembleTransaction
+            The transaction holding the staged copy.
 
         Raises
         ------
@@ -659,13 +682,17 @@ class LocalStorage(BaseMode):
                 f"Cannot copy ensemble '{source.name}' because it has a prior ensemble"
             )
 
-        uuid = uuid4()
-        ens = source._copy_to(
-            self, self._ensemble_path(uuid), uuid, experiment_id=experiment.id
-        )
-
-        self._ensembles[ens.id] = ens
-        return ens
+        ensemble_id = uuid4()
+        staging_path = self._swap_path / str(ensemble_id)
+        staging_path.mkdir(parents=True)
+        try:
+            ensemble = source._copy_to(
+                self, staging_path, ensemble_id, experiment_id=experiment.id
+            )
+        except BaseException:
+            self._remove_swap_entry(staging_path)
+            raise
+        return EnsembleTransaction(self, experiment, ensemble)
 
     @require_write
     def delete_ensemble(self, ensemble_id: UUID) -> None:

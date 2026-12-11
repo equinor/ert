@@ -41,8 +41,8 @@ internally in ERT, but you can optionally supply a second extra argument
 which will be used as the name for the workflow.  Alternatively,
 you can load a workflow interactively.
 
-Loaded workflow can be executed manually (Tools -> Run Workflow) or hooked in for
-automatic run.
+Loaded workflow can be executed manually (select *Run workflow* in the
+experiment type dropdown and press start) or hooked in for automatic run.
 
 .. _automatically-run-workflows:
 
@@ -138,7 +138,7 @@ A failed job configured with :code:`STOP_ON_FAIL` stops the experiment or
 :code:`ert workflow`, and its error is reported once, as the reason ERT
 stopped. :code:`ert workflow` then exits with a non-zero exit code.
 
-The *Run workflow* tool and plugins in the GUI show the same error in their
+The *Run workflow* experiment type and plugins in the GUI show the same error in their
 result dialog.
 
 While an experiment is running, the same information is also shown live

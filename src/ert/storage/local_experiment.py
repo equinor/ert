@@ -11,7 +11,7 @@ from enum import StrEnum, auto
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, cast
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import numpy as np
 import numpy.typing as npt
@@ -39,6 +39,7 @@ from ert.config._observations import Observation
 from ert.config.parsing.hook_runtime import HookRuntime
 
 from .blob_data import BlobStorageData, BlobType, RhoStorageData
+from .ensemble_transaction import EnsembleTransaction
 from .mode import BaseMode, Mode, require_write
 
 BLOB_DATA_DIR = "blobs"
@@ -93,7 +94,7 @@ class ExperimentType(StrEnum):
     ENSEMBLE_SMOOTHER = "Ensemble Smoother"
     ENSEMBLE_INFORMATION_FILTER = "Ensemble Information Filter"
     MANUAL_UPDATE = "Manual Update"
-    MANUAL = "Manual"
+    MANUALLY_SAMPLED = "Manual"
     EVEREST = "Everest"
 
 
@@ -307,16 +308,76 @@ class LocalExperiment(BaseMode):
             The newly created ensemble instance.
         """
 
-        ensemble = self._storage.create_ensemble(
-            self,
+        with self.create_ensemble_transaction(
             ensemble_size=ensemble_size,
-            iteration=iteration,
             name=name,
+            iteration=iteration,
             prior_ensemble=prior_ensemble,
-        )
+        ) as transaction:
+            return transaction.commit()
 
-        self._add_ensemble_id(ensemble.id)
-        return ensemble
+    @require_write
+    def create_ensemble_transaction(
+        self,
+        *,
+        ensemble_size: int,
+        name: str,
+        iteration: int = 0,
+        prior_ensemble: LocalEnsemble | None = None,
+    ) -> EnsembleTransaction:
+        """
+        Create a new ensemble associated with this experiment that only becomes
+        part of the storage when the returned transaction is committed.
+        Requires ERT to be in write mode.
+
+        Use the transaction as a context manager. Leaving the context without
+        committing, e.g. because filling the ensemble raised an error, leaves
+        the storage unchanged.
+
+        Example
+        -------
+        .. code-block:: python
+
+            with experiment.create_ensemble_transaction(
+                ensemble_size=10, name="prior"
+            ) as transaction:
+                sample_prior(transaction.ensemble, ...)
+                ensemble = transaction.commit()
+
+        Parameters
+        ----------
+        ensemble_size : int
+            The number of realizations in the ensemble.
+        name : str
+            The name of the ensemble.
+        iteration : int
+            The iteration index for the ensemble.
+        prior_ensemble : LocalEnsemble, optional
+            An optional ensemble to use as a prior.
+
+        Returns
+        -------
+        transaction : EnsembleTransaction
+            The transaction holding the staged ensemble.
+        """
+
+        ensemble_id = uuid4()
+        staging_path = self._storage._swap_path / str(ensemble_id)
+        staging_path.mkdir(parents=True)
+        try:
+            ensemble = self._storage._write_new_ensemble(
+                staging_path,
+                ensemble_id,
+                experiment_id=self.id,
+                ensemble_size=ensemble_size,
+                iteration=iteration,
+                name=name,
+                prior_ensemble=prior_ensemble,
+            )
+        except BaseException:
+            self._storage._remove_swap_entry(staging_path)
+            raise
+        return EnsembleTransaction(self._storage, self, ensemble)
 
     @require_write
     def copy_ensemble(self, source: LocalEnsemble) -> LocalEnsemble:
@@ -384,24 +445,18 @@ class LocalExperiment(BaseMode):
             elif source_config.are_keys_finalized():
                 keys_to_finalize[response_type] = source_config.keys
 
-        original_index = self._index.model_copy(deep=True)
-        ensemble = self._storage._copy_ensemble(self, source)
-        try:
-            self._add_ensemble_id(ensemble.id)
+        with self._storage._copy_ensemble_transaction(self, source) as transaction:
             for response_type, keys in keys_to_finalize.items():
                 self._update_response_keys(response_type, keys)
-        except BaseException:
-            self._roll_back_copy(ensemble, original_index)
-            raise
-        return ensemble
+            return transaction.commit()
 
-    def _roll_back_copy(self, ensemble: LocalEnsemble, index: _Index) -> None:
-        try:
-            self._storage.delete_ensemble(ensemble.id)
-            self._index = index
-            self._write_ensemble_ids()
-        except Exception:
-            logger.exception("Failed to roll back copy of ensemble '%s'", ensemble.name)
+    def _restore_index(self, index: _Index) -> None:
+        if index == self._index:
+            return
+        self._index = index
+        self._write_ensemble_ids()
+        self.__dict__.pop("response_key_to_response_type", None)
+        self.__dict__.pop("response_type_to_response_keys", None)
 
     @require_write
     def delete_ensemble(self, ensemble: LocalEnsemble) -> None:

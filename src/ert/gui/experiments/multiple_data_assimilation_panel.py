@@ -44,6 +44,7 @@ from ._panel_utils import (
     create_active_realizations_field,
     create_experiment_name_field,
     create_number_of_realizations_container,
+    create_runpath_label,
     create_target_ensemble_format_field,
     merge_design_matrix_parameters,
 )
@@ -91,15 +92,16 @@ def create_prior_ensemble_selector(notifier: ErtNotifier) -> EnsembleSelector:
         ensembles: Iterable[Ensemble],
     ) -> Iterable[Ensemble]:
         """
-        Ensemble experiment type, which consists just from one iteration,
-        is always eligible as an MDA prior ensemble. Used to spare some computing
-        time if users decide to run ES-MDA based on Ensemble Experiment
-        results.
+        Ensemble experiment and manually sampled ensembles, which consist of
+        just one iteration, are always eligible as an MDA prior ensemble. Used
+        to spare some computing time if users decide to run ES-MDA based on
+        Ensemble Experiment results or on an evaluated manually sampled ensemble.
         """
         return (
             ensemble
             for ensemble in ensembles
-            if ensemble.experiment.experiment_type == ExperimentType.ENSEMBLE_EXPERIMENT
+            if ensemble.experiment.experiment_type
+            in {ExperimentType.ENSEMBLE_EXPERIMENT, ExperimentType.MANUALLY_SAMPLED}
         )
 
     filters: list[Callable[[Iterable[Ensemble]], Iterable[Ensemble]]] = [
@@ -203,7 +205,7 @@ class MultipleDataAssimilationPanel(ExperimentConfigPanel):
         self._active_realizations_field.setObjectName("active_realizations_box")
         self._initial_active_realizations = active_realizations
         self.add_common_settings(
-            runpath,
+            create_runpath_label(runpath),
             number_of_realizations_container,
             self._active_realizations_field,
             experiment_name=self._experiment_name_field,

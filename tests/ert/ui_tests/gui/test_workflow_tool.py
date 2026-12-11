@@ -7,20 +7,33 @@ from typing import Any, override
 from unittest.mock import Mock
 
 import pytest
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtWidgets import QMessageBox
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QComboBox, QLabel, QMessageBox, QToolButton
 
 from ert.config import ErtConfig, ErtPlugin, ErtScriptWorkflow
-from ert.gui.ertwidgets import ClosableDialog
+from ert.gui.ertwidgets import Suggestor
+from ert.gui.ertwidgets.suggestor._suggestor_message import SuggestorMessage
+from ert.gui.experiments import ExperimentPanel
+from ert.gui.experiments.run_workflow_panel import RunWorkflow, RunWorkflowPanel
 from ert.gui.main import _setup_main_window
 from ert.gui.main_window import ErtMainWindow
-from ert.gui.tools.event_viewer import GUILogHandler
-from ert.gui.tools.workflows import RunWorkflowWidget
 from ert.plugins import ErtRuntimePlugins, get_site_plugins
 from ert.run_models import EnsembleExperiment
 from ert.storage import Storage
 
-from .conftest import get_child, open_gui_with_config, wait_for_child
+from .conftest import get_child, open_gui_with_config, start_utility_action
+
+
+def select_run_workflow(
+    qtbot, gui: ErtMainWindow
+) -> tuple[ExperimentPanel, RunWorkflowPanel]:
+    button = gui.findChild(QToolButton, "button_Start_experiment")
+    qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
+    experiment_panel = get_child(gui, ExperimentPanel)
+    get_child(experiment_panel, QComboBox, name="experiment_type").setCurrentText(
+        RunWorkflow.display_name()
+    )
+    return experiment_panel, get_child(experiment_panel, RunWorkflowPanel)
 
 
 @contextmanager
@@ -48,30 +61,21 @@ def open_gui(tmp_path, monkeypatch):
         yield gui
 
 
-def test_run_export_runpath_workflow(open_gui, qtbot, run_experiment):
+def test_that_run_workflow_runs_export_runpath_workflow_on_selected_ensemble(
+    open_gui, qtbot, run_experiment, monkeypatch
+):
     gui = open_gui
     run_experiment(EnsembleExperiment, gui)
+    monkeypatch.setattr(QMessageBox, "information", Mock())
 
-    def handle_run_workflow_tool():
-        dialog = wait_for_child(gui, qtbot, ClosableDialog)
-        workflow_widget = get_child(dialog, RunWorkflowWidget)
-
-        def close_all():
-            if running_dlg := workflow_widget._running_workflow_dialog:
-                running_dlg.accept()
-            dialog.close()
-
-        workflow_widget.workflowSucceeded.disconnect()
-        workflow_widget.workflowSucceeded.connect(close_all)
-        qtbot.mouseClick(workflow_widget.run_button, Qt.MouseButton.LeftButton)
-
-    QTimer.singleShot(1000, handle_run_workflow_tool)
-    gui.workflows_tool.trigger()
+    experiment_panel, workflow_panel = select_run_workflow(qtbot, gui)
+    assert workflow_panel.source_ensemble_selector.selected_ensemble is not None
+    start_utility_action(qtbot, experiment_panel)
 
     assert Path(".ert_runpath_list").is_file()
 
 
-def test_run_workflow_with_no_ensemble_selected(
+def test_that_run_workflow_runs_without_a_selected_ensemble(
     qtbot, tmp_path, capsys, caplog, monkeypatch
 ):
     monkeypatch.chdir(tmp_path)
@@ -93,37 +97,21 @@ def test_run_workflow_with_no_ensemble_selected(
 
     args_mock = Mock()
     args_mock.config = "config.ert"
-    # handler defined here to ensure lifetime until end of function, if inlined
-    # it will cause the following error:
-    # RuntimeError: wrapped C/C++ object of type GUILogHandler
-    handler = GUILogHandler()
-    gui = _setup_main_window(ert_config, args_mock, handler, ert_config.ens_path)
+    gui = _setup_main_window(ert_config, args_mock, ert_config.ens_path)
 
-    def handle_run_workflow_tool():
-        dialog = wait_for_child(gui, qtbot, ClosableDialog)
-        workflow_widget = get_child(dialog, RunWorkflowWidget)
-        assert workflow_widget.notifier.current_ensemble is None
-        assert workflow_widget.run_button.isEnabled()
-
-        def close_all():
-            if running_dlg := workflow_widget._running_workflow_dialog:
-                running_dlg.accept()
-            dialog.close()
-
-        workflow_widget.workflowSucceeded.disconnect()
-        workflow_widget.workflowSucceeded.connect(close_all)
-        qtbot.mouseClick(workflow_widget.run_button, Qt.MouseButton.LeftButton)
-
-    QTimer.singleShot(1000, handle_run_workflow_tool)
+    monkeypatch.setattr(QMessageBox, "information", Mock())
+    experiment_panel, workflow_panel = select_run_workflow(qtbot, gui)
+    assert workflow_panel.source_ensemble_selector.selected_ensemble is None
+    assert experiment_panel.run_button.isEnabled()
     with caplog.at_level(logging.INFO, logger="ert.workflow_runner"):
-        gui.workflows_tool.trigger()
+        start_utility_action(qtbot, experiment_panel)
     assert capsys.readouterr().out == "Hello world\n"
     assert "workflow=print_workflow job=PRINT#0 status=success" in caplog.text
     assert "--- stdout ---\nHello world" in caplog.text
     gui.close()
 
 
-def test_that_workflow_tool_dialog_shows_error_of_job_that_stopped_workflow(
+def test_that_run_workflow_shows_error_of_job_that_stopped_workflow(
     qtbot, tmp_path, monkeypatch
 ):
     monkeypatch.chdir(tmp_path)
@@ -147,36 +135,25 @@ def test_that_workflow_tool_dialog_shows_error_of_job_that_stopped_workflow(
     )
     (tmp_path / "failing_workflow").write_text("FAIL\n")
 
-    shown_messages: list[str] = []
-
-    def record_message(_parent, _title, text):
-        shown_messages.append(text)
-
-    monkeypatch.setattr(QMessageBox, "information", record_message)
-    monkeypatch.setattr(QMessageBox, "critical", record_message)
+    information = Mock()
+    monkeypatch.setattr(QMessageBox, "information", information)
 
     ert_config = ErtConfig.with_plugins(get_site_plugins()).from_file("config.ert")
     args_mock = Mock()
     args_mock.config = "config.ert"
-    handler = GUILogHandler()
-    gui = _setup_main_window(ert_config, args_mock, handler, ert_config.ens_path)
+    gui = _setup_main_window(ert_config, args_mock, ert_config.ens_path)
 
-    def handle_run_workflow_tool():
-        dialog = wait_for_child(gui, qtbot, ClosableDialog)
-        workflow_widget = get_child(dialog, RunWorkflowWidget)
-        workflow_widget.workflowSucceeded.connect(dialog.close)
-        workflow_widget.workflowFailed.connect(dialog.close)
-        qtbot.mouseClick(workflow_widget.run_button, Qt.MouseButton.LeftButton)
+    experiment_panel, _ = select_run_workflow(qtbot, gui)
+    start_utility_action(qtbot, experiment_panel)
 
-    QTimer.singleShot(1000, handle_run_workflow_tool)
-    gui.workflows_tool.trigger()
-
-    assert shown_messages == [
-        (
-            "The workflow 'failing_workflow' was stopped. "
-            "The following jobs failed:\nFAIL: ValueError: boom"
-        )
-    ]
+    information.assert_not_called()
+    suggestor = get_child(experiment_panel, Suggestor)
+    (error_message,) = suggestor.findChildren(SuggestorMessage)
+    assert "FAIL: ValueError: boom" in error_message.lbl.text()
+    assert any(
+        "The workflow 'failing_workflow' was stopped." in label.text()
+        for label in suggestor.findChildren(QLabel)
+    )
     gui.close()
 
 
@@ -223,8 +200,7 @@ def test_that_site_installed_plugin_in_plugins_menu_runs_and_notifies_on_complet
     ).from_file("config.ert")
     args_mock = Mock()
     args_mock.config = "config.ert"
-    handler = GUILogHandler()
-    gui = _setup_main_window(ert_config, args_mock, handler, ert_config.ens_path)
+    gui = _setup_main_window(ert_config, args_mock, ert_config.ens_path)
 
     plugins_tool = gui.plugins_tool
     assert plugins_tool is not None

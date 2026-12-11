@@ -37,8 +37,5 @@ class SelectableListModel(QObject):
 
         self.selectionChanged.emit()
 
-    def getSelectedItems(self) -> list[str]:
-        return [item for item in self.getList() if self.isValueSelected(item)]
-
     def _setSelectState(self, key: str, state: bool) -> None:
         self._selection[key] = state

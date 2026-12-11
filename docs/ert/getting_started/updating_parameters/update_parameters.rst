@@ -7,7 +7,8 @@ The process begins with parameterization of the model. After that, the next step
 prior, i.e., how are the responses of the ensemble compared with the observations. If the prior response is not able
 to cover the observations, there might be a problem with the parameterization.
 
-To evaluate this we can first create a new experiment, and sample the prior:
+To evaluate this we can first create a new experiment, and sample the prior by selecting
+`Sample parameters` in the experiment type dropdown and pressing `Start`:
 
 .. image:: fig/sample_prior.gif
 
@@ -22,14 +23,14 @@ of increased run time for evaluating the ensemble.
 
 .. image:: fig/prior_params.png
    :align: center
-   :scale: 140%
+   :width: 100%
 
 Run forward model
 =================
 
-If we are happy with the draw of the prior, we can run the forward model, and get the responses from the prior. Navigate
-to: `Evaluate ensemble`, and observe that we can see: `Prior` in the `Ensemble` drop down. Press: `Run Experiment` to
-evaluate the prior:
+If we are happy with the draw of the prior, we can run the forward model, and get the responses from the prior. Select
+`Evaluate ensemble` in the experiment type dropdown, and observe that we can see: `manual_update : prior` in the `Ensemble`
+drop down. Press: `Start` to evaluate the prior:
 
 .. image:: fig/evaluate_ensemble.gif
 
@@ -44,13 +45,13 @@ a new prior.
 
 .. image:: fig/prior_response.png
    :align: center
-   :scale: 140%
+   :width: 100%
 
 Run data assimilation
 =====================
 
 Because we do not have any ensembles with parameters and no responses, the `Ensemble` drop down in `Evaluate ensemble` is
-now empty. To start data assimilation, navigate to the `Multiple Data Assimilation` experiment mode, and check: `Select prior ensemble`,
+now empty. To start data assimilation, select `Multiple data assimilation - Recommended algorithm` in the experiment type dropdown, and check: `Select prior ensemble`,
 then select a prior ensemble in the `Run from prior ensemble` dropdown and start the experiment. This means that we do not have to rerun the
 prior ensemble, and we are able to evaluate coverage of the prior ensemble without running multiple iterations of ES-MDA first.
 

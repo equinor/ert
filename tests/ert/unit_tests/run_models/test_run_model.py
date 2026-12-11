@@ -6,6 +6,7 @@ import shutil
 import stat
 import uuid
 import warnings
+from argparse import Namespace
 from pathlib import Path
 from queue import SimpleQueue
 from types import MethodType
@@ -46,9 +47,14 @@ from ert.ensemble_evaluator.state import (
     REALIZATION_STATE_RUNNING,
     REALIZATION_STATE_UNKNOWN,
 )
-from ert.mode_definitions import TEST_RUN_MODE
+from ert.mode_definitions import (
+    ENIF_MODE,
+    ENSEMBLE_EXPERIMENT_MODE,
+    ES_MDA_MODE,
+    TEST_RUN_MODE,
+)
 from ert.plugins import ErtRuntimePlugins
-from ert.run_models import create_model
+from ert.run_models import create_model, initial_ensemble_run_model
 from ert.run_models.event import WorkflowEvent
 from ert.run_models.run_model import (
     RunModel,
@@ -1510,3 +1516,36 @@ def test_that_delete_runpath_ignores_a_missing_runpath_without_retrying(
     monkeypatch.setattr(shutil, "rmtree", counting_rmtree)
     delete_runpath(str(tmp_path / "missing"), delay=0)
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("mode", [ENSEMBLE_EXPERIMENT_MODE, ES_MDA_MODE, ENIF_MODE])
+def test_that_a_failure_while_sampling_the_prior_leaves_no_ensemble_in_storage(
+    copy_poly_case, monkeypatch, mode
+):
+    def sample_then_fail(ensemble, *args, **kwargs):
+        ensemble.save_parameters(
+            pl.DataFrame({"realization": [0], "a": [0.5]}),
+        )
+        raise OSError("disk full")
+
+    monkeypatch.setattr(initial_ensemble_run_model, "sample_prior", sample_then_fail)
+    model = create_model(
+        ErtConfig.from_file("poly.ert"),
+        Namespace(
+            mode=mode,
+            experiment_name="exp",
+            current_ensemble="ens",
+            target_ensemble="ens%d",
+            realizations=None,
+            weights="1",
+            prior_ensemble_id="",
+        ),
+        SimpleQueue(),
+    )
+
+    with pytest.raises(OSError, match="disk full"):
+        model.run_experiment(MagicMock())
+    model._storage.close()
+
+    with open_storage(model.storage_path, mode="r") as storage:
+        assert list(storage.ensembles) == []

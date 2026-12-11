@@ -57,12 +57,8 @@ def test_manual_analysis_workflow(ensemble_experiment_has_run, qtbot, mode):
     experiments_panel = gui.findChild(ManageExperimentsPanel)
     assert experiments_panel
 
-    # In the "create new case" tab, it should now contain "iter-1"
-    experiments_panel.setCurrentIndex(0)
-    current_tab = experiments_panel.currentWidget()
-    assert current_tab
-    assert current_tab.objectName() == "create_new_ensemble_tab"
-    storage_widget = get_child(current_tab, StorageWidget)
+    # The storage tree should now contain "iter-1"
+    storage_widget = get_child(experiments_panel, StorageWidget)
     tree_view = get_child(storage_widget, QTreeView)
     tree_view.expandAll()
 

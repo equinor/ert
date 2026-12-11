@@ -84,8 +84,9 @@ For how to load internal workflow jobs into ERT, see: :ref:`installing workflows
 Cancelling internal workflow jobs
 ==================================
 
-A running workflow can be cancelled, either from the *Run workflow* tool in
-the GUI, or by terminating an experiment that is executing a hooked workflow.
+A running workflow can be cancelled, either with the *Cancel* button of the
+progress dialog shown while the *Run workflow* experiment type runs in the GUI,
+or by terminating an experiment that is executing a hooked workflow.
 
 For an external workflow job this is straightforward: the invoked process is
 terminated.
