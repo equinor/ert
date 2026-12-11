@@ -1,6 +1,8 @@
 import asyncio
+import errno
 import logging
 import math
+import shutil
 import stat
 import uuid
 import warnings
@@ -51,6 +53,7 @@ from ert.run_models.event import WorkflowEvent
 from ert.run_models.run_model import (
     RunModel,
     UserCancelled,
+    delete_runpath,
 )
 from ert.storage import LocalStorage, open_storage
 from ert.warnings import PostExperimentWarning
@@ -1412,3 +1415,98 @@ def test_that_workflows_hooked_after_cancelled_workflow_still_appear_as_cancelle
 
     for skipped_event in (second_event, third_event):
         assert skipped_event.status is WorkflowJobStatus.CANCELLED
+
+
+def test_that_delete_runpath_retries_when_directory_is_not_empty(tmp_path, monkeypatch):
+    calls = []
+
+    def flaky_rmtree(path):
+        calls.append(path)
+        if len(calls) < 3:
+            raise OSError(errno.ENOTEMPTY, "Directory not empty")
+
+    monkeypatch.setattr(shutil, "rmtree", flaky_rmtree)
+    delete_runpath(str(tmp_path), delay=0)
+    assert len(calls) == 3
+
+
+def test_that_delete_runpath_retries_when_a_child_disappears_during_traversal(
+    tmp_path, monkeypatch
+):
+    runpath = tmp_path / "runpath"
+    runpath.mkdir()
+    real_rmtree = shutil.rmtree
+    calls = []
+
+    def flaky_rmtree(path):
+        calls.append(path)
+        if len(calls) < 2:
+            raise FileNotFoundError(errno.ENOENT, "child vanished")
+        real_rmtree(path)
+
+    monkeypatch.setattr(shutil, "rmtree", flaky_rmtree)
+    delete_runpath(str(runpath), delay=0)
+    assert len(calls) == 2
+    assert not runpath.exists()
+
+
+def test_that_delete_runpath_removes_a_dangling_symlink(tmp_path):
+    runpath = tmp_path / "runpath"
+    runpath.symlink_to(tmp_path / "missing_target")
+    delete_runpath(str(runpath), delay=0)
+    assert not runpath.is_symlink()
+
+
+def test_that_delete_runpath_removes_only_the_link_to_an_existing_directory(tmp_path):
+    target = tmp_path / "target"
+    target.mkdir()
+    (target / "file").write_text("keep")
+    runpath = tmp_path / "runpath"
+    runpath.symlink_to(target)
+    delete_runpath(str(runpath), delay=0)
+    assert not runpath.is_symlink()
+    assert (target / "file").read_text() == "keep"
+
+
+def test_that_delete_runpath_retries_when_a_file_is_busy(tmp_path, monkeypatch):
+    """This happens on NFS if a file is opened somewhere while it is deleted."""
+    calls = []
+
+    def flaky_rmtree(path):
+        calls.append(path)
+        if len(calls) < 2:
+            raise OSError(errno.EBUSY, "Device or resource busy")
+
+    monkeypatch.setattr(shutil, "rmtree", flaky_rmtree)
+    delete_runpath(str(tmp_path), delay=0)
+    assert len(calls) == 2
+
+
+def test_that_delete_runpath_raises_permission_error_without_retrying(
+    tmp_path, monkeypatch
+):
+    calls = []
+
+    def denied_rmtree(path):
+        calls.append(path)
+        raise PermissionError(errno.EACCES, "Permission denied")
+
+    monkeypatch.setattr(shutil, "rmtree", denied_rmtree)
+    with pytest.raises(PermissionError):
+        delete_runpath(str(tmp_path), delay=0)
+    assert len(calls) == 1
+
+
+def test_that_delete_runpath_ignores_a_missing_runpath_without_retrying(
+    tmp_path, monkeypatch
+):
+    calls = []
+    real_rmtree = shutil.rmtree
+
+    def counting_rmtree(path):
+        calls.append(path)
+        real_rmtree(path)
+
+    monkeypatch.setattr(shutil, "rmtree", counting_rmtree)
+    delete_runpath(str(tmp_path / "missing"), delay=0)
+    assert len(calls) == 1
