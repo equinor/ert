@@ -468,6 +468,23 @@ class PlotApi:
 
         return all_observations.T
 
+    def observation_boundaries(
+        self, ensemble_id: str, key: str
+    ) -> list[list[tuple[float, float]]]:
+        key_def = next((k for k in self.responses_api_key_defs if k.key == key), None)
+        if key_def is None:
+            return []
+        observations = self._client.response_observations(
+            ensemble_id, key.split("@", maxsplit=1)[0], key_def.filter_on
+        )
+        boundaries: list[list[tuple[float, float]]] = []
+        for obs in observations:
+            for polygon in obs.get("boundary") or []:
+                vertices = [(east, north) for east, north in polygon]
+                if vertices not in boundaries:
+                    boundaries.append(vertices)
+        return boundaries
+
     def has_history_data(self, key: str) -> bool:
         history = history_key(key)
         return any(x for x in self.responses_api_key_defs if x.key == history)

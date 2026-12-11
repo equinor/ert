@@ -9,10 +9,12 @@ import numpy as np
 import pandas as pd
 import polars as pl
 import pytest
+import shapely
 from pandas.testing import assert_frame_equal
 from resfo_utilities import history_key
 
 from ert.config import EverestObjectivesConfig, GenKwConfig, SummaryConfig
+from ert.config._shapes import PolygonShapeConfig, ShapeRegistry
 from ert.config.seismic_config import SeismicConfig
 from ert.gui.plotting.plot_api import PlotApi, PlotApiKeyDefinition
 from ert.server import common
@@ -184,6 +186,74 @@ def test_that_seismic_observations_include_east_and_north_coordinates(api_and_st
     assert obs_data.loc["NORTH"].tolist() == [25.0, 29.0]
     assert obs_data.loc["OBS"].tolist() == [0.5, 0.75]
     assert obs_data.loc["STD"].tolist() == [0.25, 0.125]
+
+
+SEISMIC_KEY = "horizon--amplitude_full_min_depth--20250101_20240101"
+SQUARE_BOUNDARY = [(0.0, 0.0), (0.0, 50.0), (50.0, 50.0), (50.0, 0.0), (0.0, 0.0)]
+
+
+def create_seismic_ensemble_with_boundary(
+    storage, key, boundary, number_of_observations
+):
+    shape_registry = ShapeRegistry()
+    boundary_id = None
+
+    if boundary is not None:
+        boundary_id = shape_registry.register(
+            PolygonShapeConfig(
+                wkt=shapely.MultiPolygon([shapely.Polygon(boundary)]).wkt
+            )
+        )
+
+    experiment = storage.create_experiment(
+        experiment_config={
+            "parameter_configuration": [],
+            "response_configuration": [
+                SeismicConfig(
+                    input_files=[f"{key}.csv"],
+                    keys=[key],
+                    has_finalized_keys=True,
+                ).model_dump(mode="json")
+            ],
+            "ert_templates": [],
+            "observations": [
+                create_seismic_observation(
+                    name=f"SEISMIC_OBSERVATION_{index}",
+                    filepath=Path(f"{key}.csv"),
+                    east=15.0 + index,
+                    north=25.0,
+                    boundary_id=boundary_id,
+                ).model_dump(mode="json")
+                for index in range(number_of_observations)
+            ],
+            "shape_registry": shape_registry.model_dump(mode="json"),
+        }
+    )
+    return experiment.create_ensemble(ensemble_size=1, name="ensemble")
+
+
+def test_that_observation_boundaries_contain_a_shared_boundary_once(api_and_storage):
+    api, storage, _ = api_and_storage
+    ensemble = create_seismic_ensemble_with_boundary(
+        storage=storage,
+        key=SEISMIC_KEY,
+        boundary=SQUARE_BOUNDARY,
+        number_of_observations=2,
+    )
+    boundaries = api.observation_boundaries(str(ensemble.id), SEISMIC_KEY)
+    assert len(boundaries) == 1
+    assert set(boundaries[0]) == set(SQUARE_BOUNDARY)
+
+
+def test_that_observation_boundaries_are_empty_without_boundary(api_and_storage):
+    api, storage, _ = api_and_storage
+    ensemble = create_seismic_ensemble_with_boundary(
+        storage=storage,
+        key=SEISMIC_KEY,
+        boundary=None,
+        number_of_observations=1,
+    )
+    assert api.observation_boundaries(str(ensemble.id), SEISMIC_KEY) == []
 
 
 @pytest.mark.slow

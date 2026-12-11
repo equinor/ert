@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 import polars as pl
 from fastapi import APIRouter, Depends, Query
 
+from ert.config._shapes import PolygonShapeConfig, ShapeRegistry
 from ert.server import json_schema as js
 from ert.server.common import (
     get_storage,
@@ -43,6 +44,7 @@ def get_observations(
             north=observation["north"],
             radius=observation["radius"],
             name=observation["name"],
+            boundary=observation["boundary"],
         )
         for observation in _get_observations(experiment)
     ]
@@ -94,6 +96,7 @@ async def get_observations_for_response(
             north=obs["north"],
             radius=obs["radius"],
             name=obs["name"],
+            boundary=obs["boundary"],
         )
         for obs in obss
     ]
@@ -107,6 +110,7 @@ def _get_observations(
     response_key: str | None = None,
 ) -> list[dict[str, Any]]:
     observations = []
+    shape_registry = experiment.shape_registry
 
     for stored_response_type, stored_df in experiment.observations.items():
         if (
@@ -172,6 +176,21 @@ def _get_observations(
                     "east": obs_df["east"].to_list(),
                     "north": obs_df["north"].to_list(),
                     "radius": obs_df["radius"].to_list(),
+                    "boundary": _boundary_coordinate(obs_df, shape_registry),
                 }
             )
     return observations
+
+
+def _boundary_coordinate(
+    obs_df: pl.DataFrame, shape_registry: ShapeRegistry
+) -> list[list[tuple[float, float]]] | None:
+    if "boundary_id" not in obs_df.columns:
+        return None
+    boundary_ids = obs_df["boundary_id"].to_list()
+    if not boundary_ids:
+        return None
+    boundary = shape_registry.get(boundary_ids[0])
+    if not isinstance(boundary, PolygonShapeConfig):
+        return None
+    return boundary.get_polygon_outline_vertices()

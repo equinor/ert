@@ -149,6 +149,13 @@ class PolygonShapeConfig(ShapeConfig):
             shapely.contains_xy(self._polygon, east, north), dtype=np.bool_
         )
 
+    def get_polygon_outline_vertices(self) -> list[list[tuple[float, float]]]:
+        """Return the (east, north) vertices of the outline of each polygon."""
+        return [
+            [(float(east), float(north)) for east, north in polygon.exterior.coords]
+            for polygon in self._polygon.geoms
+        ]
+
     def __eq__(self, other: object) -> bool:
         """Compare two PolygonShapeConfig instances by geometry.
 

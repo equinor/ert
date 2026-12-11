@@ -29,6 +29,7 @@ class _Observation:
     north: list[float | None] | None = None
     radius: list[float | None] | None = None
     records: list[UUID] | None = None
+    boundary: list[list[tuple[float, float]]] | None = None
 
 
 @dataclass(config=ConfigDict(from_attributes=True))
