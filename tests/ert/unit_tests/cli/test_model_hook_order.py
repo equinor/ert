@@ -112,6 +112,11 @@ def test_hook_call_order(monkeypatch, use_tmpdir, cls, extra_args, expected_call
     }
     storage_mock = MagicMock()
     storage_mock.create_ensemble.return_value = ens_mock
+    experiment_mock = storage_mock.create_experiment.return_value
+    transaction_mock = (
+        experiment_mock.create_ensemble_transaction.return_value.__enter__.return_value
+    )
+    transaction_mock.commit.return_value = ens_mock
 
     class ModelWithMockSupport(cls):
         model_config = ConfigDict(frozen=False, extra="allow")
