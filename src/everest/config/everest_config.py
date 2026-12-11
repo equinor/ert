@@ -44,6 +44,8 @@ from ert.config import (
 )
 from ert.config.queue_config import SlurmQueueOptions
 from ert.plugins import get_site_plugins
+from ert.storage import ErtStorageException, open_storage
+from ert.storage.local_experiment import ExperimentType
 from everest.config.install_template_config import InstallTemplateConfig
 from everest.config.server_config import ServerConfig
 from everest.config.validation_utils import (
@@ -84,6 +86,70 @@ from .output_constraint_config import OutputConstraintConfig
 from .simulator_config import SimulatorConfig, simulator_example
 from .well_config import WellConfig
 from .workflow_config import WorkflowConfig
+
+_CONTINUE_CONFIG_ALLOWED_DIFFERENCES = {
+    "config_path",
+    "environment.continue_from",
+    "environment.log_level",
+    "environment.output_folder",
+    "environment.simulation_folder",
+    "optimization.max_batch_num",
+    "optimization.max_function_evaluations",
+    "optimization.max_iterations",
+}
+_CONTINUE_CONFIG_ALLOWED_ROOTS = {"server", "simulator"}
+
+
+def _continue_config_differences(
+    source: dict[str, object], requested: dict[str, object]
+) -> list[str]:
+    differences: list[str] = []
+    missing = object()
+
+    def compare(
+        path: tuple[str, ...], source_value: object, requested_value: object
+    ) -> None:
+        dotted_path = ".".join(path)
+        if dotted_path in _CONTINUE_CONFIG_ALLOWED_DIFFERENCES or (
+            path and path[0] in _CONTINUE_CONFIG_ALLOWED_ROOTS
+        ):
+            return
+
+        if isinstance(source_value, dict) and isinstance(requested_value, dict):
+            for key in sorted(source_value.keys() | requested_value.keys()):
+                compare(
+                    (*path, key),
+                    source_value.get(key, missing),
+                    requested_value.get(key, missing),
+                )
+        elif source_value != requested_value:
+            differences.append(dotted_path)
+
+    compare((), source, requested)
+    return differences
+
+
+def _recorded_random_seed(storage_dir: Path) -> int | None:
+    if not storage_dir.is_dir():
+        return None
+    try:
+        with open_storage(storage_dir, mode="r") as storage:
+            experiment = next(
+                (
+                    experiment
+                    for experiment in storage.experiments
+                    if experiment.experiment_type == ExperimentType.EVEREST
+                ),
+                None,
+            )
+            random_seed = (
+                None
+                if experiment is None
+                else experiment.experiment_config.get("random_seed")
+            )
+    except (ErtStorageException, OSError, NotImplementedError):
+        return None
+    return random_seed if isinstance(random_seed, int) else None
 
 
 class EverestValidationError(ValueError):
@@ -748,6 +814,28 @@ to read summary data from forward model, do:
             raise ValueError(dedent(message.strip()))
         return values
 
+    @model_validator(mode="before")
+    @classmethod
+    def use_recorded_random_seed_when_continuing(cls, values: Any) -> Any:
+        if not isinstance(values, dict):
+            return values
+        environment = values.get("environment")
+        if not isinstance(environment, dict):
+            return values
+        continue_from = environment.get("continue_from")
+        config_path = values.get("config_path")
+        if (
+            not isinstance(continue_from, str)
+            or not isinstance(config_path, str | Path)
+            or environment.get("random_seed") is not None
+        ):
+            return values
+        source_dir = (Path(config_path).parent / continue_from).resolve()
+        random_seed = _recorded_random_seed(source_dir / STORAGE_DIR)
+        if random_seed is None:
+            return values
+        return values | {"environment": environment | {"random_seed": random_seed}}
+
     @model_validator(mode="after")
     def validate_install_templates_are_existing_files(self) -> Self:
         install_templates = self.install_templates
@@ -996,6 +1084,24 @@ to read summary data from forward model, do:
             )
         return self
 
+    def validate_continuation(self, source_config: dict[str, object]) -> None:
+        """Check that this configuration can continue from a recorded run.
+
+        Args:
+            source_config: The recorded JSON-mode configuration of the source run.
+
+        Raises:
+            ValueError: If settings outside the allowed set differ.
+        """
+        differences = _continue_config_differences(
+            source_config, self.model_dump(mode="json")
+        )
+        if differences:
+            raise ValueError(
+                "Cannot continue from this run because configuration "
+                f"settings differ: {', '.join(differences)}"
+            )
+
     def copy(self) -> "EverestConfig":  # type: ignore
         return EverestConfig.model_validate(self.model_dump(exclude_none=True))
 
@@ -1075,6 +1181,9 @@ to read summary data from forward model, do:
 
     def to_dict(self) -> dict[str, Any]:
         the_dict = self.model_dump(exclude_none=True, exclude_unset=True)
+        the_dict.setdefault("environment", {})["random_seed"] = (
+            self.environment.random_seed
+        )
 
         if "config_path" in the_dict:
             the_dict["config_path"] = str(the_dict["config_path"])

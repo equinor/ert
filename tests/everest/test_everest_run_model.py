@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,9 @@ from ert.config.queue_config import (
 from ert.plugins import ErtRuntimePlugins, get_site_plugins
 from ert.run_models.everest_run_model import EverestRunModel
 from ert.storage import open_storage
+from ert.storage.local_experiment import ExperimentType
 from everest.config import EverestConfig
+from everest.strings import STORAGE_DIR
 from tests.everest.utils import everest_config_with_defaults
 
 
@@ -199,6 +202,92 @@ def test_that_random_seed_passes_through_create(
         assert runmodel.random_seed > 0
     else:
         assert runmodel.random_seed == random_seed
+
+
+def _write_continue_from_source(
+    output_dir: Path, config: EverestConfig | None = None
+) -> None:
+    with open_storage(output_dir / STORAGE_DIR, mode="w") as storage:
+        experiment = storage.create_experiment(
+            experiment_config={
+                "experiment_type": ExperimentType.EVEREST,
+                "random_seed": 1234,
+            }
+        )
+        experiment.create_ensemble(ensemble_size=1, name="batch_0")
+        if config is not None:
+            experiment.save_everest_config(config.model_dump(mode="json"))
+
+
+def test_that_the_experiment_records_the_everest_config(create_runmodel: Callable):
+    runmodel = create_runmodel()
+
+    with open_storage(runmodel.storage_path, mode="w") as storage:
+        runmodel._storage = storage
+        experiment = runmodel._create_experiment_storage()
+
+        config = experiment.load_everest_config()
+    assert config["environment"]["random_seed"] == runmodel.random_seed
+    assert config["controls"][0]["name"] == "my_control"
+
+
+def test_that_continue_from_reuses_the_recorded_random_seed(
+    create_runmodel: Callable, min_config: dict, tmp_path: Path
+):
+    source_config = EverestConfig(
+        **(min_config | {"environment": {"random_seed": 1234}})
+    )
+    _write_continue_from_source(tmp_path / "source", source_config)
+
+    runmodel = create_runmodel(
+        environment={
+            "continue_from": str(tmp_path / "source"),
+            "output_folder": "continued",
+        },
+        config={"optimization": {"max_iterations": 42}},
+    )
+
+    assert runmodel.random_seed == 1234
+
+
+@pytest.mark.parametrize(
+    ("environment", "config", "difference"),
+    [
+        ({"random_seed": 5678}, {}, "environment.random_seed"),
+        (
+            {},
+            {"optimization": {"convergence_tolerance": 0.2}},
+            "optimization.convergence_tolerance",
+        ),
+    ],
+)
+def test_that_continue_from_rejects_a_changed_config(
+    create_runmodel: Callable,
+    min_config: dict,
+    tmp_path: Path,
+    environment: dict[str, int],
+    config: dict[str, object],
+    difference: str,
+):
+    source_config = EverestConfig(
+        **(min_config | {"environment": {"random_seed": 1234}})
+    )
+    _write_continue_from_source(tmp_path / "source", source_config)
+
+    with pytest.raises(ValueError, match=rf"settings differ: {re.escape(difference)}$"):
+        create_runmodel(
+            environment={"continue_from": str(tmp_path / "source"), **environment},
+            config=config,
+        )
+
+
+def test_that_continue_from_requires_a_recorded_everest_config(
+    create_runmodel: Callable, tmp_path: Path
+):
+    _write_continue_from_source(tmp_path / "source")
+
+    with pytest.raises(ValueError, match="no recorded Everest configuration"):
+        create_runmodel(environment={"continue_from": str(tmp_path / "source")})
 
 
 def test_cores_per_node_is_used_over_defaulted_num_cpu(create_runmodel: Callable):
