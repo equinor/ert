@@ -13,7 +13,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from ert.gui.ertwidgets import CopyableLabel
 from ert.gui.ertwidgets.accordion import Accordion
 from ert.gui.ertwidgets.card import Card
 
@@ -67,14 +66,14 @@ class ExperimentConfigPanel(QWidget):
 
     def add_common_settings(
         self,
-        runpath: str,
+        runpath: QWidget,
         number_of_realizations: QWidget,
         active_realizations: QWidget,
         experiment_name: QWidget,
     ) -> None:
         self.common_layout.setRowWrapPolicy(QFormLayout.RowWrapPolicy.DontWrapRows)
         self.common_layout.addRow("Experiment name:", experiment_name)
-        self.common_layout.addRow("Runpath:", CopyableLabel(text=runpath, wrap=True))
+        self.common_layout.addRow("Runpath:", runpath)
         self.common_layout.addRow("Number of realizations:", number_of_realizations)
         self.common_layout.addRow("Active realizations:", active_realizations)
 
