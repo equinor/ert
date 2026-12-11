@@ -4,12 +4,14 @@ import asyncio
 import concurrent.futures
 import copy
 import datetime as dt
+import errno
 import functools
 import logging
 import os
 import queue
 import shutil
 import threading
+import time
 import traceback
 import uuid
 import warnings
@@ -124,9 +126,25 @@ class TooFewRealizationsSucceeded(ErtRunError):
         super().__init__(self.message)
 
 
-def delete_runpath(runpath: str) -> None:
-    if Path(runpath).exists():
-        shutil.rmtree(runpath)
+def delete_runpath(runpath: str, retries: int = 5, delay: float = 1.0) -> None:
+    path = Path(runpath)
+    if path.is_symlink():
+        path.unlink()
+        return
+    for attempt in range(retries + 1):
+        try:
+            shutil.rmtree(runpath)
+        except FileNotFoundError:
+            if not Path(runpath).exists(follow_symlinks=False):
+                return
+            if attempt == retries:
+                raise
+        except OSError as err:
+            if err.errno not in {errno.ENOTEMPTY, errno.EBUSY} or attempt == retries:
+                raise
+        else:
+            return
+        time.sleep(delay)
 
 
 class _LogAggregration(logging.Handler):
