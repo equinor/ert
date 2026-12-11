@@ -11,6 +11,7 @@ from ert.run_models import SingleTestRun
 
 from ._panel_utils import (
     add_parameter_configuration_rows,
+    create_runpath_label,
     experiment_name_in_use_hint,
     merge_design_matrix_parameters,
 )
@@ -49,7 +50,7 @@ class SingleTestRunPanel(ExperimentConfigPanel):
 
         # A test run has no settings to change, so show them read only.
         self.add_common_settings(
-            runpath,
+            create_runpath_label(runpath),
             QLabel("<b>1</b>"),
             QLabel("<b>0</b>"),
             experiment_name=experiment_name_label,

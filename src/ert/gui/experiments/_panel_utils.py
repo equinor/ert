@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QFormLayout, QHBoxLayout, QLabel, QWidget
 
 from ert.gui.ertwidgets import (
     ActiveRealizationsModel,
+    CopyableLabel,
     StringBox,
     TargetEnsembleModel,
     TextModel,
@@ -23,6 +24,14 @@ if TYPE_CHECKING:
     from ert.config import AnalysisConfig, ParameterConfig
     from ert.config.design_matrix import DesignMatrix
     from ert.gui.ertnotifier import ErtNotifier
+
+
+def create_runpath_label(runpath: str) -> QWidget:
+    label = CopyableLabel(text=runpath, wrap=True)
+    label.setContentsMargins(0, 0, 0, 0)
+    widget = QWidget()
+    widget.setLayout(label)
+    return widget
 
 
 def experiment_name_in_use_hint(name: str) -> str:
