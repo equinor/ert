@@ -960,7 +960,10 @@ def test_that_interrupted_start_cancels_or_discards_before_server_shutdown(
     client = get_default_mock_client()
     client.start_experiment_ert.side_effect = start_error
     client.stop_server.return_value = True
-    client.discard_registration_if_unstarted.return_value = not accepted
+    if accepted:
+        client.discard_registration.side_effect = httpx.RequestError(
+            "ERT experiment already started"
+        )
     event_queue = SimpleQueue()
     if accepted:
         event_queue.put(EndEvent(failed=True, msg="Experiment cancelled"))
@@ -987,10 +990,36 @@ def test_that_interrupted_start_cancels_or_discards_before_server_shutdown(
         run_cli(TEST_RUN_MODE, "--disable-monitoring", "poly.ert")
 
     client.stop_server.assert_called_once_with()
-    client.discard_registration_if_unstarted.assert_called_once_with(
-        "registered-config"
-    )
+    client.discard_registration.assert_called_once_with("registered-config")
     assert event_thread.join.call_count == int(accepted)
+    server.shutdown.assert_called_once_with()
+
+
+@pytest.mark.usefixtures("copy_poly_case")
+def test_that_interrupted_start_reports_discard_errors_other_than_already_started():
+    server = Mock(spec=ErtServerController)
+    client = get_default_mock_client()
+    client.start_experiment_ert.side_effect = KeyboardInterrupt
+    client.stop_server.return_value = True
+    client.discard_registration.side_effect = httpx.RequestError(
+        "ERT experiment is being started, discarded or has its runpath deleted"
+    )
+    event_thread = Mock()
+    event_thread.is_alive.return_value = False
+    client.setup_event_queue_from_ws_endpoint.return_value = SimpleQueue(), event_thread
+
+    with (
+        patch.object(
+            ErtServerController, "init_service", return_value=ErtServerContext(server)
+        ),
+        patch.object(ErtClient, "get_client", return_value=client),
+        pytest.raises(
+            ErtCliError, match="Failed to determine whether the experiment started"
+        ),
+    ):
+        run_cli(TEST_RUN_MODE, "--disable-monitoring", "poly.ert")
+
+    event_thread.join.assert_not_called()
     server.shutdown.assert_called_once_with()
 
 
@@ -1000,7 +1029,9 @@ def test_that_interrupted_start_reports_lost_connection_before_cancellation():
     client = get_default_mock_client()
     client.start_experiment_ert.side_effect = KeyboardInterrupt
     client.stop_server.return_value = True
-    client.discard_registration_if_unstarted.return_value = False
+    client.discard_registration.side_effect = httpx.RequestError(
+        "ERT experiment already started"
+    )
     event_queue = SimpleQueue()
     event_queue.put(ConnectionLostEvent(failed=True, msg="Connection lost"))
     event_thread = Mock()

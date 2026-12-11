@@ -182,12 +182,15 @@ def _run_experiment_on_server(ert_config: ErtConfig, args: Namespace) -> None:
                 print("\nKilling simulations...")
                 stop_experiment()
                 try:
-                    discarded = client.discard_registration_if_unstarted(config_id)
+                    client.discard_registration(config_id)
+                    discarded = True
                 except httpx.RequestError as discard_error:
-                    raise ErtCliError(
-                        "Failed to determine whether the experiment started: "
-                        f"{discard_error}"
-                    ) from discard_error
+                    if "ERT experiment already started" not in str(discard_error):
+                        raise ErtCliError(
+                            "Failed to determine whether the experiment started: "
+                            f"{discard_error}"
+                        ) from discard_error
+                    discarded = False
                 if not discarded:
                     assert event_thread is not None
                     event_thread.join()

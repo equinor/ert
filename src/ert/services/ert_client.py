@@ -419,22 +419,6 @@ class ErtClient:
             )
         )
 
-    def discard_registration_if_unstarted(self, config_id: str) -> bool:
-        """Discard the registration; return False if its experiment has started."""
-        response = self._request(
-            "DELETE",
-            f"{_EXPERIMENT_RUNS}/{ErtRunnerEndpoints.REGISTER}",
-            auth=self._auth,
-            params={"config_id": config_id},
-        )
-        if (
-            response.status_code == httpx.codes.CONFLICT
-            and response.json().get("detail") == "ERT experiment already started"
-        ):
-            return False
-        _check_response(response)
-        return True
-
     def start_experiment_ert(
         self, config_id: str, *, rerun_failed_realizations: bool = False
     ) -> None:

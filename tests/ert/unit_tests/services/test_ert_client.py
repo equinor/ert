@@ -68,37 +68,6 @@ class RecordingClient:
         return {"userdata": {"name": "ensemble"}}
 
 
-@pytest.mark.parametrize(
-    ("status_code", "detail", "discarded"),
-    [(200, None, True), (409, "ERT experiment already started", False)],
-)
-def test_that_discard_if_unstarted_distinguishes_started_experiments(
-    status_code, detail, discarded
-):
-    transport = MagicMock(spec=SharedClient)
-    transport.conn_info.auth_token = "token"
-    transport.request.return_value = httpx.Response(
-        status_code,
-        json={"detail": detail},
-        request=httpx.Request("DELETE", "https://localhost/experiment_runs/register"),
-    )
-
-    assert ErtClient(transport).discard_registration_if_unstarted("config") is discarded
-
-
-def test_that_discard_if_unstarted_raises_when_experiment_is_being_started():
-    transport = MagicMock(spec=SharedClient)
-    transport.conn_info.auth_token = "token"
-    transport.request.return_value = httpx.Response(
-        409,
-        json={"detail": "ERT experiment is being started"},
-        request=httpx.Request("DELETE", "https://localhost/experiment_runs/register"),
-    )
-
-    with pytest.raises(httpx.RequestError, match="being started"):
-        ErtClient(transport).discard_registration_if_unstarted("config")
-
-
 @pytest.fixture
 def client() -> RecordingClient:
     return RecordingClient()
