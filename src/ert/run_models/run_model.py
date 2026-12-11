@@ -86,12 +86,14 @@ from ert.workflow_runner import (
 
 from ._create_runpath import create_runpath
 from .event import (
+    CorruptStatusSnapshotError,
     EndEvent,
     FullSnapshotEvent,
     SnapshotUpdateEvent,
     StartEvent,
     StatusEvents,
     WorkflowEvent,
+    load_status_snapshot_event,
 )
 
 if TYPE_CHECKING:
@@ -124,6 +126,30 @@ class TooFewRealizationsSucceeded(ErtRunError):
 def delete_runpath(runpath: str) -> None:
     if Path(runpath).exists():
         shutil.rmtree(runpath)
+
+
+def _with_realizations_of_earlier_attempts(
+    snapshot: EnsembleSnapshot, ensemble: Ensemble
+) -> EnsembleSnapshot:
+    try:
+        earlier_attempts = load_status_snapshot_event(
+            ensemble.experiment.status_snapshot_path(ensemble.iteration)
+        )
+    except CorruptStatusSnapshotError:
+        return snapshot
+    if (
+        earlier_attempts is None
+        or earlier_attempts.snapshot is None
+        or earlier_attempts.ensemble_id != ensemble.id
+    ):
+        return snapshot
+    return EnsembleSnapshot.from_nested_dict(
+        {
+            **snapshot.to_dict(),
+            "reals": earlier_attempts.snapshot.to_dict().get("reals", {})
+            | snapshot.to_dict().get("reals", {}),
+        }
+    )
 
 
 class _LogAggregration(logging.Handler):
@@ -426,6 +452,7 @@ class RunModel(RunModelConfig, ABC):
                         f"Run model {self.name()} does not support "
                         f"restart/rerun of failed simulations."
                     )
+                self._is_rerunning_failed_realizations = rerun_failed_realizations
 
                 if rerun_failed_realizations or not self._storage.can_write:
                     self._storage = open_storage(self.storage_path, mode="w")
@@ -680,6 +707,8 @@ class RunModel(RunModelConfig, ABC):
         snapshot = self._iter_snapshot.get(iteration)
         if snapshot is None:
             return
+        if self._is_rerunning_failed_realizations:
+            snapshot = _with_realizations_of_earlier_attempts(snapshot, ensemble)
         event = FullSnapshotEvent(
             iteration_label=f"Running forecast for iteration: {iteration}",
             total_iterations=self._total_iterations,
@@ -718,6 +747,9 @@ class RunModel(RunModelConfig, ABC):
         try:
             return await self._run_evaluator(evaluator, ensemble)
         finally:
+            if self.supports_rerunning_failed_realizations:
+                for iens in ee_ensemble.get_successful_realizations():
+                    self._completed_realizations_mask[iens] = True
             try:
                 self._persist_status_snapshot(ensemble)
             except Exception:
@@ -860,7 +892,11 @@ class RunModel(RunModelConfig, ABC):
                     progress_callback()
 
     def validate_successful_realizations_count(self) -> None:
-        successful_realizations_count = self.get_number_of_successful_realizations()
+        successful_realizations_count = (
+            self._completed_realizations_mask.count(True)
+            if self._is_rerunning_failed_realizations
+            else self.get_number_of_successful_realizations()
+        )
         min_realization_count = self.minimum_required_realizations
 
         if successful_realizations_count < min_realization_count:

@@ -50,23 +50,26 @@ class EnsembleExperiment(InitialEnsembleRunModel, EnsembleExperimentConfig):
         rerun_failed_realizations: bool = False,
     ) -> None:
         self.log_at_startup()
-        self._rerun_failed_realizations = rerun_failed_realizations
 
-        self.run_workflows(fixtures=PreExperimentFixtures(random_seed=self.random_seed))
+        if rerun_failed_realizations and self._ensemble_id is not None:
+            ensemble_storage = self._ensemble
+        else:
+            self.run_workflows(
+                fixtures=PreExperimentFixtures(random_seed=self.random_seed)
+            )
+            experiment_storage = self._create_experiment_storage()
+            ensemble_storage = self._storage.create_ensemble(
+                experiment_storage,
+                ensemble_size=self.ensemble_size,
+                name=self.target_ensemble,
+            )
+            self._sample_prior(ensemble_storage)
+            self._ensemble_id = ensemble_storage.id
 
-        experiment_storage = self._create_experiment_storage()
-
-        ensemble_storage = self._storage.create_ensemble(
-            experiment_storage,
-            ensemble_size=self.ensemble_size,
-            name=self.target_ensemble,
-        )
-
-        self._ensemble_id = ensemble_storage.id
         self.set_env_key("_ERT_EXPERIMENT_ID", str(ensemble_storage.experiment.id))
         self.set_env_key("_ERT_ENSEMBLE_ID", str(ensemble_storage.id))
 
-        self._sample_and_evaluate_ensemble(evaluator_server_config, ensemble_storage)
+        self._evaluate_ensemble(evaluator_server_config, ensemble_storage)
 
         self.run_workflows(
             fixtures=PostExperimentFixtures(
