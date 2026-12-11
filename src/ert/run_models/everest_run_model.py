@@ -213,6 +213,7 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
     )
     _eval_server_cfg: EvaluatorServerConfig | None = PrivateAttr(default=None)
     _batch_id: int = PrivateAttr(default=0)
+    _replayed_batch_ids: set[int] = PrivateAttr(default_factory=set)
 
     def __init__(self, **data: Any) -> None:
         super().__init__(**data)
@@ -481,9 +482,15 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
             and everest_config.simulator.delete_run_path
         )
 
+        continue_from_dir = everest_config.continue_from_dir
         run_model = cls(
             experiment_name=experiment_name,
             target_ensemble=target_ensemble,
+            continue_from_storage_path=(
+                None
+                if continue_from_dir is None
+                else str(Path(continue_from_dir).resolve() / STORAGE_DIR)
+            ),
             simulation_dir=everest_config.simulation_dir,
             keep_run_path=not delete_run_path,
             input_constraints=everest_config.input_constraints,
@@ -592,6 +599,8 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
         batch_dataframes = unpack_ropt_results(results)
 
         for batch_id, batch_dict in batch_dataframes.items():
+            if batch_id in self._replayed_batch_ids:
+                continue
             target_ensemble = self._experiment.get_ensemble_by_name(f"batch_{batch_id}")
             target_ensemble.save_batch_dataframes(dataframes=batch_dict)
 
@@ -619,7 +628,7 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
         # `True` marks the batch as completed successfully.
         for batch_id, success in batch_success.items():
             ensemble = ensembles_by_batch_id.get(batch_id)
-            if ensemble is not None:
+            if ensemble is not None and batch_id not in self._replayed_batch_ids:
                 ensemble.save_everest_batch_success(success)
 
         for result in results:
@@ -794,8 +803,14 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
         Path(self.optimization_output_dir).mkdir(exist_ok=True)
         optimizer.set_results_callback(self._handle_optimizer_results)
 
+        if self.continue_from_storage_path is not None:
+            self._copy_batches_to_replay(self.continue_from_storage_path)
+
         # Run the optimization:
-        optimizer_exit_code = optimizer.run(initial_guesses)
+        try:
+            optimizer_exit_code = optimizer.run(initial_guesses)
+        finally:
+            self._discard_replayed_batches(from_batch=self._batch_id)
 
         if (
             optimizer_exit_code is not RoptExitCode.UNKNOWN
@@ -883,8 +898,30 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
         sim_to_model_realization: list[int],
         sim_to_perturbation: list[int],
     ) -> tuple[NDArray[np.float64], NDArray[np.float64] | None]:
-        # Initialize a new ensemble in storage:
         assert self._experiment is not None
+        if self._batch_id in self._replayed_batch_ids:
+            ensemble = next(
+                ensemble
+                for ensemble in self._experiment.ensembles
+                if ensemble.iteration == self._batch_id
+            )
+            mismatch = self._replay_batch_mismatch(
+                ensemble,
+                sim_to_control_vector,
+                sim_to_model_realization,
+                sim_to_perturbation,
+            )
+            if mismatch is None:
+                return self._replay_batch()
+            logger.warning(
+                "Cannot replay batch %s because %s. Evaluating this and later batches.",
+                self._batch_id,
+                mismatch,
+            )
+        # Batches after one that cannot be replayed are not needed anymore.
+        self._discard_replayed_batches(from_batch=self._batch_id)
+
+        # Initialize a new ensemble in storage:
         ensemble = self._experiment.create_ensemble(
             name=f"{self.target_ensemble}_{self._batch_id}",
             ensemble_size=sim_to_control_vector.shape[0],
@@ -942,6 +979,107 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
 
         # Return the results, together with the indices of the evaluated controls:
         return objectives, constraints
+
+    def _replay_batch_mismatch(
+        self,
+        ensemble: Ensemble,
+        control_vectors: NDArray[np.float64],
+        model_realizations: list[int],
+        perturbations: list[int],
+    ) -> str | None:
+        if ensemble.ensemble_size != control_vectors.shape[0]:
+            return (
+                f"the request has {control_vectors.shape[0]} simulations, "
+                f"but the stored batch has {ensemble.ensemble_size}"
+            )
+
+        realization_info = ensemble.everest_realization_info
+        if realization_info is None or set(realization_info) != set(
+            range(ensemble.ensemble_size)
+        ):
+            return "the stored realization information is incomplete"
+
+        stored_realizations = [
+            realization_info[iens]["model_realization"]
+            for iens in range(ensemble.ensemble_size)
+        ]
+        if stored_realizations != model_realizations:
+            return "the requested model realizations differ from the stored batch"
+
+        stored_perturbations = [
+            realization_info[iens]["perturbation"]
+            for iens in range(ensemble.ensemble_size)
+        ]
+        if stored_perturbations != perturbations:
+            return "the requested perturbations differ from the stored batch"
+
+        control_configs = self._everest_control_configs
+        control_names = [control.name for control in control_configs]
+        control_keys = [
+            key for control in control_configs for key in control.parameter_keys
+        ]
+        try:
+            stored_controls = (
+                ensemble.load_scalar_keys(
+                    control_names, np.arange(ensemble.ensemble_size)
+                )
+                .sort("realization")
+                .select(control_keys)
+                .to_numpy()
+            )
+        except (IndexError, KeyError):
+            return "the stored control values are unavailable"
+
+        if stored_controls.shape != control_vectors.shape or not np.array_equal(
+            stored_controls, control_vectors
+        ):
+            return "the requested control values differ from the stored batch"
+
+        return None
+
+    def _copy_batches_to_replay(self, storage_path: str) -> None:
+        assert self._experiment is not None
+        with open_storage(storage_path, mode="r") as storage:
+            source = next(
+                (
+                    experiment
+                    for experiment in storage.experiments
+                    if experiment.experiment_type == ExperimentType.EVEREST
+                ),
+                None,
+            )
+            if source is None:
+                return
+            # Only the leading run of successful batches can be replayed.
+            for ensemble in sorted(source.ensembles, key=lambda e: e.iteration):
+                if not ensemble.everest_batch_success:
+                    break
+                self._experiment.copy_ensemble(ensemble)
+                self._replayed_batch_ids.add(ensemble.iteration)
+
+    def _discard_replayed_batches(self, from_batch: int) -> None:
+        assert isinstance(self._experiment, LocalExperiment)
+        for ensemble in list(self._experiment.ensembles):
+            if (
+                ensemble.iteration in self._replayed_batch_ids
+                and ensemble.iteration >= from_batch
+            ):
+                self._experiment.delete_ensemble(ensemble)
+                self._replayed_batch_ids.discard(ensemble.iteration)
+
+    def _replay_batch(
+        self,
+    ) -> tuple[NDArray[np.float64], NDArray[np.float64] | None]:
+        assert isinstance(self._experiment, LocalExperiment)
+        ensemble = next(
+            ensemble
+            for ensemble in self._experiment.ensembles
+            if ensemble.iteration == self._batch_id
+        )
+        self.active_realizations = [
+            not ensemble.has_failure(iens) for iens in range(ensemble.ensemble_size)
+        ]
+        return self._gather_simulation_results(ensemble)
 
     def _forward_model_evaluator(
         self,
@@ -1061,6 +1199,8 @@ class EverestRunModel(RunModel, EverestRunModelConfig):
             if constraints is not None:
                 constraints = evaluator_context.insert_inactive_results(constraints)
         else:
+            if self._batch_id in self._replayed_batch_ids:
+                self._discard_replayed_batches(from_batch=self._batch_id)
             # Nothing to do, there may only have been inactive control vectors:
             num_all_simulations = control_values.shape[0]
             objectives = np.zeros(
