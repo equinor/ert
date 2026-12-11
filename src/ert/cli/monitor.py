@@ -15,6 +15,7 @@ from ert.ensemble_evaluator import (
     EnsembleSnapshot,
     FullSnapshotEvent,
     SnapshotUpdateEvent,
+    WarningEvent,
 )
 from ert.ensemble_evaluator import identifiers as ids
 from ert.ensemble_evaluator.state import (
@@ -97,7 +98,10 @@ class Monitor:
                     | RunModelErrorEvent() as event
                 ):
                     event.write_as_csv(output_path)
-                case EnsembleEvaluationWarning(warning_message=msg):
+                case (
+                    EnsembleEvaluationWarning(warning_message=msg)
+                    | WarningEvent(msg=msg)
+                ):
                     print(
                         self._colorize(msg, color=COLOR_WARNING),
                         file=self._out,

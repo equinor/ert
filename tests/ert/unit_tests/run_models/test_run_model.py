@@ -31,7 +31,12 @@ from ert.config import (
 from ert.config.parsing import ObservationDict
 from ert.config.queue_config import LsfQueueOptions
 from ert.config.workflow_fixtures import PostExperimentFixtures, PreExperimentFixtures
-from ert.ensemble_evaluator import EndEvent, EvaluatorServerConfig, StartEvent
+from ert.ensemble_evaluator import (
+    EndEvent,
+    EvaluatorServerConfig,
+    StartEvent,
+    WarningEvent,
+)
 from ert.ensemble_evaluator.evaluator import MemoryViolation, ParallelismViolation
 from ert.ensemble_evaluator.event import FullSnapshotEvent
 from ert.ensemble_evaluator.snapshot import EnsembleSnapshot
@@ -877,6 +882,54 @@ def test_that_run_model_warns_about_memory_overspending_as_post_simulation_warni
         str(w.message) for w in W if isinstance(w.message, PostExperimentWarning)
     ] == [expected_msg]
     assert brm.resource_overspending_warnings() == [expected_msg]
+
+
+@pytest.mark.parametrize(("successful", "failed"), [([0], True), ([0, 1], False)])
+@patch("ert.run_models.run_model.EnsembleEvaluator")
+def test_that_resource_warnings_precede_terminal_event_for_failed_and_successful_runs(
+    evaluator, successful, failed, use_tmpdir, monkeypatch
+):
+    evaluator.return_value.wait_for_evaluation_result = AsyncMock(return_value=True)
+    evaluator.return_value.run_and_get_successful_realizations = AsyncMock(
+        return_value=successful
+    )
+    evaluator.return_value.max_parallelism_violation = ParallelismViolation(
+        5, "NUM_CPU overspending"
+    )
+    evaluator.return_value.max_memory_violation = MemoryViolation(
+        100, "REALIZATION_MEMORY overspending"
+    )
+    status_queue = SimpleQueue()
+    model = create_run_model(
+        active_realizations=[True, True],
+        minimum_required_realizations=2,
+        status_queue=status_queue,
+    )
+    model.queue_config.queue_system = MagicMock()
+    run_args = [Mock(active=True, iens=0), Mock(active=True, iens=1)]
+    ensemble = MagicMock(id=uuid.uuid4())
+    monkeypatch.setattr("ert.run_models.run_model.create_runpath", AsyncMock())
+    model._build_ensemble = Mock()
+    model.run_workflows = Mock()
+    model.run_experiment = Mock(
+        side_effect=lambda **kwargs: model._evaluate_and_postprocess(
+            run_args, ensemble, kwargs["evaluator_server_config"]
+        )
+    )
+
+    model.start_simulations_thread(EvaluatorServerConfig(use_token=False))
+
+    events = []
+    while not status_queue.empty():
+        events.append(status_queue.get_nowait())
+    assert [event.msg for event in events if isinstance(event, WarningEvent)] == [
+        "NUM_CPU overspending",
+        "REALIZATION_MEMORY overspending",
+    ], events
+    assert isinstance(events[-1], EndEvent)
+    assert events[-1].failed is failed
+    if failed:
+        assert "MIN_REALIZATIONS" in events[-1].msg
 
 
 def test_that_status_snapshot_is_written_only_when_iteration_is_finalized(use_tmpdir):

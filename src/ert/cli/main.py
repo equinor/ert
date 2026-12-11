@@ -6,15 +6,17 @@ import os
 import queue
 import sys
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
-from typing import TextIO
+from threading import Thread
+from typing import Any, TextIO
 
-from _ert.threading import ErtThread
-from ert.base_model_context import use_runtime_plugins
+import httpx
+
 from ert.cli.monitor import Monitor
 from ert.cli.workflow import execute_workflow
-from ert.config import ErtConfig, QueueSystem
-from ert.ensemble_evaluator import EndEvent, EvaluatorServerConfig
+from ert.config.ert_config import ErtConfig
+from ert.ensemble_evaluator.event import ConnectionLostEvent, EndEvent
 from ert.mode_definitions import (
     ENIF_MODE,
     ENSEMBLE_EXPERIMENT_MODE,
@@ -25,10 +27,21 @@ from ert.mode_definitions import (
 from ert.namespace import Namespace
 from ert.plugins import ErtRuntimePlugins, get_site_plugins
 from ert.run_models.event import StatusEvents
-from ert.run_models.model_factory import create_model
+from ert.services import ErtClient, ErtServerController
 from ert.storage import LocalStorage, open_storage
 from ert.storage.local_storage import local_storage_set_ert_config
 from ert.workflow_runner import WorkflowJobFailedError
+
+_SERVER_RUN_ARGUMENTS = (
+    "mode",
+    "experiment_name",
+    "current_ensemble",
+    "target_ensemble",
+    "realizations",
+    "weights",
+    "prior_ensemble_id",
+)
+_EVENT_THREAD_SHUTDOWN_TIMEOUT = 5.0
 
 
 class ErtCliError(Exception):
@@ -100,21 +113,141 @@ def run_cli(args: Namespace, runtime_plugins: ErtRuntimePlugins | None = None) -
                 raise ErtCliError(str(err)) from err
         return
 
-    status_queue: queue.SimpleQueue[StatusEvents] = queue.SimpleQueue()
-    using_local_queuesystem: bool = True
-    try:
-        with use_runtime_plugins(active_plugins):
-            model = create_model(
-                ert_config,
-                args,
-                status_queue,
-            )
-            using_local_queuesystem = (
-                ert_config.queue_config.queue_system == QueueSystem.LOCAL
-            )
-    except ValueError as e:
-        raise ErtCliError(f"{args.mode} was not valid, failed with: {e}") from e
+    _run_experiment_on_server(ert_config, args)
 
+
+def _run_experiment_on_server(ert_config: ErtConfig, args: Namespace) -> None:
+    storage_path = Path(ert_config.ens_path).absolute()
+    if LocalStorage.check_migration_needed(storage_path):
+        LocalStorage.perform_migration(storage_path)
+
+    try:
+        server_context = ErtServerController.init_service(project=storage_path)
+    except PermissionError as err:
+        raise ErtCliError(f"Failed to start the ERT server: {err}") from err
+
+    event_thread: Thread | None = None
+
+    def join_event_thread() -> None:
+        if event_thread is not None and event_thread.is_alive():
+            event_thread.join(timeout=_EVENT_THREAD_SHUTDOWN_TIMEOUT)
+            if event_thread.is_alive():
+                logging.getLogger(__name__).warning(
+                    "ERT server event thread did not stop after shutdown"
+                )
+
+    with contextlib.ExitStack() as stack:
+        stack.callback(join_event_thread)
+        server = stack.enter_context(server_context)
+        if not server.wait_until_ready():
+            raise ErtCliError(f"Failed to start the ERT server for {storage_path}")
+        try:
+            client = ErtClient.get_client(storage_path)
+        except TimeoutError as err:
+            raise ErtCliError(f"Failed to connect to the ERT server: {err}") from err
+
+        try:
+            config_id = client.register_ert_experiment(
+                ert_config, _server_run_arguments(args)
+            )
+        except httpx.RequestError as err:
+            raise ErtCliError(f"Failed to register the experiment: {err}") from err
+
+        def stop_experiment() -> None:
+            try:
+                stopped = client.stop_server()
+            except httpx.RequestError as err:
+                raise ErtCliError(
+                    f"Failed to stop the experiment on the ERT server: {err}"
+                ) from err
+            if not stopped:
+                raise ErtCliError("Failed to stop the experiment on the ERT server")
+
+        started = False
+        start_requested = False
+        try:  # ruff: ignore[too-many-statements-in-try-clause]
+            _prepare_registered_experiment(client, config_id, ert_config, args)
+            event_queue, event_thread = client.setup_event_queue_from_ws_endpoint(
+                config_id
+            )
+            event_thread.start()
+            start_requested = True
+            client.start_experiment_ert(config_id)
+            started = True
+            _monitor_experiment(
+                args, ert_config, event_queue, event_thread, stop_experiment
+            )
+        except (SystemExit, KeyboardInterrupt, OSError, httpx.RequestError) as err:
+            if start_requested:
+                print("\nKilling simulations...")
+                stop_experiment()
+                try:
+                    client.discard_registration(config_id)
+                    discarded = True
+                except httpx.RequestError as discard_error:
+                    if "ERT experiment already started" not in str(discard_error):
+                        raise ErtCliError(
+                            "Failed to determine whether the experiment started: "
+                            f"{discard_error}"
+                        ) from discard_error
+                    discarded = False
+                if not discarded:
+                    assert event_thread is not None
+                    event_thread.join()
+                    terminal_event: EndEvent | None = None
+                    while not event_queue.empty():
+                        event = event_queue.get_nowait()
+                        if isinstance(event, EndEvent):
+                            terminal_event = event
+                    if terminal_event is None or isinstance(
+                        terminal_event, ConnectionLostEvent
+                    ):
+                        raise ErtCliError(
+                            "Lost connection before the cancelled experiment stopped"
+                        ) from err
+                started = True
+            if isinstance(err, httpx.RequestError):
+                raise ErtCliError(f"Failed to start the experiment: {err}") from err
+            raise
+        finally:
+            if not started and not start_requested:
+                with contextlib.suppress(httpx.RequestError):
+                    client.discard_registration(config_id)
+
+
+def _prepare_registered_experiment(
+    client: ErtClient, config_id: str, ert_config: ErtConfig, args: Namespace
+) -> None:
+    model_data = client.get_runmodel_data(config_id)
+    _print_realizations_intersected_with_design_matrix(
+        ert_config, args, model_data["number_of_active_realizations"]
+    )
+    if client.runpath_exists(config_id):
+        print(
+            "Warning: ERT is running in an existing runpath.\n"
+            "Please be aware of the following:\n"
+            "- Previously generated results "
+            "might be overwritten.\n"
+            "- Previously generated files might "
+            "be used if not configured correctly.\n"
+            f"- {model_data['number_of_existing_runpaths']} out of "
+            f"{model_data['number_of_active_realizations']} realizations "
+            "are running in existing runpaths.\n"
+        )
+        logging.getLogger(__name__).warning("ERT is running in an existing runpath")
+
+
+def _server_run_arguments(args: Namespace) -> dict[str, Any]:
+    return {
+        name: value
+        for name in _SERVER_RUN_ARGUMENTS
+        if (value := getattr(args, name, None)) is not None
+    }
+
+
+def _print_realizations_intersected_with_design_matrix(
+    ert_config: ErtConfig, args: Namespace, number_of_active_realizations: int
+) -> None:
     if (
         (
             ert_config.analysis_config.design_matrix is not None
@@ -125,41 +258,17 @@ def run_cli(args: Namespace, runtime_plugins: ErtRuntimePlugins | None = None) -
     ):
         print(
             "Using realizations intersected between realizations specified "
-            f"and DESIGN_MATRIX ({model.active_realizations.count(True)})"
+            f"and DESIGN_MATRIX ({number_of_active_realizations})"
         )
 
-    if args.port_range is None and using_local_queuesystem:
-        # This is within the range for ephemeral ports as defined by
-        # most unix flavors https://en.wikipedia.org/wiki/Ephemeral_port
-        args.port_range = range(49152, 51819)
 
-    evaluator_server_config = EvaluatorServerConfig(
-        port_range=None
-        if args.port_range is None
-        else (min(args.port_range), max(args.port_range) + 1),
-        use_ipc_protocol=using_local_queuesystem,
-    )
-
-    if model.check_if_runpath_exists():
-        print(
-            "Warning: ERT is running in an existing runpath.\n"
-            "Please be aware of the following:\n"
-            "- Previously generated results "
-            "might be overwritten.\n"
-            "- Previously generated files might "
-            "be used if not configured correctly.\n"
-            f"- {model.get_number_of_existing_runpaths()} out of "
-            f"{model.get_number_of_active_realizations()} realizations "
-            "are running in existing runpaths.\n"
-        )
-        logger.warning("ERT is running in an existing runpath")
-
-    thread = ErtThread(
-        name="ert_cli_simulation_thread",
-        target=model.start_simulations_thread,
-        args=(evaluator_server_config,),
-    )
-
+def _monitor_experiment(
+    args: Namespace,
+    ert_config: ErtConfig,
+    event_queue: queue.SimpleQueue[StatusEvents],
+    experiment_thread: Thread,
+    cancel: Callable[[], None],
+) -> None:
     with contextlib.ExitStack() as exit_stack:
         out: TextIO
         if args.disable_monitoring:
@@ -167,21 +276,16 @@ def run_cli(args: Namespace, runtime_plugins: ErtRuntimePlugins | None = None) -
         else:
             out = sys.stderr
         monitor = Monitor(out=out, color_always=args.color_always)
-        thread.start()
         end_event: EndEvent | None = None
         try:
             end_event = monitor.monitor(
-                status_queue, ert_config.analysis_config.log_path
+                event_queue, ert_config.analysis_config.log_path
             )
         except (SystemExit, KeyboardInterrupt, OSError):
             print("\nKilling simulations...")
-            model.cancel()
+            cancel()
 
-    thread.join()
-
-    if not args.disable_monitoring:
-        for warning in model.resource_overspending_warnings():
-            print(warning, file=sys.stderr)
+    experiment_thread.join()
 
     if end_event is not None and end_event.failed:
         # If monitor has not reported, give some info if the job failed

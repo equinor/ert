@@ -116,6 +116,32 @@ def test_that_registration_serializes_parameter_configs_in_arguments():
 
 
 @pytest.mark.parametrize(
+    ("status_code", "reason"),
+    [
+        (403, "Permission denied for storage"),
+        (409, "Experiment already running"),
+        (422, "Invalid weights: 0"),
+        (423, "Storage is locked"),
+    ],
+)
+def test_that_registration_rejected_by_the_server_raises_the_reason_as_the_message(
+    status_code: int, reason: str
+):
+    config = MagicMock(spec=ErtConfig)
+    config.model_dump.return_value = {}
+    transport = MagicMock(spec=SharedClient)
+    transport.conn_info.auth_token = "token"
+    transport.request.return_value = httpx.Response(
+        status_code,
+        json={"detail": reason},
+        request=httpx.Request("POST", "https://localhost/experiment_runs/register"),
+    )
+
+    with pytest.raises(httpx.RequestError, match=f"^{reason}$"):
+        ErtClient(transport).register_ert_experiment(config, {"mode": "es_mda"})
+
+
+@pytest.mark.parametrize(
     ("method_name", "http_method", "endpoint", "payload", "expected", "timeout"),
     [
         (

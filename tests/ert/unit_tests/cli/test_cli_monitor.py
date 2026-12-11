@@ -4,7 +4,7 @@ from queue import SimpleQueue
 from uuid import uuid4
 
 from ert.cli.monitor import Monitor
-from ert.ensemble_evaluator.event import EndEvent, SnapshotUpdateEvent
+from ert.ensemble_evaluator.event import EndEvent, SnapshotUpdateEvent, WarningEvent
 from ert.ensemble_evaluator.snapshot import (
     EnsembleSnapshot,
     RealizationSnapshot,
@@ -65,6 +65,20 @@ def test_result_failure():
     monitor._print_result(True, "fail")
 
     assert out.getvalue() == "Experiment failed with the following error: fail\n"
+
+
+def test_that_monitor_prints_each_warning_event_before_the_result():
+    events = SimpleQueue()
+    events.put(WarningEvent(msg="NUM_CPU overspending"))
+    events.put(WarningEvent(msg="REALIZATION_MEMORY overspending"))
+    events.put(EndEvent(failed=False, msg=""))
+    out = StringIO()
+
+    Monitor(out=out).monitor(events)
+
+    assert out.getvalue() == (
+        "NUM_CPU overspending\nREALIZATION_MEMORY overspending\nExperiment completed.\n"
+    )
 
 
 def test_that_monitor_prints_indented_workflow_errors_except_for_stopping_job():
