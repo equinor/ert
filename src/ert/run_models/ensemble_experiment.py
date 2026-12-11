@@ -56,17 +56,15 @@ class EnsembleExperiment(InitialEnsembleRunModel, EnsembleExperimentConfig):
 
         experiment_storage = self._create_experiment_storage()
 
-        ensemble_storage = self._storage.create_ensemble(
-            experiment_storage,
-            ensemble_size=self.ensemble_size,
-            name=self.target_ensemble,
+        ensemble_storage = self._create_sampled_ensemble(
+            experiment_storage, self.target_ensemble
         )
 
         self._ensemble_id = ensemble_storage.id
         self.set_env_key("_ERT_EXPERIMENT_ID", str(ensemble_storage.experiment.id))
         self.set_env_key("_ERT_ENSEMBLE_ID", str(ensemble_storage.id))
 
-        self._sample_and_evaluate_ensemble(evaluator_server_config, ensemble_storage)
+        self._evaluate_initial_ensemble(evaluator_server_config, ensemble_storage)
 
         self.run_workflows(
             fixtures=PostExperimentFixtures(
