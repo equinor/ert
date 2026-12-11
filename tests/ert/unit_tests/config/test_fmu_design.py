@@ -90,6 +90,21 @@ def test_that_sheet_names_can_be_provided_to_fmu_design_config_keyword(use_tmpdi
     )
 
 
+def test_that_fmu_design_with_all_options_doesnt_exceed_arg_limit(use_tmpdir):
+    write_fmu_design_workbook(
+        "design.xlsx", general_sheet="foo", design_sheet="bar", default_sheet="baz"
+    )
+
+    design_matrix = parse_ert_config_with_fmu_design(
+        "FMU_DESIGN design.xlsx GENERAL_SHEET:foo DESIGN_SHEET:bar "
+        "DEFAULT_SHEET:baz PRIORITY:sampled UPDATE:TRUE"
+    ).analysis_config.design_matrix
+
+    assert design_matrix.origin == "design.xlsx (foo bar baz)"
+    assert set(design_matrix.parameter_priority.values()) == {"sampled"}
+    assert set(design_matrix.updatable_parameters.values()) == {True}
+
+
 def test_that_missing_fmu_design_sheet_raises_config_validation_error(use_tmpdir):
     write_fmu_design_workbook("design.xlsx")
 
