@@ -2,12 +2,13 @@ from warnings import filterwarnings
 
 import numpy as np
 import pytest
-from hypothesis import assume, given
+from hypothesis import assume, example, given
 from hypothesis import strategies as st
 from scipy.stats import beta as beta_distribution
 from scipy.stats import norm
 
 from ert.config.distribution import TransSettingsValidation, get_distribution
+from fmudesign.design_distributions import to_probabilit
 
 
 def transform_scalar(distribution: TransSettingsValidation, x: float) -> float:
@@ -30,7 +31,7 @@ def nice_floats(*args, **kwargs):
     return st.floats(*args, allow_nan=False, allow_infinity=False, **kwargs)
 
 
-def valid_truncated_normal_params():
+def valid_bounded_normal_params():
     mean_min_max_strategy = nice_floats().flatmap(
         lambda m: st.tuples(
             st.just(m),
@@ -44,17 +45,60 @@ def valid_truncated_normal_params():
     return mean_min_max_strategy.flatmap(
         lambda triplet: st.tuples(
             st.just(triplet[0]),  # _mean
-            nice_floats(min_value=0.01),  # _std
+            # Limits 1-2 units from the mean must have distinct probabilities.
+            nice_floats(min_value=0.01, max_value=1e12),
             st.just(triplet[1]),  # _min
             st.just(triplet[2]),  # _max
         )
     )
 
 
-@given(nice_floats(), valid_truncated_normal_params())
-def test_that_truncated_normal_stays_within_bounds(x, arg):
-    dist = get_distribution("TRUNCATED_NORMAL", arg)
+@pytest.mark.parametrize("distribution", ["TRUNCATED_NORMAL", "CLAMPED_NORMAL"])
+@given(x=nice_floats(), arg=valid_bounded_normal_params())
+def test_that_bounded_normals_stay_within_bounds(distribution, x, arg):
+    dist = get_distribution(distribution, arg)
     assert arg[2] <= transform_scalar(dist, x) <= arg[3]
+
+
+@pytest.mark.parametrize("limits", [(9, 14), (26, 28), (90, 92), (-72, -70)])
+def test_that_truncated_normal_matches_fmudesign_at_the_same_quantiles(limits):
+    args = [10, 2, *limits]
+    quantiles = np.array([0.01, 0.25, 0.5, 0.75, 0.99])
+    expected = to_probabilit("normal", list(map(str, args))).sample_from_quantiles(
+        quantiles[:, None]
+    )
+    actual = get_distribution("TRUNCATED_NORMAL", args).transform_numpy(
+        norm.ppf(quantiles)
+    )
+    np.testing.assert_allclose(actual, expected)
+
+
+def test_that_wide_truncation_limits_preserve_values_far_into_both_normal_tails():
+    dist = get_distribution("TRUNCATED_NORMAL", [1, 0.05, -10, 10])
+    latents = np.array([-40.0, -9.0, 8.3, 20.0, 40.0])
+    np.testing.assert_allclose(dist.transform_numpy(latents), 1 + 0.05 * latents)
+
+
+@given(valid_bounded_normal_params())
+@example((0, 1e12, -1, 1))
+def test_that_truncated_normal_is_non_decreasing_across_both_tails(arg):
+    dist = get_distribution("TRUNCATED_NORMAL", arg)
+    positive = np.geomspace(1e-6, 8, 100)
+    values = dist.transform_numpy(np.concatenate((-positive[::-1], [0], positive)))
+    assert np.all(np.diff(values) >= 0)
+
+
+@pytest.mark.filterwarnings("error")
+def test_that_truncated_normal_keeps_nan_without_warning():
+    dist = get_distribution("TRUNCATED_NORMAL", [0, 1, -1, 1])
+    assert np.isnan(transform_scalar(dist, np.nan))
+
+
+def test_that_clamped_normal_sets_out_of_range_values_to_the_nearest_limit():
+    dist = get_distribution("CLAMPED_NORMAL", [10, 2, 9, 14])
+    np.testing.assert_array_equal(
+        dist.transform_numpy(np.array([-2, 1, 3])), [9, 12, 14]
+    )
 
 
 @given(
@@ -62,12 +106,12 @@ def test_that_truncated_normal_stays_within_bounds(x, arg):
         nice_floats(max_value=1e10),
         nice_floats(max_value=1e10),
     ).map(sorted),
-    valid_truncated_normal_params(),
+    valid_bounded_normal_params(),
 )
-def test_that_truncated_normal_is_monotonic(x1x2, arg):
+def test_that_clamped_normal_is_monotonic(x1x2, arg):
     x1, x2 = x1x2
     assume((x2 - x1) > abs(arg[0] / 1e13) + 1e-13)  # tolerance relative to mean
-    dist = get_distribution("TRUNCATED_NORMAL", arg)
+    dist = get_distribution("CLAMPED_NORMAL", arg)
     result1 = transform_scalar(dist, x1)
     result2 = transform_scalar(dist, x2)
     # Results should be different unless clamped
@@ -78,12 +122,12 @@ def test_that_truncated_normal_is_monotonic(x1x2, arg):
     )
 
 
-@given(valid_truncated_normal_params())
-def test_that_truncated_normal_is_standardized(arg):
+@given(valid_bounded_normal_params())
+def test_that_clamped_normal_is_standardized(arg):
     """If `x` is 0 (i.e., the mean of the standard normal distribution),
     the output should be close to `_mean`.
     """
-    dist = get_distribution("TRUNCATED_NORMAL", arg)
+    dist = get_distribution("CLAMPED_NORMAL", arg)
     assert np.isclose(transform_scalar(dist, 0.0), arg[0])
 
 
