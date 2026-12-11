@@ -66,9 +66,9 @@ parameter_configs = st.lists(
             name=words,
             group=words,
             update_strategy=st.sampled_from([None, "global", "adaptive", "distance"]),
-            distribution=st.sampled_from(
-                [clas.lower() for clas in DISTRIBUTION_CLASSES]
-            ).map(lambda c: {"name": c}),
+            distribution=st.sampled_from(list(DISTRIBUTION_CLASSES.values())).map(
+                lambda settings_class: settings_class()
+            ),
         ),
         st.builds(
             SurfaceConfig,

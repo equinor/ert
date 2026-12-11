@@ -28,7 +28,7 @@ names = st.text(
 DISTRIBUTION_PARAMETERS: dict[str, list[str]] = {
     "NORMAL": ["MEAN", "STD"],
     "LOGNORMAL": ["MEAN", "STD"],
-    "TRUNCATED_NORMAL": ["MEAN", "STD", "MIN", "MAX"],
+    "CLAMPED_NORMAL": ["MEAN", "STD", "MIN", "MAX"],
     "TRIANGULAR": ["MIN", "MODE", "MAX"],
     "PERT": ["MIN", "MODE", "MAX", "SCALE"],
     "UNIFORM": ["MIN", "MAX"],
