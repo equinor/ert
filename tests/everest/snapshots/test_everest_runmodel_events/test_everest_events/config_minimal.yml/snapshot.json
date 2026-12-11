@@ -199,31 +199,31 @@
         ],
         "perturbation_objectives": [
           {
-            "distance": -4e-6,
+            "distance": -4e-06,
             "perturbation": 0,
             "realization": 0,
             "simulation_id": 0
           },
           {
-            "distance": -7e-6,
+            "distance": -7e-06,
             "perturbation": 1,
             "realization": 0,
             "simulation_id": 1
           },
           {
-            "distance": -5e-6,
+            "distance": -5e-06,
             "perturbation": 2,
             "realization": 0,
             "simulation_id": 2
           },
           {
-            "distance": -2e-6,
+            "distance": -2e-06,
             "perturbation": 3,
             "realization": 0,
             "simulation_id": 3
           },
           {
-            "distance": -2e-6,
+            "distance": -2e-06,
             "perturbation": 4,
             "realization": 0,
             "simulation_id": 4

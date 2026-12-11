@@ -52,7 +52,6 @@ dependencies = [
     "opentelemetry-api",
     "opentelemetry-instrumentation-threading",
     "opentelemetry-sdk",
-    "orjson",
     "packaging",
     "pandas",
     "pluggy>=1.3.0",
