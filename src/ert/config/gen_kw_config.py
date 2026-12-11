@@ -118,10 +118,11 @@ def _announce_truncated_normal_change(
     if affected:
         ConfigWarning.deprecation_warn(
             "In a future release, TRUNCATED_NORMAL will sample a truncated normal "
-            "distribution: values will be distributed as if samples outside the "
-            "limits were discarded and drawn again, instead of being set to the "
-            f"nearest limit as they are now. In {parameter_file}, the expected "
-            f"share of realizations currently set to a limit is: {affected}. "
+            "distribution, which has the shape of the normal distribution between "
+            "the limits and gives zero probability to a value exactly at either "
+            "limit. Currently, values outside the limits are set to the nearest "
+            f"limit. In {parameter_file}, the expected share of realizations "
+            f"currently set to a limit is: {affected}. "
             "Replace TRUNCATED_NORMAL with CLAMPED_NORMAL to keep the current "
             "behaviour.",
             parameter_file,
