@@ -90,7 +90,10 @@ class PolygonShapeConfig(ShapeConfig):
         line_strings = xtgeo_polygons.get_shapely_objects()
 
         try:
-            separate_polygons = [shapely.Polygon(poly.coords) for poly in line_strings]
+            separate_polygons = [
+                shapely.make_valid(shapely.Polygon(poly.coords))
+                for poly in line_strings
+            ]
             polygon_union = shapely.union_all(separate_polygons)
         except Exception as e:
             raise ValueError(f"Failed to create polygon from file {filepath}") from e
