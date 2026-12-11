@@ -29,6 +29,11 @@ from ert.namespace import Namespace
 from ert.run_models import StatusEvents
 from ert.run_models.model_factory import create_model
 from ert.run_models.run_model import ErtRunError, RunModel
+from ert.run_models.run_model_configs import (
+    InitialEnsembleRunModelConfig,
+    ManualUpdateConfig,
+    MultipleDataAssimilationConfig,
+)
 from ert.server.common import ErtRunnerEndpoints
 from ert.server.status_event_forwarder import (
     StatusEventNotifier,
@@ -140,6 +145,31 @@ def _exclusive_runpath_access(
         config.runpath_lock.release()
 
 
+def _make_experiment_name_unique(run_model: RunModel) -> None:
+    if not isinstance(run_model, InitialEnsembleRunModelConfig | ManualUpdateConfig):
+        return
+    if (
+        isinstance(run_model, MultipleDataAssimilationConfig)
+        and run_model.prior_ensemble_id
+    ):
+        return
+    run_model.experiment_name = run_model._storage.get_unique_experiment_name(
+        run_model.experiment_name
+    )
+
+
+def _create_model_with_unique_experiment_name(
+    config: ErtConfig, args: Namespace, status_queue: SimpleQueue[StatusEvents]
+) -> RunModel:
+    run_model = create_model(config, args, status_queue)
+    try:
+        _make_experiment_name_unique(run_model)
+    except Exception:
+        run_model._storage.close()
+        raise
+    return run_model
+
+
 @router.post(
     "/" + ErtRunnerEndpoints.REGISTER,
     dependencies=[*authenticated, Depends(_with_runtime_plugins)],
@@ -154,7 +184,10 @@ async def register(
     status_queue: SimpleQueue[StatusEvents] = SimpleQueue()
     try:
         run_model = await asyncio.to_thread(
-            create_model, request.config, cast(Namespace, request.args), status_queue
+            _create_model_with_unique_experiment_name,
+            request.config,
+            cast(Namespace, request.args),
+            status_queue,
         )
     except (ConfigValidationError, ErtRunError) as e:
         logging.getLogger(__name__).exception(f"Failed to register experiment: {e}")

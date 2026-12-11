@@ -1,11 +1,6 @@
 from dataclasses import dataclass
 from typing import override
 
-from PyQt6.QtCore import pyqtSlot as Slot
-from PyQt6.QtWidgets import (
-    QWidget,
-)
-
 from ert.config import AnalysisConfig, ParameterConfig
 from ert.gui.ertnotifier import ErtNotifier
 from ert.gui.ertwidgets import (
@@ -51,7 +46,7 @@ class EnsembleExperimentPanel(ExperimentConfigPanel):
         layout = self.options_layout
 
         self._experiment_name_field = create_experiment_name_field(
-            self.notifier.storage, ENSEMBLE_EXPERIMENT_MODE
+            ENSEMBLE_EXPERIMENT_MODE
         )
 
         self._ensemble_name_field = StringBox(
@@ -98,18 +93,6 @@ class EnsembleExperimentPanel(ExperimentConfigPanel):
         )
         self._ensemble_name_field.getValidationSupport().validationChanged.connect(
             self.experiment_configuration_changed
-        )
-        self.notifier.ertChanged.connect(self._update_experiment_name_placeholder)
-
-    @override
-    @Slot(QWidget)
-    def experimentTypeChanged(self, w: QWidget) -> None:
-        if isinstance(w, EnsembleExperimentPanel):
-            self._update_experiment_name_placeholder()
-
-    def _update_experiment_name_placeholder(self) -> None:
-        self._experiment_name_field.setPlaceholderText(
-            self.notifier.storage.get_unique_experiment_name(ENSEMBLE_EXPERIMENT_MODE)
         )
 
     @override
