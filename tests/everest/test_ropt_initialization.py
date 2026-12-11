@@ -1,7 +1,7 @@
+import json
 import math
 
 import pytest
-from orjson import orjson
 from pydantic import ValidationError
 
 from ert.ensemble_evaluator.config import EvaluatorServerConfig
@@ -307,15 +307,7 @@ def test_everest2ropt_snapshot(case, snapshot):
     )
     ropt_config_dict["optimizer"]["output_dir"] = "not_relevant"
 
-    ropt_config_str = (
-        orjson.dumps(
-            ropt_config_dict,
-            option=orjson.OPT_INDENT_2 | orjson.OPT_SORT_KEYS,
-        )
-        .decode("utf-8")
-        .strip()
-        + "\n"
-    )
+    ropt_config_str = json.dumps(ropt_config_dict, indent=2, sort_keys=True) + "\n"
     snapshot.assert_match(ropt_config_str, "ropt_config.json")
 
 

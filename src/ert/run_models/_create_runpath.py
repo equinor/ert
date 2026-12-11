@@ -13,7 +13,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import orjson
 import polars as pl
 
 from _ert.utils import file_safe_timestamp
@@ -368,19 +367,17 @@ def _create_one_runpath(
         iens=run_arg.iens,
         itr=ensemble.iteration,
     )
-    (runpath / "jobs.json").write_bytes(
-        orjson.dumps(
-            forward_model_output,
-            option=orjson.OPT_NON_STR_KEYS | orjson.OPT_INDENT_2,
-        )
+    (runpath / "jobs.json").write_text(
+        json.dumps(forward_model_output, indent=2, ensure_ascii=False),
+        encoding="utf-8",
     )
     timings["jobs_to_json"] = time.perf_counter() - start_time
 
     # Write MANIFEST file to runpath use to avoid NFS sync issues
     start_time = time.perf_counter()
     data = _manifest_to_json(ensemble, run_arg.iens, run_arg.itr)
-    (runpath / "manifest.json").write_bytes(
-        orjson.dumps(data, option=orjson.OPT_NON_STR_KEYS | orjson.OPT_INDENT_2)
+    (runpath / "manifest.json").write_text(
+        json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"
     )
     timings["manifest_to_json"] = time.perf_counter() - start_time
     # Let upstream code know which runpath we just created
