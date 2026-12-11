@@ -33,7 +33,7 @@ def _remove_enif_kalman_blobs(path: Path) -> None:
         if not blob_dir.is_dir():
             continue
 
-        for json_path in blob_dir.glob("*.json"):
+        for json_path in blob_dir.glob("*.blob.json"):
             blob_data = json.loads(json_path.read_text(encoding="utf-8"))
             blob_info = blob_data.get("blob_info", {})
             if (

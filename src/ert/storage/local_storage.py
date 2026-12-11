@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 
 
 _BLOB_URI_PATTERN = re.compile(r"^[0-9a-f]{8}\.blob$")
-_LOCAL_STORAGE_VERSION = 45
+_LOCAL_STORAGE_VERSION = 46
 
 
 def open_storage(
@@ -789,6 +789,7 @@ class LocalStorage(BaseMode):
             to43,
             to44,
             to45,
+            to46,
         )
 
         try:  # ruff: ignore[too-many-statements-in-try-clause]
@@ -863,6 +864,7 @@ class LocalStorage(BaseMode):
                     42: to43,
                     43: to44,
                     44: to45,
+                    45: to46,
                 }
                 for from_version in range(version, _LOCAL_STORAGE_VERSION):
                     migrations[from_version].migrate(self.path)
@@ -971,7 +973,7 @@ class LocalStorage(BaseMode):
             return []
         adapter: TypeAdapter[BlobStorageData] = TypeAdapter(BlobStorageData)
         results = []
-        for json_path in blob_dir.glob("*.json"):
+        for json_path in blob_dir.glob("*.blob.json"):
             try:
                 meta = adapter.validate_json(json_path.read_bytes())
             except ValidationError as e:

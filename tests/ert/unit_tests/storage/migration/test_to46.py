@@ -1,0 +1,106 @@
+import json
+import logging
+
+import polars as pl
+import pytest
+
+from ert.storage.blob_data import BlobStorageData, ObservationReportData
+from ert.storage.migration.to46 import migrate
+
+LEGACY_METADATA = {
+    "blob_type": "observation_report",
+    "uri": "1234abcd.parquet",
+    "file_size": 0,
+    "ensemble_id": "6ec3d3f0-8b5b-4a3f-9c1a-3f6a3b0f1c11",
+}
+
+
+@pytest.mark.parametrize(
+    "report_file_name",
+    [
+        pytest.param("1234abcd.parquet", id="legacy_report"),
+        pytest.param("1234abcd.blob", id="report_renamed_by_interrupted_migration"),
+    ],
+)
+def test_that_migration_converts_legacy_observation_report_into_blob(
+    tmp_path, report_file_name
+):
+    blob_dir = tmp_path / "ensembles" / "posterior" / "blobs"
+    blob_dir.mkdir(parents=True)
+    report = pl.DataFrame({"observation_key": ["OBS_1"], "status": ["Active"]})
+    report.write_parquet(blob_dir / report_file_name)
+    (blob_dir / "1234abcd.json").write_text(
+        json.dumps(LEGACY_METADATA), encoding="utf-8"
+    )
+
+    migrate(tmp_path)
+
+    assert {file.name for file in blob_dir.iterdir()} == {
+        "1234abcd.blob",
+        "1234abcd.blob.json",
+    }
+    meta = BlobStorageData.model_validate_json(
+        (blob_dir / "1234abcd.blob.json").read_text(encoding="utf-8")
+    )
+    assert isinstance(meta.blob_info, ObservationReportData)
+    assert meta.blob_info.update_algorithm == "unknown"
+    assert meta.file_size == (blob_dir / meta.uri).stat().st_size
+    assert pl.read_parquet(blob_dir / meta.uri).equals(report)
+
+
+@pytest.mark.parametrize(
+    ("legacy_files", "expected_warning"),
+    [
+        pytest.param(
+            {"1234abcd.json": json.dumps(LEGACY_METADATA)},
+            "Removed metadata of observation report without data",
+            id="report_without_data",
+        ),
+        pytest.param(
+            {"1234abcd.json": "{", "1234abcd.parquet": "report"},
+            "Removed observation report with unreadable metadata",
+            id="unreadable_metadata",
+        ),
+        pytest.param(
+            {
+                "1234abcd.json": json.dumps({"blob_type": "matrix"}),
+                "1234abcd.parquet": "matrix",
+            },
+            "Removed legacy blob that is not an observation report",
+            id="metadata_of_other_blob_type",
+        ),
+    ],
+)
+def test_that_migration_removes_legacy_observation_report_it_cannot_convert(
+    tmp_path, caplog, legacy_files, expected_warning
+):
+    blob_dir = tmp_path / "ensembles" / "posterior" / "blobs"
+    blob_dir.mkdir(parents=True)
+    for name, content in legacy_files.items():
+        (blob_dir / name).write_text(content, encoding="utf-8")
+    current_metadata = '{"uri": "abcd1234.blob"}'
+    (blob_dir / "abcd1234.blob.json").write_text(current_metadata, encoding="utf-8")
+
+    with caplog.at_level(logging.WARNING):
+        migrate(tmp_path)
+
+    assert {file.name for file in blob_dir.iterdir()} == {"abcd1234.blob.json"}
+    assert (blob_dir / "abcd1234.blob.json").read_text() == current_metadata
+    assert expected_warning in caplog.text
+
+
+def test_that_migration_keeps_existing_blob_with_same_id_as_legacy_report(tmp_path):
+    blob_dir = tmp_path / "ensembles" / "posterior" / "blobs"
+    blob_dir.mkdir(parents=True)
+    (blob_dir / "1234abcd.parquet").write_text("report", encoding="utf-8")
+    (blob_dir / "1234abcd.json").write_text(
+        json.dumps(LEGACY_METADATA), encoding="utf-8"
+    )
+    (blob_dir / "1234abcd.blob").write_text("scalars", encoding="utf-8")
+    current_metadata = '{"uri": "1234abcd.blob"}'
+    (blob_dir / "1234abcd.blob.json").write_text(current_metadata, encoding="utf-8")
+
+    migrate(tmp_path)
+
+    assert (blob_dir / "1234abcd.blob").read_text() == "scalars"
+    assert (blob_dir / "1234abcd.blob.json").read_text() == current_metadata

@@ -16,7 +16,7 @@ def _batch_succeeded(
     if perturbations - {-1}:
         required.add("batch_objective_gradient")
     names = set()
-    for metadata_file in (ensemble_dir / "blobs").glob("*.json"):
+    for metadata_file in (ensemble_dir / "blobs").glob("*.blob.json"):
         blob_info = json.loads(metadata_file.read_text(encoding="utf-8"))["blob_info"]
         if blob_info["blob_type"] == "everest_batch_data":
             names.add(blob_info["dataframe_name"])
