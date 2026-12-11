@@ -60,6 +60,7 @@ class EverestBatchResultEvent(BaseModel, extra="forbid"):
     result_type: Literal["FunctionResult", "GradientResult"]
     results: dict[str, Any] = {}
     failures: dict[int, list[int]] = {}
+    replayed: bool = False
 
 
 class RunModelTimeEvent(RunModelEvent):

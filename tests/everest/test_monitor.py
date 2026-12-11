@@ -15,6 +15,7 @@ from ert.ensemble_evaluator import (
     EndEvent,
     FullSnapshotEvent,
     SnapshotUpdateEvent,
+    WarningEvent,
     state,
 )
 from ert.ensemble_evaluator.snapshot import EnsembleSnapshotMetadata
@@ -423,3 +424,32 @@ def test_that_a_failed_everest_batch_result_event_is_shown(
     assert output.startswith(
         "".join(expected).translate({ord(c): None for c in string.whitespace})
     )
+
+
+def test_that_the_monitor_shows_warnings(monitor_client, capsys):
+    monitor_client.iter_events.return_value = (
+        status_event_from_json(json.dumps(jsonable_encoder(event)))
+        for event in [
+            WarningEvent(msg="Cannot reuse batch 1"),
+            EndEvent(failed=False, msg="Experiment completed"),
+        ]
+    )
+    run_server_monitor(monitor_client, experiment_id="test-run-id")
+    assert "Warning: Cannot reuse batch 1\n" in capsys.readouterr().out
+
+
+def test_that_the_monitor_marks_replayed_batches(monitor_client, capsys):
+    monitor_client.iter_events.return_value = (
+        status_event_from_json(json.dumps(jsonable_encoder(event)))
+        for event in [
+            EverestBatchResultEvent(
+                batch=3,
+                everest_event="OPTIMIZATION_RESULT",
+                result_type="FunctionResult",
+                replayed=True,
+            ),
+            EndEvent(failed=False, msg="Experiment completed"),
+        ]
+    )
+    run_server_monitor(monitor_client, experiment_id="test-run-id")
+    assert "Optimization progress (Batch #3, reused)" in capsys.readouterr().out
