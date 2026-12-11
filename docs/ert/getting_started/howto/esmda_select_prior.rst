@@ -25,7 +25,7 @@ otherwise valid for an ES-MDA update.
 1. Check the "Select prior ensemble" checkbox.
 2. Use the "Run from prior ensemble" drop-down list to select the prior ensemble.
     In this example, you'll pick ``iter-2``.
-3. Click "Run from prior ensemble".
+3. Click "Start".
     This creates a new experiment called ``Run from iter-2``, containing a new ensemble which by default is called ``iter-3``.
     This ensemble will use the relative weight ``1``,
     consistent with the last value specified in the "Relative weights" sequence: ``4, 2, 1``.

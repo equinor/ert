@@ -293,7 +293,7 @@ Each entry shows a parameter group (or a field or surface with its dimensions) a
 of parameters it contains. Expand an entry to see its parameters, and expand a parameter to see its details
 (see :ref:`Data_types_available_in_ERT` for the parameter types).
 The "Source" property refers to if the parameter is sampled by ERT, or provided using a design matrix (see :ref:`design_matrix`).
-"Update" tells you if ERT will update this parameter, and "Forward Init" indicates if the parameter is produced using a
+"Update" tells you which localization ERT uses when updating this parameter (``None`` if it is not updated), and "Forward Init" indicates if the parameter is produced using a
 forward model step.
 
 Reading parameters in the simulation script
