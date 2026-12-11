@@ -68,7 +68,6 @@ def create_active_realizations_field(
     model = ActiveRealizationsModel(len(active_realizations))
     field = StringBox(
         model,  # type: ignore
-        "config/experiment/active_realizations",
     )
     validator = RangeSubsetStringArgument(ActiveRange(active_realizations))
     field.setValidator(validator)
