@@ -41,9 +41,9 @@ The main elements relevant to this guide are:
 
 * **Start experiment** (sidebar menu) with the following components:
     * Top dropdown menu displays available algorithms. Only a limited set is available at this stage, as we have not fully configured ERT yet.
-    * The "play button" next to the dropdown, initiates an experiment with the current configuration and selected mode.
-    * Middle panel shows some help and the "Runpath", a configurable path determining where each realization of the experiment will be executed. The placeholders ``<IENS>`` and ``<ITER>`` will be replaced by the number of the realization and the number of iterations, respectively.
-    * Lower panel shows the configuration summary: Initially empty, but will display what has been configured once you've set up your experiment.
+    * The "Start" button next to the dropdown initiates an experiment with the current configuration and selected mode.
+    * Under the heading "Main settings" you find the experiment name, the number of realizations and the "Runpath", a configurable path determining where each realization of the experiment will be executed. The placeholders ``<IENS>`` and ``<ITER>`` will be replaced by the number of the realization and the number of iterations, respectively. Next to it is a short description of the selected mode.
+    * Under the headings "Forward model", "Parameters" and "Observations" you find the configuration summary: Initially empty, but will display what has been configured once you've set up your experiment.
 
 Run an empty experiment
 ***********************
@@ -51,7 +51,7 @@ Run an empty experiment
 To execute an empty experiment, follow these steps:
 
 1. **Select experiment mode**: Choose "Ensemble experiment" as the mode in the dropdown.
-2. **Start the experiment**: Click the "Run experiment" (play) button.
+2. **Start the experiment**: Click the "Start" button.
 
 The focus will be moved to the left sidebar menu item "Experiment status", displaying the status of the experiment.
 
@@ -250,7 +250,7 @@ To sample different parameters across realizations in ERT,
 you'll need to define the prior distribution for each parameter.
 Furthermore, you'll detail how ERT can identify and inject these parameters into
 each simulation run via a templating mechanism. If you have parameters defined, you can inspect them
-by clicking the "Parameters" button in the simulation panel.
+under the heading "Parameters" below the experiment settings.
 
 Adding prior distributions
 **************************
@@ -284,7 +284,7 @@ The two required arguments for :ref:`GEN_KW <gen_kw>` are:
 
 .. _parameter_viewer:
 
-Once configured, the parameters are listed in the "Parameters" card in the summary
+Once configured, the parameters are listed under the heading "Parameters" in the summary
 below the experiment panel, split into updatable and non-updatable parameters:
 
 .. image:: with_results/parameter_viewer.png
@@ -346,9 +346,9 @@ Running with sampled parameters
 Before proceeding with the next run, delete the ``storage`` and ``poly_out`` folders from the last run.
 This ensures that you'll only see the new data in your results.
 
-1. **Launch ERT**: Open ERT again and observe that the lower panel now includes the name of the parameter set you've defined.
+1. **Launch ERT**: Open ERT again and observe that the name of the parameter set you've defined is now listed under the heading "Parameters".
 
-2. **Run experiment**: Choose "Ensemble Experiment" in the dropdown and hit the play button.
+2. **Run experiment**: Choose "Ensemble Experiment" in the dropdown and press "Start".
 
 3. **Create plot**: Once the experiment is completed, press the "Create Plot" button in the sidebar.
    This action will open the "Plotting" window.
@@ -460,7 +460,7 @@ With the final configuration:
 
 .. literalinclude:: with_observations/poly_final.ert
 
-Launch ERT, choose the "Ensemble Smoother" and hit the play button.
+Launch ERT, choose the "Ensemble Smoother" and press "Start".
 
 Plot prior and posterior ensembles and notice that the updated parameters yield responses that better align with observations.
 
