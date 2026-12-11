@@ -57,7 +57,7 @@ class MockExperiment(LocalExperiment):
     def __init__(
         self, experiment_name, experiment_type, parameter_configuration=None
     ) -> None:
-        self._index = _ExperimentIndex(id=uuid4(), name=experiment_name, ensembles=[])
+        self._index = _ExperimentIndex(id=uuid4(), name=experiment_name)
         self._type = experiment_type
         self._mocked_parameter_configuration = (
             _default_parameter_configuration()
