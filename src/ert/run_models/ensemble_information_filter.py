@@ -54,16 +54,14 @@ class EnsembleInformationFilter(
 
         experiment_storage = self._create_experiment_storage()
 
-        prior = self._storage.create_ensemble(
-            experiment_storage,
-            ensemble_size=self.ensemble_size,
-            name=self.target_ensemble % 0,
+        prior = self._create_sampled_ensemble(
+            experiment_storage, self.target_ensemble % 0
         )
 
         self.set_env_key("_ERT_EXPERIMENT_ID", str(prior.experiment.id))
         self.set_env_key("_ERT_ENSEMBLE_ID", str(prior.id))
 
-        self._sample_and_evaluate_ensemble(evaluator_server_config, prior)
+        self._evaluate_initial_ensemble(evaluator_server_config, prior)
 
         posterior = self.update(prior, self.target_ensemble % 1)
 
