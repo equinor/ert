@@ -47,6 +47,46 @@ def copy_shared_design(tmp_path, block_storage_path):
     return tmp_path / "design_poly"
 
 
+def test_that_migrated_truncated_normal_parameters_keep_their_clamped_values(tmp_path):
+    with open_storage(tmp_path, "w") as storage:
+        experiment = storage.create_experiment(
+            experiment_config={
+                "parameter_configuration": [
+                    {
+                        "type": "gen_kw",
+                        "name": "P",
+                        "distribution": {
+                            "name": "truncated_normal",
+                            "mean": 0.0,
+                            "std": 1.0,
+                            "min": -1.0,
+                            "max": 1.0,
+                        },
+                    }
+                ]
+            }
+        )
+        ensemble = experiment.create_ensemble(ensemble_size=3, name="prior")
+        ensemble.save_parameters(
+            pl.DataFrame({"realization": [0, 1, 2], "P": [-2.0, 0.5, 2.0]})
+        )
+        ensemble_id = ensemble.id
+        storage._index.version = 47
+        storage._save_index()
+
+    assert LocalStorage.check_migration_needed(tmp_path)
+    LocalStorage.perform_migration(tmp_path)
+
+    with open_storage(tmp_path) as storage:
+        ensemble = storage.get_ensemble(ensemble_id)
+        assert ensemble.load_scalar_keys(transformed=True)["P"].to_list() == [
+            -1,
+            0.5,
+            1,
+        ]
+        assert ensemble.load_scalar_keys()["P"].to_list() == [-2, 0.5, 2]
+
+
 @pytest.mark.parametrize(
     "ert_version",
     [
