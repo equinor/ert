@@ -780,9 +780,9 @@ class EnsembleEvaluator:
                     f"CPUs in step '{fm_step.get(ids.NAME)}', "
                     f"while the Ert config has only requested {num_cpu}.\n"
                     f"This means your experiment is consuming more CPU-resources than "
-                    f"requested and will slow down other users experiments.\n"
-                    f"We kindly ask you to add \n"
-                    f"NUM_CPU {ceil(parallelization_obtained)}\nto your Ert config."
+                    f"requested and will slow down yours and other users experiments.\n"
+                    f"It is strongly recommended to add or adjust \n"
+                    f"NUM_CPU {ceil(parallelization_obtained)}\nin your Ert config."
                 )
                 self.max_parallelism_violation = max(
                     self.max_parallelism_violation,
