@@ -93,7 +93,7 @@ class ExperimentType(StrEnum):
     ENSEMBLE_SMOOTHER = "Ensemble Smoother"
     ENSEMBLE_INFORMATION_FILTER = "Ensemble Information Filter"
     MANUAL_UPDATE = "Manual Update"
-    MANUAL = "Manual"
+    MANUALLY_SAMPLED = "Manual"
     EVEREST = "Everest"
 
 
