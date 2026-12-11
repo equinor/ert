@@ -1073,14 +1073,12 @@ def test_that_copy_ensemble_is_rolled_back_when_experiment_update_fails(tmp_path
             experiment.copy_ensemble(source)
 
         assert not list(target_storage.ensembles)
-        assert not experiment._index.ensembles
         assert not experiment._has_finalized_response_keys("summary")
     assert not list((tmp_path / "target" / "ensembles").iterdir())
 
     experiment_index = json.loads(
         (experiment.mount_point / "index.json").read_text(encoding="utf-8")
     )
-    assert experiment_index["ensembles"] == []
     (summary_config,) = experiment_index["experiment"]["response_configuration"]
     assert not summary_config["has_finalized_keys"]
 
@@ -1101,7 +1099,7 @@ def test_that_copy_ensemble_raises_original_error_when_rollback_fails(tmp_path, 
         with (
             patch.object(
                 LocalExperiment,
-                "_add_ensemble_id",
+                "_update_response_keys",
                 side_effect=OSError("index write failed"),
             ),
             patch.object(
@@ -1199,7 +1197,6 @@ def test_that_delete_ensemble_removes_the_ensemble_from_storage(tmp_path):
     with open_storage(tmp_path / "storage", mode="r") as storage:
         experiment = storage.get_experiment_by_name("experiment")
         assert [ensemble.id for ensemble in experiment.ensembles] == [kept.id]
-        assert experiment._index.ensembles == [kept.id]
 
 
 def test_that_delete_ensemble_logs_cleanup_failure(tmp_path, caplog):
