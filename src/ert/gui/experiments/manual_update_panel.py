@@ -22,6 +22,7 @@ from ert.gui.ertwidgets.models.parameter_configuration_state_model import (
 )
 from ert.gui.experiments._panel_utils import (
     count_active_realizations,
+    create_runpath_label,
     create_target_ensemble_format_field,
 )
 from ert.gui.experiments.experiment_config_panel import ExperimentConfigPanel
@@ -123,7 +124,7 @@ class ManualUpdatePanel(ExperimentConfigPanel):
         self._active_realizations_field.setObjectName("active_realizations_box")
         self._realizations_from_fs()
         self.add_common_settings(
-            runpath,
+            create_runpath_label(runpath),
             self._number_of_realizations_label,
             self._active_realizations_field,
             experiment_name=self._experiment_name_field,
