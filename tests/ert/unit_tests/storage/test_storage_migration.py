@@ -5,7 +5,6 @@ import shutil
 from pathlib import Path
 
 import numpy as np
-import orjson
 import polars as pl
 import pytest
 
@@ -85,10 +84,7 @@ def test_migration_to_genkw_with_polars_and_design_matrix(
             )
         )
         snapshot.assert_match(
-            orjson.dumps(df.to_dicts(), option=orjson.OPT_INDENT_2)
-            .decode("utf-8")
-            .strip()
-            + "\n",
+            json.dumps(df.to_dicts(), indent=2) + "\n",
             "design_matrix_snapshot.json",
         )
 

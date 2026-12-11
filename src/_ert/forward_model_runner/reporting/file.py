@@ -1,4 +1,5 @@
 import datetime as dt
+import json
 import logging
 import os
 import socket
@@ -7,7 +8,6 @@ from typing import TYPE_CHECKING, TypedDict
 
 if TYPE_CHECKING:
     from _ert.forward_model_runner.forward_model_step import ForwardModelStep
-import orjson
 
 from _ert.forward_model_runner.reporting.base import Reporter
 from _ert.forward_model_runner.reporting.message import (
@@ -230,6 +230,7 @@ class File(Reporter):
         )
 
     def _dump_status_json(self) -> None:
-        Path(STATUS_json).write_bytes(
-            orjson.dumps(self.status_dict, option=orjson.OPT_INDENT_2)
+        Path(STATUS_json).write_text(
+            json.dumps(self.status_dict, indent=2, ensure_ascii=False),
+            encoding="utf-8",
         )

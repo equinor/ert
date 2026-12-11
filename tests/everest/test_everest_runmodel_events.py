@@ -1,6 +1,6 @@
+import json
 from pathlib import Path
 
-import orjson
 import pytest
 import yaml
 
@@ -57,12 +57,6 @@ def test_everest_events(config_file, snapshot, cached_example):
     }
 
     snapshot_str = (
-        orjson.dumps(
-            round_floats(event_info_json),
-            option=orjson.OPT_INDENT_2 | orjson.OPT_SORT_KEYS,
-        )
-        .decode("utf-8")
-        .strip()
-        + "\n"
+        json.dumps(round_floats(event_info_json), indent=2, sort_keys=True) + "\n"
     )
     snapshot.assert_match(snapshot_str, "snapshot.json")

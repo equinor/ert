@@ -25,7 +25,7 @@
       ]
     ],
     "lower_bounds": [
-      null
+      -Infinity
     ],
     "scales": [
       1.0
@@ -60,7 +60,7 @@
       0.1
     ],
     "upper_bounds": [
-      null
+      Infinity
     ]
   },
   "objectives": {
