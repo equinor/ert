@@ -142,3 +142,19 @@ def test_that_seismic_entry_is_limited_to_one_element():
             init_user_config_schema(),
             "unused",
         )
+
+
+def test_that_fmu_design_is_a_valid_keyword(tmp_path):
+    design_config = tmp_path / "design_config.xlsx"
+    design_config.touch()
+    parsed = parse_contents(
+        f"""
+        NUM_REALIZATIONS 1
+
+        FMU_DESIGN {design_config}
+        """,
+        init_user_config_schema(),
+        "unused",
+    )
+
+    assert parsed["FMU_DESIGN"][0][0] == str(design_config)

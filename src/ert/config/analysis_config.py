@@ -14,7 +14,7 @@ from pydantic.dataclasses import dataclass
 from ert.config.parameter_config import LocalizationType, ParameterType
 
 from .analysis_module import ESSettings
-from .design_matrix import DesignMatrix, DesignMatrixConfig
+from .design_matrix import DesignMatrix, DesignMatrixConfig, FmuDesignConfig
 from .parsing import (
     ConfigDict,
     ConfigKeys,
@@ -328,6 +328,23 @@ class AnalysisConfig:
             )
             for dm_config in design_matrix_configs
         ]
+
+        fmu_design_configuration = config_dict.get(ConfigKeys.FMU_DESIGN, [])
+        if (num_occurrences := len(fmu_design_configuration)) > 1:
+            raise ConfigValidationError(
+                f"Only a single occurrence of the FMU_DESIGN "
+                f"keyword is supported, occurred '{num_occurrences}' times"
+            )
+        for config in fmu_design_configuration:
+            fmu_design_config = FmuDesignConfig.from_config_list(config)
+            design_matrices.append(
+                DesignMatrix.from_fmu_design_config(
+                    fmu_design_config,
+                    config_dict.get(ConfigKeys.RANDOM_SEED),
+                    parameter_type_update_strategies.get(ParameterType.GEN_KW),
+                )
+            )
+
         design_matrix: DesignMatrix | None = None
 
         if design_matrices:

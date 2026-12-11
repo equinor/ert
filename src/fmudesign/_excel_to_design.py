@@ -33,6 +33,8 @@ def excel_to_config(
         gen_input_sheet (str): Sheet name for general input
         design_input_sheet (str): Sheet name for design input
         default_val_sheet (str): Sheet name for default input
+        fallback_distribution_seed (int | None): Distribution seed used when
+            the general input sheet does not specify one
 
     Returns:
         DesignConfig for DesignMatrix
