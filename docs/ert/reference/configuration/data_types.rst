@@ -123,17 +123,17 @@ TRUNCATED_NORMAL: Truncated Normal Distribution
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. warning::
-   ``TRUNCATED_NORMAL`` will change in a future release.
-   It currently works like ``CLAMPED_NORMAL``:
-   values drawn outside the interval are set to the nearest limit,
-   so several realizations can get exactly the value of min or max.
-   It will then sample a truncated normal distribution,
-   which is the normal distribution conditioned on the value being inside the interval.
+   No config change is needed to adopt the corrected distribution.
+   In a future release, new experiments using ``TRUNCATED_NORMAL`` will sample
+   the normal distribution conditioned on the value being within the limits.
    Between the limits it has the shape of the normal distribution,
    and the probability of a value exactly at either limit is zero.
    This is the distribution fmudesign samples for ``normal`` with four parameters.
 
-   Replace ``TRUNCATED_NORMAL`` with ``CLAMPED_NORMAL`` to keep the current behaviour.
+   Use ``CLAMPED_NORMAL`` only if you want to retain today's behaviour:
+   values outside the interval are set to the nearest limit,
+   so several realizations can get exactly the value of min or max.
+
    ERT warns once per parameter file that uses ``TRUNCATED_NORMAL``.
    For parameters where at least 1% of realizations are expected to be clamped,
    the warning also gives that percentage.

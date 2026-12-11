@@ -188,7 +188,7 @@ def test_that_truncated_normal_with_values_on_its_limits_announces_its_change():
         """
     )
 
-    with pytest.warns(ConfigWarning, match="CLAMPED_NORMAL") as announcements:
+    with pytest.warns(ConfigWarning, match="Use CLAMPED_NORMAL.*only") as announcements:
         GenKwConfig.from_config_list(["GROUP", ("priors.txt", priors), {}])
 
     (announcement,) = announcements
@@ -198,9 +198,9 @@ def test_that_truncated_normal_with_values_on_its_limits_announces_its_change():
     assert "DISTANT" not in message
 
 
-def test_that_truncated_normal_with_distant_limits_still_recommends_clamped_normal():
+def test_that_truncated_normal_with_distant_limits_still_announces_the_change():
     with pytest.warns(
-        ConfigWarning, match="Replace TRUNCATED_NORMAL with CLAMPED_NORMAL"
+        ConfigWarning, match="No config change is needed"
     ) as announcements:
         GenKwConfig.from_config_list(
             ["GROUP", ("priors.txt", "A TRUNCATED_NORMAL 0 1 -3 3"), {}]

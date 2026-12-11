@@ -119,12 +119,12 @@ def _announce_truncated_normal_change(
         if share >= 0.01
     )
     message = (
-        "In a future release, TRUNCATED_NORMAL will sample a truncated normal "
-        "distribution, which has the shape of the normal distribution between "
-        "the limits and gives zero probability to a value exactly at either "
-        "limit. Currently, values outside the limits are set to the nearest "
-        f"limit. Replace TRUNCATED_NORMAL with CLAMPED_NORMAL in {parameter_file} "
-        "to keep the current behaviour."
+        "No config change is needed to adopt the corrected distribution. In a future "
+        "release, new experiments using TRUNCATED_NORMAL will sample the normal "
+        "distribution conditioned on the value being within the limits. Values "
+        "will no longer pile up at either limit. Use CLAMPED_NORMAL in "
+        f"{parameter_file} only if you want ERT to keep setting out-of-range "
+        "values to the nearest limit."
     )
     if affected:
         message += f" Expected share of realizations clamped to a limit: {affected}."
