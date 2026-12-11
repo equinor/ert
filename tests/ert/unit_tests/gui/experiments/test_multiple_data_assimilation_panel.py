@@ -733,6 +733,13 @@ def test_that_experiment_name_follows_the_prior_selected_after_a_storage_change(
             ],
             id="both ensemble runs and old-storage ES_MDA non-leafs",
         ),
+        pytest.param(
+            [
+                EnsInfo("sampled", "manual", None, ExperimentType.MANUALLY_SAMPLED),
+            ],
+            ["manual_exp : sampled_ens"],
+            id="manually sampled ensembles",
+        ),
     ],
 )
 def test_that_prior_ensemble_selector_contains_only_eligible_ensembles(
@@ -745,7 +752,6 @@ def test_that_prior_ensemble_selector_contains_only_eligible_ensembles(
     storage = notifier._storage
     ensembles_that_should_not_show_up = [
         EnsInfo("test", "test", None, ExperimentType.SINGLE_TEST_RUN),
-        EnsInfo("manual", "manual", None, ExperimentType.MANUAL),
         EnsInfo("es0", "es", None, ExperimentType.ENSEMBLE_SMOOTHER, 0),
         EnsInfo("es1", "es", "es0_ens", ExperimentType.ENSEMBLE_SMOOTHER, 1),
     ]
