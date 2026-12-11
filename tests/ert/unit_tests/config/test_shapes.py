@@ -456,3 +456,32 @@ def test_that_polygons_are_not_equal_to_circles():
     shape2 = CircleShapeConfig(east=1.0, north=1.0, radius=1.0)
 
     assert shape1 != shape2
+
+
+def test_that_polygon_outline_vertices_are_one_closed_ring_per_polygon(mocked_files):
+    polygon = dedent(
+        """
+        0.0 0.0 0.0
+        0.0 1.0 0.0
+        1.0 1.0 0.0
+        1.0 0.0 0.0
+        0.0 0.0 0.0
+        999.0 999.0 999.0
+        2.0 2.0 0.0
+        2.0 3.0 0.0
+        3.0 3.0 0.0
+        3.0 2.0 0.0
+        2.0 2.0 0.0
+        999.0 999.0 999.0
+        """
+    )
+
+    mocked_files["disjoint.pol"] = polygon
+    shape = PolygonShapeConfig.from_file("disjoint.pol").get_polygon_outline_vertices()
+
+    assert len(shape) == 2
+    assert all(outline[0] == outline[-1] for outline in shape)
+    assert sorted(sorted(set(outline)) for outline in shape) == [
+        [(0.0, 0.0), (0.0, 1.0), (1.0, 0.0), (1.0, 1.0)],
+        [(2.0, 2.0), (2.0, 3.0), (3.0, 2.0), (3.0, 3.0)],
+    ]
