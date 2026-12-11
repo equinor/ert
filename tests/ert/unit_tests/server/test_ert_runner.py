@@ -576,6 +576,8 @@ async def test_that_server_shutdown_cancels_the_run_and_publishes_a_failed_end_e
     ]
     assert state.status.status == ExperimentState.failed
     assert state.finalized.is_set()
+
+
 async def test_that_config_warnings_raised_with_runtime_plugins_are_logged(
     caplog: pytest.LogCaptureFixture,
 ):
