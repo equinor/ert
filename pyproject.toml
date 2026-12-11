@@ -119,7 +119,7 @@ dev = [
     "pytest-timeout",
     "pytest-xdist",
     "pytest-durations",
-    "pytest>6,<9.2",
+    "pytest",
     "resdata",
     "rust-just",
     "scikit-image",
@@ -384,17 +384,15 @@ exclude-newer = "7 days"
 
 [tool.uv.exclude-newer-package]
 carolina = false # Developed by Equinor
-certifi = false # Needed until 2026-10-31
 iterative_ensemble_smoother = false # Developed by Equinor
 graphite-maps = false # Developed by Equinor
 oil_reservoir_synthesizer = false # Developed by Equinor
-pillow = false # Needed until 2026-10-31
 probabilit = false # Developed by Equinor
+pytest-xdist = false # Needed until 2026-12-18
 resdata = false # Developed by Equinor
 resfo = false # Developed by Equinor
 resfo-utilities = false # Developed by Equinor
 ropt = false # Developed in cooperation with Equinor
 ropt-dakota = false # Developed in cooperation with Equinor
 surfio = false # Developed by Equinor
-virtualenv = false # Needed until 2026-10-31
 xtgeo = false # Developed by Equinor
