@@ -120,8 +120,9 @@ class DesignMatrix:
 
         if fmudesign_config.distribution_seed is None:
             ConfigWarning.warn(
-                "Neither 'distribution_seed' in fmudesign general_input or "
-                "RANDOM_SEED in the ert configuration was provided.\n"
+                f"Neither 'distribution_seed' in fmudesign general input sheet "
+                f"'{config.general_sheet}' or RANDOM_SEED in the ert configuration was "
+                f"provided.\n"
                 "Consider adding a random seed to make the fmudesign sampling "
                 "reproducible.",
                 config.filename,
