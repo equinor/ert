@@ -814,6 +814,7 @@ def test_cli_runs_without_observations_for_non_update_modes(mode):
 
     run_cli(mode, "--disable-monitoring", "poly.ert")
 
+
 def get_default_mock_client() -> Mock:
     client = Mock(spec=ErtClient)
     client.register_ert_experiment.return_value = "registered-config"
@@ -823,6 +824,7 @@ def get_default_mock_client() -> Mock:
     }
     client.runpath_exists.return_value = False
     return client
+
 
 @pytest.mark.usefixtures("copy_poly_case")
 def test_that_test_run_starts_the_registered_experiment_and_monitors_its_events(
@@ -1050,7 +1052,7 @@ def test_that_interrupted_accepted_start_waits_for_real_server_cancellation(
     "stop_result", [False, httpx.ConnectError("server unavailable")]
 )
 @pytest.mark.parametrize("thread_remains_alive", [False, True])
-def test_that_failed_cancellation_shuts_down_server_before_waiting_for_event_thread_with_timeout(
+def test_that_failed_cancellation_exits_server_before_waiting_for_event_thread_to_join(
     monkeypatch,
     caplog,
     stop_result: bool | httpx.RequestError,
