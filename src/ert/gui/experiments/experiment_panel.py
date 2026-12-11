@@ -48,6 +48,10 @@ if TYPE_CHECKING:
     from ert.config import ErtConfig
 
 EXPERIMENT_IS_MANUAL_UPDATE_MESSAGE = "Execute selected"
+UPDATE_DISABLED_REASON = (
+    "Both observations and parameters must be defined.\n"
+    "There must be parameters to update."
+)
 
 
 class _RunButton(QToolButton):
@@ -215,6 +219,7 @@ class ExperimentPanel(QWidget):
                 config_num_realization,
             ),
             has_observation_declarations,
+            disabled_reason=UPDATE_DISABLED_REASON,
         )
         self.addExperimentConfigPanel(
             EnsembleSmootherPanel(
@@ -226,6 +231,7 @@ class ExperimentPanel(QWidget):
                 config_num_realization,
             ),
             has_observation_declarations and has_updatable_parameters,
+            disabled_reason=UPDATE_DISABLED_REASON,
         )
         self.addExperimentConfigPanel(
             EnsembleInformationFilterPanel(
@@ -237,6 +243,7 @@ class ExperimentPanel(QWidget):
                 config_num_realization,
             ),
             has_observation_declarations and has_updatable_parameters,
+            disabled_reason=UPDATE_DISABLED_REASON,
         )
         self.addExperimentConfigPanel(
             ManualUpdatePanel(
@@ -246,6 +253,7 @@ class ExperimentPanel(QWidget):
                 config.ensemble_config.parameter_configuration,
             ),
             has_observation_declarations and has_updatable_parameters,
+            disabled_reason=UPDATE_DISABLED_REASON,
         )
 
         self.configuration_summary = SummaryPanel(config)
@@ -255,7 +263,10 @@ class ExperimentPanel(QWidget):
         self.setLayout(layout)
 
     def addExperimentConfigPanel(
-        self, panel: ExperimentConfigPanel, mode_enabled: bool
+        self,
+        panel: ExperimentConfigPanel,
+        mode_enabled: bool,
+        disabled_reason: str | None = None,
     ) -> None:
         assert isinstance(panel, ExperimentConfigPanel)
         self._experiment_stack.addWidget(panel)
@@ -273,10 +284,7 @@ class ExperimentPanel(QWidget):
             sim_item = model.item(item_index)
             assert sim_item is not None
             sim_item.setEnabled(False)
-            sim_item.setToolTip(
-                "Both observations and parameters must be defined.\n"
-                "There must be parameters to update."
-            )
+            sim_item.setToolTip(disabled_reason)
             style = self.style()
             assert style is not None
             sim_item.setIcon(

@@ -16,6 +16,7 @@ from ert.gui.ertwidgets import (
     StringBox,
     Suggestor,
 )
+from ert.gui.experiments._panel_utils import create_runpath_label
 from ert.gui.experiments.experiment_config_panel import ExperimentConfigPanel
 from ert.mode_definitions import EVALUATE_ENSEMBLE_MODE
 from ert.run_models.evaluate_ensemble import EvaluateEnsemble
@@ -80,7 +81,7 @@ class EvaluateEnsemblePanel(ExperimentConfigPanel):
         self._active_realizations_field.setValidator(self._realizations_validator)
         self._realizations_from_fs()
         self.add_common_settings(
-            runpath,
+            create_runpath_label(runpath),
             self._number_of_realizations_label,
             self._active_realizations_field,
             experiment_name=self._experiment_name_label,

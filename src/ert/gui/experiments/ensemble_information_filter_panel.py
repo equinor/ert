@@ -17,6 +17,7 @@ from ._panel_utils import (
     create_active_realizations_field,
     create_experiment_name_field,
     create_number_of_realizations_container,
+    create_runpath_label,
     create_target_ensemble_format_field,
     merge_design_matrix_parameters,
 )
@@ -87,7 +88,7 @@ class EnsembleInformationFilterPanel(ExperimentConfigPanel):
             active_realizations
         )
         self.add_common_settings(
-            runpath,
+            create_runpath_label(runpath),
             number_of_realizations_container,
             self._active_realizations_field,
             experiment_name=self._experiment_name_field,
