@@ -175,6 +175,7 @@ class DataTypeKeysWidget(QWidget):
         layout.addLayout(filter_layout)
 
         self.data_type_keys_widget = SelectionListView()
+        self.data_type_keys_widget.setUniformItemSizes(True)
         self.data_type_keys_widget.setModel(self.filter_model)
         self._sel_model = self.data_type_keys_widget.selectionModel()
         if self._sel_model:
