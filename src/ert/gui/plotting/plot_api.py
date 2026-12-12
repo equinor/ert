@@ -4,6 +4,7 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cached_property, lru_cache
+from itertools import chain
 from itertools import combinations as combi
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -373,26 +374,21 @@ class PlotApi:
             try:
                 if not observations:
                     continue
-                new_obs = pd.concat(
-                    (
-                        pd.DataFrame(
-                            {
-                                "east": obs["east"],
-                                "north": obs["north"],
-                                "radius": obs["radius"],
-                            }
-                        )
-                        for obs in observations
-                    ),
-                    ignore_index=True,
-                ).dropna()
-                if not new_obs.empty:
-                    all_observations_list.append(new_obs)
+                coordinates = {
+                    column: np.array(
+                        list(chain.from_iterable(obs[column] for obs in observations)),
+                        dtype=np.float64,
+                    )
+                    for column in ("east", "north", "radius")
+                }
             except KeyError as e:
                 raise httpx.RequestError(
                     f"Observation payload missing coordinate key {e} for"
                     f" experiment {experiment_id}"
                 ) from e
+            new_obs = pd.DataFrame(coordinates).dropna()
+            if not new_obs.empty:
+                all_observations_list.append(new_obs)
 
         if not all_observations_list:
             return pd.DataFrame()

@@ -1,8 +1,11 @@
+from unittest.mock import MagicMock
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from ert.field_utils import AxisOrientation, ErtboxParameters
+from ert.gui.plotting.plot_api import PlotApi
 from ert.gui.plotting.utils.observation_locations import transform_observation_locations
 
 
@@ -70,3 +73,24 @@ def test_that_transform_observation_locations_handles_different_cases(
         expected_x, expected_y = result_loc
         assert np.array_equal(result.x, expected_x)
         assert np.array_equal(result.y, expected_y)
+
+
+def test_that_observation_locations_are_merged_across_experiments():
+    client = MagicMock()
+    client.experiments.return_value = [{"id": "a"}, {"id": "b"}]
+    client.experiment_observations.side_effect = lambda experiment_id: (
+        [
+            {"east": [1.0, 2.0], "north": [3.0, 4.0], "radius": [None, 5.0]},
+            {"east": [6.0], "north": [7.0], "radius": [8.0]},
+        ]
+        if experiment_id == "a"
+        else []
+    )
+    api = PlotApi.__new__(PlotApi)
+    api._client = client
+
+    first = api.observation_locations()
+
+    assert first["east"].tolist() == [2.0, 6.0]
+    assert first["north"].tolist() == [4.0, 7.0]
+    assert first["radius"].tolist() == [5.0, 8.0]
