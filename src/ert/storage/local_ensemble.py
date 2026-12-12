@@ -966,6 +966,11 @@ class LocalEnsemble(BaseMode):
         output_path = self._realization_dir(realization)
         Path(output_path).mkdir(exist_ok=True)
 
+        if response_type == "summary":
+            # Sorting by key lets parquet statistics skip row groups,
+            # which speeds up looking up a single key in the file.
+            data = data.sort(["response_key", "time"], maintain_order=True)
+
         self._storage._to_parquet_transaction(
             output_path / f"{response_type}.parquet", data
         )
