@@ -4,6 +4,7 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cached_property, lru_cache
+from itertools import chain
 from itertools import combinations as combi
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -158,18 +159,19 @@ class PlotApi:
                     response_config_adapter.validate_python(metadata)
                 )
                 keys = response_config.response_keys()
+                config_filter_on = response_config.filter_on
                 for key in keys:
                     has_obs = (
                         response_type in experiment["observations"]
                         and key in experiment["observations"][response_type]
                     )
-                    if response_config.filter_on is not None:
+                    if config_filter_on is not None:
                         # Only assume one filter_on, this code is to be
                         # considered a bit "temp".
                         # In general, we could create a dropdown per
                         # filter_on on the frontend side
 
-                        filter_for_key = response_config.filter_on.get(key, {})
+                        filter_for_key = config_filter_on.get(key, {})
                         for filter_key, values in filter_for_key.items():
                             for v in values:
                                 filter_on = {filter_key: v}
@@ -373,26 +375,21 @@ class PlotApi:
             try:
                 if not observations:
                     continue
-                new_obs = pd.concat(
-                    (
-                        pd.DataFrame(
-                            {
-                                "east": obs["east"],
-                                "north": obs["north"],
-                                "radius": obs["radius"],
-                            }
-                        )
-                        for obs in observations
-                    ),
-                    ignore_index=True,
-                ).dropna()
-                if not new_obs.empty:
-                    all_observations_list.append(new_obs)
+                coordinates = {
+                    column: np.array(
+                        list(chain.from_iterable(obs[column] for obs in observations)),
+                        dtype=np.float64,
+                    )
+                    for column in ("east", "north", "radius")
+                }
             except KeyError as e:
                 raise httpx.RequestError(
                     f"Observation payload missing coordinate key {e} for"
                     f" experiment {experiment_id}"
                 ) from e
+            new_obs = pd.DataFrame(coordinates).dropna()
+            if not new_obs.empty:
+                all_observations_list.append(new_obs)
 
         if not all_observations_list:
             return pd.DataFrame()
