@@ -173,3 +173,37 @@ def test_save_response_will_not_recreate_ensemble_directory(storage):
 
     # and the ensemble path will not be created
     assert not dummy_ensemble._path.exists()
+
+
+def test_that_summary_is_stored_sorted_by_key_then_time(tmp_path):
+    with open_storage(tmp_path, mode="w") as storage:
+        experiment = storage.create_experiment(
+            experiment_config={
+                "response_configuration": [
+                    SummaryConfig(keys=["*"], input_files=["not_relevant"]).model_dump(
+                        mode="json"
+                    )
+                ]
+            }
+        )
+        ensemble = storage.create_ensemble(
+            experiment, ensemble_size=1, iteration=0, name="prior"
+        )
+        times = [datetime(2000, 1, d) for d in range(1, 4)]  # ruff: ignore[call-datetime-without-tzinfo]
+        time_major = pl.DataFrame(
+            {
+                "response_key": ["B", "A"] * 3,
+                "time": pl.Series(
+                    [t for t in times for _ in range(2)]
+                ).dt.cast_time_unit("ms"),
+                "values": pl.Series([float(i) for i in range(6)], dtype=pl.Float32),
+            }
+        )
+
+        ensemble.save_response("summary", time_major, 0)
+
+        stored = pl.read_parquet(ensemble._realization_dir(0) / "summary.parquet")
+        assert stored["response_key"].to_list() == ["A"] * 3 + ["B"] * 3
+        assert stored["values"].to_list() == [1.0, 3.0, 5.0, 0.0, 2.0, 4.0]
+        loaded = ensemble.load_responses("B", (0,))
+        assert loaded["values"].to_list() == [0.0, 2.0, 4.0]

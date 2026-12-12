@@ -523,7 +523,9 @@ class StatefulStorageTest(RuleBasedStateMachine):
         ds = summary.read_from_file(self.tmpdir, self.iens_to_edit, 0)
         storage_ensemble.save_response(summary.type, ds, self.iens_to_edit)
 
-        model_ensemble.response_values[summary.type] = ds
+        model_ensemble.response_values[summary.type] = ds.sort(
+            ["response_key", "time"], maintain_order=True
+        )
 
         model_experiment = self.model[storage_experiment.id]
         response_keys = set(ds["response_key"].unique())
