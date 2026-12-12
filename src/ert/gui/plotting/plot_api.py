@@ -159,18 +159,19 @@ class PlotApi:
                     response_config_adapter.validate_python(metadata)
                 )
                 keys = response_config.response_keys()
+                config_filter_on = response_config.filter_on
                 for key in keys:
                     has_obs = (
                         response_type in experiment["observations"]
                         and key in experiment["observations"][response_type]
                     )
-                    if response_config.filter_on is not None:
+                    if config_filter_on is not None:
                         # Only assume one filter_on, this code is to be
                         # considered a bit "temp".
                         # In general, we could create a dropdown per
                         # filter_on on the frontend side
 
-                        filter_for_key = response_config.filter_on.get(key, {})
+                        filter_for_key = config_filter_on.get(key, {})
                         for filter_key, values in filter_for_key.items():
                             for v in values:
                                 filter_on = {filter_key: v}
