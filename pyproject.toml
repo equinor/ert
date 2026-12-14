@@ -304,7 +304,7 @@ external = ["DC"]
     "used-dummy-variable",
 ]
 "tests/**/test_*.py" = [
-    "missing-return-type-undocumented-public-function",
+    "missing-return-type-public-function",
 ]
 "src/ert/server/json_schema/__init__.py" = ["unused-import"]
 "src/ert/server/*" = ["unused-async"]
