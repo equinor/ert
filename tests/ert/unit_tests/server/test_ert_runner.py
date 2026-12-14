@@ -15,11 +15,11 @@ from ert.config import ErtConfig, QueueSystem
 from ert.config.gen_kw_config import GenKwConfig
 from ert.config.parsing.config_errors import ConfigValidationError
 from ert.ensemble_evaluator import EndEvent, EvaluatorServerConfig
-from ert.plugins import ErtPluginManager, ErtRuntimePlugins, plugin
+from ert.plugins import ErtPluginManager, ErtRuntimePlugins, get_site_plugins, plugin
 from ert.run_models import SingleTestRun
 from ert.run_models.event import RunModelStatusEvent
 from ert.run_models.run_model import ErtRunError, RunModel
-from ert.server.endpoints import ert_runner
+from ert.server.endpoints import ert_runner, experiment_runs
 from ert.server.endpoints.experiment_runs import (
     ExperimentRunnerState,
     _experiments,
@@ -554,6 +554,44 @@ def test_that_forward_model_steps_run_via_the_server_see_plugin_environment_vari
 
     step_stdout = Path("simulations/realization-0/iter-0/greeting.0")
     assert step_stdout.read_text(encoding="utf-8") == "hello\n"
+
+
+def test_that_register_keeps_the_cli_environment_with_server_plugins(
+    monkeypatch: pytest.MonkeyPatch, use_tmpdir, runner_client: TestClient
+):
+    monkeypatch.setattr(ert_runner, "_experiments", {})
+    server_plugins = get_site_plugins().model_copy(
+        update={
+            "environment_variables": {"SERVER_ONLY": "<NUM_CPU>", "SHARED": "server"}
+        }
+    )
+
+    monkeypatch.setattr(experiment_runs, "get_site_plugins", lambda _: server_plugins)
+    monkeypatch.delitem(
+        runner_client.app.dependency_overrides, ert_runner._with_runtime_plugins
+    )
+    Path("config.ert").write_text(
+        "NUM_REALIZATIONS 1\nSETENV SHARED config\n", encoding="utf-8"
+    )
+    config = ErtConfig.with_plugins(
+        get_site_plugins().model_copy(
+            update={"environment_variables": {"CLIENT_ONLY": "client"}}
+        )
+    ).from_file("config.ert")
+
+    registration = runner_client.post(
+        "/experiment_runs/register",
+        json={"config": config.model_dump(mode="json"), "args": {"mode": "test_run"}},
+    )
+    assert registration.status_code == 200, registration.text
+    config_id = registration.json()["config_id"]
+    try:
+        model = ert_runner._experiments[config_id].run_model
+        assert model.env_vars == {"CLIENT_ONLY": "client", "SHARED": "config"}
+    finally:
+        runner_client.delete(
+            "/experiment_runs/register", params={"config_id": config_id}
+        )
 
 
 def test_that_inspection_and_runpath_requests_reuse_the_registered_model(

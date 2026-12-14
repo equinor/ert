@@ -7,7 +7,7 @@ import threading
 import time
 import uuid
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from functools import partial
 from queue import SimpleQueue
 from typing import Annotated, Literal, Self, cast
@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, TypeAdapter, model_validator
 from starlette.responses import Response
 
+from ert.base_model_context import init_context_var, use_runtime_plugins
 from ert.config import QueueSystem
 from ert.config.ert_config import ErtConfig
 from ert.config.everest_control import EverestControl
@@ -157,9 +158,23 @@ async def register(
     config_id = str(uuid.uuid4())
     status_queue: SimpleQueue[StatusEvents] = SimpleQueue()
     try:
-        run_model = await asyncio.to_thread(
-            create_model, request.config, cast(Namespace, request.args), status_queue
+        runtime_plugins = init_context_var.get()
+        # ErtConfig already contains the resolved environment from the client.
+        # Do not add raw defaults again when the run model is initialized.
+        context = (
+            use_runtime_plugins(
+                runtime_plugins.model_copy(update={"environment_variables": {}})
+            )
+            if runtime_plugins is not None
+            else nullcontext()
         )
+        with context:
+            run_model = await asyncio.to_thread(
+                create_model,
+                request.config,
+                cast(Namespace, request.args),
+                status_queue,
+            )
     except (ConfigValidationError, ErtRunError) as e:
         logging.getLogger(__name__).exception(f"Failed to register experiment: {e}")
         raise HTTPException(422, str(e)) from e
