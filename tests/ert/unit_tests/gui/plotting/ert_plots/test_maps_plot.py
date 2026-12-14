@@ -1,9 +1,12 @@
 import itertools
 
+import numpy as np
 import pandas as pd
 import pytest
+import shapely
 from matplotlib.collections import TriMesh
 from matplotlib.figure import Figure
+from matplotlib.patches import PathPatch, Polygon
 
 from ert.gui.plotting.ert_plots import MapsPlot
 from ert.gui.plotting.ert_plots.maps import (
@@ -12,6 +15,14 @@ from ert.gui.plotting.ert_plots.maps import (
     NOT_ENOUGH_LOCATIONS_MESSAGE,
     OBSERVATIONS_MAP_TITLE,
 )
+
+BOUNDARY = [
+    (457000.0, 5937000.0),
+    (457000.0, 5939000.0),
+    (459000.0, 5939000.0),
+    (459000.0, 5937000.0),
+    (457000.0, 5937000.0),
+]
 
 
 def observation_data_with_locations() -> pd.DataFrame:
@@ -57,6 +68,21 @@ def plot_maps(
         key_def=key_def,
     )
     return figure
+
+
+def plot_maps_with_boundary(
+    make_plot_context, make_key_def, make_ensemble, *, polygon_outline
+):
+    ensemble = make_ensemble("ensemble")
+    plot_context = make_plot_context([ensemble], key="SEISMIC_KEY")
+    plot_context.polygon_outline = polygon_outline
+    plot_context.observation_boundaries = [BOUNDARY]
+    return plot_maps(
+        plot_context,
+        make_key_def(key="SEISMIC_KEY", data_origin="seismic"),
+        responses_for(ensemble),
+        observation_data_with_locations(),
+    )
 
 
 def axes_with_title(figure: Figure, title: str):
@@ -580,3 +606,72 @@ def test_that_maps_show_message_when_matched_locations_are_collinear(
     assert axes_with_title(figure, map_title).texts[0].get_text() == (
         NOT_ENOUGH_LOCATIONS_MESSAGE
     )
+
+
+@pytest.mark.parametrize(
+    "map_title",
+    [OBSERVATIONS_MAP_TITLE, MISFIT_MAP_TITLE, MEAN_SIMULATED_RESPONSE_MAP_TITLE],
+)
+def test_that_polygon_outline_greys_out_map_outside_boundary_without_changing_extent(
+    make_plot_context, make_key_def, make_ensemble, map_title
+):
+    axes_with_outline = axes_with_title(
+        plot_maps_with_boundary(
+            make_plot_context, make_key_def, make_ensemble, polygon_outline=BOUNDARY
+        ),
+        map_title,
+    )
+    axes_without_outline = axes_with_title(
+        plot_maps_with_boundary(
+            make_plot_context, make_key_def, make_ensemble, polygon_outline=False
+        ),
+        map_title,
+    )
+
+    (outline,) = [p for p in axes_with_outline.patches if isinstance(p, Polygon)]
+    assert outline.get_xy().tolist() == [list(vertex) for vertex in BOUNDARY]
+    assert axes_with_outline.get_xlim() == axes_without_outline.get_xlim()
+    assert axes_with_outline.get_ylim() == axes_without_outline.get_ylim()
+
+    (grey_area,) = [p for p in axes_with_outline.patches if isinstance(p, PathPatch)]
+    map_rectangle, *holes = (
+        np.asarray(ring) for ring in grey_area.get_path().to_polygons()
+    )
+    greyed = shapely.Polygon(map_rectangle, holes)
+
+    assert greyed.contains(shapely.Point(456500.0, 5938000.0))
+    assert not greyed.contains(shapely.Point(458000.0, 5938000.0))
+
+
+@pytest.mark.parametrize(
+    "map_title",
+    [OBSERVATIONS_MAP_TITLE, MISFIT_MAP_TITLE, MEAN_SIMULATED_RESPONSE_MAP_TITLE],
+)
+def test_that_maps_have_no_boundary_overlay_when_polygon_outline_is_disabled(
+    make_plot_context, make_key_def, make_ensemble, map_title
+):
+    axes = axes_with_title(
+        plot_maps_with_boundary(
+            make_plot_context, make_key_def, make_ensemble, polygon_outline=False
+        ),
+        map_title,
+    )
+    assert list(axes.patches) == []
+
+
+def test_that_maps_showing_no_data_message_have_no_boundary_overlay(
+    make_plot_context, make_key_def
+):
+    plot_context = make_plot_context([], key="SEISMIC_KEY")
+    plot_context.polygon_outline = True
+    plot_context.observation_boundaries = [BOUNDARY]
+
+    figure = plot_maps(
+        plot_context,
+        make_key_def(data_origin="seismic"),
+        observation_data=observation_data_with_locations(),
+    )
+
+    for map_title in [MISFIT_MAP_TITLE, MEAN_SIMULATED_RESPONSE_MAP_TITLE]:
+        assert list(axes_with_title(figure, map_title).patches) == []
+    assert list(axes_with_title(figure, OBSERVATIONS_MAP_TITLE).patches) != []

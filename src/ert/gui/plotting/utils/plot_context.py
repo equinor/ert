@@ -72,6 +72,8 @@ class PlotContext:
         self._misfit_map: bool = True
         self._observations_map: bool = True
         self._mean_simulated_response_map: bool = True
+        self._polygon_outline: bool = False
+        self.observation_boundaries: list[list[tuple[float, float]]] = []
 
         self._plot_type: PlotType | None = None
 
@@ -254,3 +256,11 @@ class PlotContext:
     @mean_simulated_response_map.setter
     def mean_simulated_response_map(self, value: bool) -> None:
         self._mean_simulated_response_map = value
+
+    @property
+    def polygon_outline(self) -> bool:
+        return self._polygon_outline
+
+    @polygon_outline.setter
+    def polygon_outline(self, value: bool) -> None:
+        self._polygon_outline = value

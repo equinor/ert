@@ -5,7 +5,10 @@ from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 import polars as pl
+import shapely
 from matplotlib.collections import TriMesh
+from matplotlib.patches import PathPatch, Polygon
+from matplotlib.path import Path
 from matplotlib.ticker import EngFormatter
 from matplotlib.transforms import offset_copy
 
@@ -69,7 +72,7 @@ class MapsPlot:
             )
             return
 
-        maps: list[tuple[str, Callable[[Axes], None]]] = []
+        maps: list[tuple[str, Callable[[Axes], bool]]] = []
         if plot_context.observations_map:
             maps.append(
                 (
@@ -123,6 +126,10 @@ class MapsPlot:
             )
             return
 
+        boundaries = (
+            plot_context.observation_boundaries if plot_context.polygon_outline else []
+        )
+
         first_axes: Axes | None = None
         gridspec = figure.add_gridspec(
             2, len(maps), height_ratios=(0.8, 0.2), wspace=0.1
@@ -130,7 +137,10 @@ class MapsPlot:
         for column, (title, draw) in enumerate(maps):
             axes = figure.add_subplot(gridspec[0, column], sharey=first_axes)
             first_axes = first_axes or axes
-            draw(axes)
+            if draw(axes) and boundaries:
+                for boundary in boundaries:
+                    _draw_polygon_outline(axes, boundary)
+                _grey_out_outside_boundaries(axes, boundaries)
             axes.set_title(title)
             if column > 0:
                 axes.tick_params(axis="y", labelleft=False)
@@ -146,14 +156,14 @@ def draw_observations_map(
     axes: Axes,
     plot_context: PlotContext,
     observation_data: pd.DataFrame,
-) -> None:
+) -> bool:
 
     observation = pl.from_pandas(observation_data.T)
     east = observation.get_column("EAST").to_numpy()
     north = observation.get_column("NORTH").to_numpy()
     if not _locations_can_be_triangulated(east, north):
         PlotTools.show_no_data(axes, NOT_ENOUGH_LOCATIONS_MESSAGE)
-        return
+        return False
 
     observation_values = observation.get_column("OBS").to_numpy()
 
@@ -161,6 +171,7 @@ def draw_observations_map(
         east, north, observation_values, shading="gouraud", cmap="viridis"
     )
     _finalize_map(figure, axes, observation_tripcolor, plot_context)
+    return True
 
 
 def draw_misfit_map(
@@ -171,12 +182,12 @@ def draw_misfit_map(
     observation_data: pd.DataFrame,
     response_type: Literal["seismic"],
     key_def: PlotApiKeyDefinition,
-) -> None:
+) -> bool:
     misfits_by_realization = _preprocess_ensemble_data(
         ensemble_to_data_map, observation_data, axes, "misfit", response_type, key_def
     )
     if misfits_by_realization is None:
-        return
+        return False
 
     east = misfits_by_realization["EAST"].to_numpy()
     north = misfits_by_realization["NORTH"].to_numpy()
@@ -195,6 +206,7 @@ def draw_misfit_map(
         vmax=vmax,
     )
     _finalize_map(figure, axes, misfit_tripcolor, plot_context)
+    return True
 
 
 def draw_mean_simulated_response_map(
@@ -205,14 +217,14 @@ def draw_mean_simulated_response_map(
     observation_data: pd.DataFrame,
     response_type: Literal["seismic"],
     key_def: PlotApiKeyDefinition,
-) -> None:
+) -> bool:
 
     responses_by_realization = _preprocess_ensemble_data(
         ensemble_to_data_map, observation_data, axes, "response", response_type, key_def
     )
 
     if responses_by_realization is None:
-        return
+        return False
 
     responses_tripcolor = axes.tripcolor(
         responses_by_realization["EAST"].to_numpy(),
@@ -223,6 +235,8 @@ def draw_mean_simulated_response_map(
     )
 
     _finalize_map(figure, axes, responses_tripcolor, plot_context)
+
+    return True
 
 
 def _locations_can_be_triangulated(
@@ -308,3 +322,36 @@ def _preprocess_ensemble_data(
         PlotTools.show_no_data(axes, NOT_ENOUGH_LOCATIONS_MESSAGE)
         return None
     return aggregated
+
+
+def _draw_polygon_outline(axes: Axes, outline: list[tuple[float, float]]) -> None:
+    axes.add_patch(
+        Polygon(outline, closed=True, fill=False, edgecolor="black", linewidth=1.5)
+    )
+
+
+def _grey_out_outside_boundaries(
+    axes: Axes, boundaries: list[list[tuple[float, float]]]
+) -> None:
+    xlim, ylim = axes.get_xlim(), axes.get_ylim()
+    outside = shapely.box(xlim[0], ylim[0], xlim[1], ylim[1]).difference(
+        shapely.union_all([shapely.Polygon(boundary) for boundary in boundaries])
+    )
+    rings: list[Path] = []
+    for polygon in shapely.get_parts(outside):
+        oriented = shapely.geometry.polygon.orient(polygon)
+        rings.extend(
+            Path(np.asarray(ring.coords), closed=True)
+            for ring in (oriented.exterior, *oriented.interiors)
+        )
+    if rings:
+        axes.add_patch(
+            PathPatch(
+                Path.make_compound_path(*rings),
+                facecolor="grey",
+                edgecolor="none",
+                alpha=0.6,
+            )
+        )
+    axes.set_xlim(xlim)
+    axes.set_ylim(ylim)

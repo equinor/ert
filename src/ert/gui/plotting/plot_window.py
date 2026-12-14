@@ -54,6 +54,7 @@ from ert.gui.plotting.utils.plot_maps import (
     STD_DEV,
     WATERFALL,
 )
+from ert.gui.plotting.widgets.plot_controls.map_overlay_options import MapOverlayOptions
 from ert.gui.plotting.widgets.plot_side_panel import PlotSidePanel
 from ert.gui.utils import is_everest_application
 from ert.server.common import get_storage_api_version
@@ -332,6 +333,7 @@ class PlotWindow(QMainWindow):
             self._statistics_options = StatisticsOptions(self.update_plot)
             self._distribution_options = DistributionOptions(self.update_plot)
             self._map_options = MapOptions(self.update_plot)
+            self._map_overlay_options = MapOverlayOptions(self.update_plot)
 
             right_container = QWidget()
             right_layout = create_group_layout(
@@ -345,6 +347,7 @@ class PlotWindow(QMainWindow):
                     self._statistics_options.get_widget(),
                     self._distribution_options.get_widget(),
                     self._map_options.get_widget(),
+                    self._map_overlay_options.get_widget(),
                 ]
             )
             right_layout.addStretch(1)
@@ -358,6 +361,7 @@ class PlotWindow(QMainWindow):
             self._statistics_options.get_widget().setVisible(False)
             self._distribution_options.get_widget().setVisible(False)
             self._map_options.get_widget().setVisible(False)
+            self._map_overlay_options.get_widget().setVisible(False)
             self._data_type_keys_widget.selectDefault()
 
             self.setCentralWidget(self._central_tab)
@@ -486,6 +490,7 @@ class PlotWindow(QMainWindow):
             plot_widget.name == DISTRIBUTION
         )
         self._map_options.get_widget().setVisible(plot_widget.name == MAPS)
+        self._map_overlay_options.get_widget().setVisible(plot_widget.name == MAPS)
         self._realization_group.setVisible(plot_widget.name == CROSSPLOT)
 
         is_gradient_plot = plot_widget.name == EVEREST_GRADIENTS_PLOT
@@ -737,6 +742,21 @@ class PlotWindow(QMainWindow):
             self._everest_controls_plot_options.update_plot_context(plot_context)
             self._distribution_options.update_plot_context(plot_context)
             self._map_options.update_plot_context(plot_context)
+            self._map_overlay_options.update_plot_context(plot_context)
+
+            if (
+                plot_widget.name == MAPS
+                and plot_context.polygon_outline
+                and selected_ensembles
+            ):
+                try:
+                    plot_context.observation_boundaries = (
+                        self._api.observation_boundaries(
+                            selected_ensembles[0].id, key_def.key
+                        )
+                    )
+                except BaseException as e:
+                    handle_exception(e)
 
             # Check if key is a history key.
             # If it is, it already has the data it needs.
