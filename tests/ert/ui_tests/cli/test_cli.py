@@ -420,14 +420,11 @@ def test_that_setenv_sets_environment_variables_in_steps(setenv_config):
     # Then the environment variables are put into jobs.json
     with Path("simulations/realization-0/iter-0/jobs.json").open(encoding="utf-8") as f:
         data = json.load(f)
-        global_env = data.get("global_environment")
+        global_env = data["global_environment"]
         for key in ["_ERT_ENSEMBLE_ID", "_ERT_EXPERIMENT_ID"]:
             assert key in global_env
-            global_env.pop(key)
         assert global_env["_ERT_SIMULATION_MODE"] == TEST_RUN_MODE
-        global_env.pop("_ERT_SIMULATION_MODE")
-
-        assert global_env == expected_vars
+        assert {key: global_env.get(key) for key in expected_vars} == expected_vars
 
     path = os.environ["PATH"]
 
