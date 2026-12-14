@@ -16,6 +16,7 @@ from functools import lru_cache
 import numpy as np
 import numpy.typing as npt
 from resfo_utilities import (
+    EsmryReader,
     InvalidSummaryError,
     InvalidSummaryKeyError,
     SummaryReader,
@@ -41,6 +42,11 @@ def read_summary(
     * values is an array of dimensions len(keys) * len(times) with y-axis
     values.
 
+    If the extended summary file data/CASE.ESMRY exists, it is read instead of
+    the SMSPEC and UNSMRY files. The keys are then the ones of the ESMRY file,
+    which have the full well and group names, and, for well completion vectors
+    such as WOPRL, the completion number as the last part (WOPRL:WELL:1).
+
     Note that if formatted files are present (data/CASE.FUNSMRY and
     data/CASE.FSMSPEC) then those will be read from. It is also possible to
     give the simulator input file, read_summary("data/CASE.DATA", ["FOP*"]),
@@ -53,6 +59,17 @@ def read_summary(
         # allowed to give REFCASE and ECLBASE both
         # with and without .DATA extensions
         summary_basename = summary_basename[:-5]
+    try:
+        esmry = EsmryReader(case_path=summary_basename)
+    except FileNotFoundError:
+        esmry = None
+    if esmry is not None:
+        try:
+            return _read_esmry(esmry, select_keys)
+        except (InvalidSummaryError, ValueError) as err:
+            raise InvalidResponseFile(
+                f"Failed to read summary file {summary_basename}: {err}"
+            ) from err
     summary = SummaryReader(case_path=summary_basename)
     try:
         date_index, start_date, date_units, keys, indices = _read_spec(
@@ -201,6 +218,48 @@ def _read_spec(
         list(keys_array),
         indices_array,
     )
+
+
+def _read_esmry(
+    esmry: EsmryReader, select_keys: Sequence[str]
+) -> tuple[datetime, list[str], Sequence[datetime], npt.NDArray[np.float32]]:
+    all_keys = esmry.summary_keys
+    should_load_key = _fetch_keys_to_matcher(tuple(select_keys))
+
+    # Only the index of the last occurrence of a key is kept, as for SMSPEC
+    last_index = {key: i for i, key in enumerate(all_keys)}
+    if "TIME" not in last_index:
+        raise InvalidResponseFile(
+            f"KEYCHECK did not contain TIME in {esmry.esmry_filename}"
+        )
+    date_index = last_index["TIME"]
+    date_unit_str = esmry.units[date_index]
+    try:
+        date_unit = DateUnit[date_unit_str]
+    except KeyError:
+        raise InvalidResponseFile(
+            f"Unknown date unit in {esmry.esmry_filename}: {date_unit_str}"
+        ) from None
+
+    keys = sorted(key for key in last_index if should_load_key(key))
+    wanted = sorted({date_index, *(last_index[key] for key in keys)})
+    vectors = dict(
+        zip(
+            wanted,
+            esmry.values(report_step_only=True, keys=[all_keys[i] for i in wanted]),
+            strict=True,
+        )
+    )
+    start_date = esmry.start_date
+    time_map = [
+        _round_to_seconds(start_date + date_unit.make_delta(float(t)))
+        for t in vectors[date_index]
+    ]
+    if keys:
+        data = np.array([vectors[last_index[key]] for key in keys], dtype=np.float32)
+    else:
+        data = np.empty((0, len(time_map)), dtype=np.float32)
+    return start_date, keys, time_map, data
 
 
 def _round_to_seconds(dt: datetime) -> datetime:

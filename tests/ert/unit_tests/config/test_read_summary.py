@@ -7,7 +7,7 @@ import pytest
 import resfo
 from hypothesis import given
 from resfo_utilities import make_summary_key
-from resfo_utilities.testing import summaries
+from resfo_utilities.testing import Date, Esmry, summaries
 
 from ert.config import InvalidResponseFile
 from ert.config._read_summary import read_summary
@@ -285,3 +285,78 @@ def test_missing_keywords_in_smspec_raises_informative_error(
         match="Keywords missing",
     ):
         read_summary(str(tmp_path / "test"), ["*"])
+
+
+def _esmry(keys, vectors, units=None, report_steps=None):
+    return Esmry(
+        start_date=Date(1, 1, 2000, 0, 0, 0),
+        keys=keys,
+        units=units or ["DAYS", *["SM3"] * (len(keys) - 1)],
+        report_steps=report_steps or [1, 0, 2],
+        ministeps=[0, 1, 2],
+        vectors=vectors,
+    )
+
+
+def test_that_the_esmry_file_is_read_with_its_own_keys_when_it_exists(tmp_path):
+    _esmry(
+        ["TIME", "WOPRL:LONGWELLNAME:1", "FOPT", "WOPR:WELL:COLON-1"],
+        [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0], [10.0, 11.0, 12.0]],
+    ).to_file(tmp_path / "TEST.ESMRY")
+
+    start_date, keys, time_map, data = read_summary(str(tmp_path / "TEST"), ["*"])
+
+    assert start_date == Date(1, 1, 2000, 0, 0, 0).to_datetime()
+    assert keys == ["FOPT", "TIME", "WOPR:WELL:COLON-1", "WOPRL:LONGWELLNAME:1"]
+    # Only the report steps
+    assert time_map == [start_date + timedelta(days=1), start_date + timedelta(days=3)]
+    assert data.tolist() == [[7.0, 9.0], [1.0, 3.0], [10.0, 12.0], [4.0, 6.0]]
+
+
+def test_that_only_the_selected_keys_are_read_from_the_esmry_file(tmp_path):
+    _esmry(
+        ["TIME", "FOPT", "FOPR", "WOPR:OP1"],
+        [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0], [1.0, 1.0, 1.0]],
+    ).to_file(tmp_path / "TEST.ESMRY")
+
+    _, keys, time_map, data = read_summary(str(tmp_path / "TEST.DATA"), ["FOP*"])
+
+    assert keys == ["FOPR", "FOPT"]
+    assert len(time_map) == 2
+    assert data.tolist() == [[7.0, 9.0], [4.0, 6.0]]
+
+
+def test_that_the_esmry_file_is_preferred_over_smspec_and_unsmry(tmp_path):
+    smspec, unsmry = simple_smspec(), simple_unsmry()
+    smspec.to_file(tmp_path / "TEST.SMSPEC")
+    unsmry.to_file(tmp_path / "TEST.UNSMRY")
+    _esmry(["TIME", "ONLYINESMRY"], [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]).to_file(
+        tmp_path / "TEST.ESMRY"
+    )
+
+    _, keys, _, _ = read_summary(str(tmp_path / "TEST"), ["ONLY*"])
+
+    assert keys == ["ONLYINESMRY"]
+
+
+def test_that_an_esmry_file_without_time_raises_informative_error(tmp_path):
+    _esmry(["FOPT"], [[1.0, 2.0, 3.0]], units=["SM3"]).to_file(tmp_path / "TEST.ESMRY")
+
+    with pytest.raises(InvalidResponseFile, match="did not contain TIME"):
+        read_summary(str(tmp_path / "TEST"), ["*"])
+
+
+def test_that_an_esmry_file_with_unknown_time_unit_raises_informative_error(tmp_path):
+    _esmry(
+        ["TIME", "FOPT"], [[1.0, 2.0, 3.0], [1.0, 2.0, 3.0]], units=["YEARS", "SM3"]
+    ).to_file(tmp_path / "TEST.ESMRY")
+
+    with pytest.raises(InvalidResponseFile, match="Unknown date unit"):
+        read_summary(str(tmp_path / "TEST"), ["*"])
+
+
+def test_that_an_invalid_esmry_file_raises_informative_error(tmp_path):
+    (tmp_path / "TEST.ESMRY").write_bytes(b"not an esmry file")
+
+    with pytest.raises(InvalidResponseFile, match="Failed to read summary file"):
+        read_summary(str(tmp_path / "TEST"), ["*"])
