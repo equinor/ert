@@ -7,6 +7,9 @@ on:
         type: string
       test-type:
         type: string
+      shard:
+        type: string
+        default: '1/1'
 
 permissions:
    contents: read
@@ -89,7 +92,7 @@ jobs:
       run: |
         touch storage
         chmod 000 storage
-        uv run just ert-cli-tests
+        uv run just ert-cli-tests ${{ inputs.shard }}
         chmod 700 storage
         rm storage
 

@@ -63,8 +63,8 @@ pack-updated-screenshots:
 ert-gui-tests:
     pytest {{pytest_args}} tests/ert/ui_tests/gui -m "not (mpl_image_compare or screenshot_test)"
 
-ert-cli-tests:
-    pytest {{pytest_args}} tests/ert/ui_tests/cli
+ert-cli-tests shard="1/1":
+    pytest {{pytest_args}} --shard {{shard}} tests/ert/ui_tests/cli
 
 ert-memory-tests:
     #!/bin/bash

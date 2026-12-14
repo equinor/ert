@@ -1,6 +1,9 @@
 import gc
+import json
 import logging
 import os
+import statistics
+from pathlib import Path
 from datetime import UTC, datetime
 from unittest.mock import Mock, patch
 
@@ -47,9 +50,47 @@ def pytest_addoption(parser):
         help="Run Slurm tests against a real cluster.",
     )
     parser.addoption("--show-gui", action="store_true", default=False)
+    parser.addoption(
+        "--shard",
+        default=None,
+        metavar="INDEX/COUNT",
+        help="Run only shard INDEX (1-based) of COUNT, balanced by the recorded "
+        "durations in shard_durations.json files next to the tests.",
+    )
+
+
+def _shard_items(items, shard: str):
+    index, count = (int(part) for part in shard.split("/"))
+    if not 1 <= index <= count:
+        raise pytest.UsageError(f"--shard {shard}: INDEX must be in 1..COUNT")
+
+    durations: dict[str, float] = {}
+    for duration_file in {Path(item.fspath).parent for item in items}:
+        recorded = duration_file / "shard_durations.json"
+        if recorded.exists():
+            durations.update(json.loads(recorded.read_text()))
+    default = statistics.median(durations.values()) if durations else 1.0
+
+    def duration(item) -> float:
+        return durations.get(item.nodeid, default)
+
+    # Longest-processing-time-first greedy bin packing; the ordering is
+    # deterministic so that all shards agree on the assignment.
+    loads = [0.0] * count
+    assignment: dict[str, int] = {}
+    for item in sorted(items, key=lambda i: (-duration(i), i.nodeid)):
+        lightest = loads.index(min(loads))
+        loads[lightest] += duration(item)
+        assignment[item.nodeid] = lightest
+    return [item for item in items if assignment[item.nodeid] == index - 1]
 
 
 def pytest_collection_modifyitems(config, items):
+    if shard := config.getoption("--shard"):
+        selected = _shard_items(items, shard)
+        config.hook.pytest_deselected(items=[i for i in items if i not in selected])
+        items[:] = selected
+
     for item in items:
         fixtures = getattr(item, "fixturenames", ())
         if "qtbot" in fixtures or "qapp" in fixtures or "qtmodeltester" in fixtures:
