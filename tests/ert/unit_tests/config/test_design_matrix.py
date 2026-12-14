@@ -10,6 +10,8 @@ from ert.config import (
     ConfigWarning,
     DesignMatrix,
     DesignMatrixConfig,
+    ErtConfig,
+    FmuDesignConfig,
     GenKwConfig,
     LocalizationType,
 )
@@ -320,6 +322,39 @@ def test_that_from_config_list_with_invalid_update_option_throws():
         match="UPDATE must be either 'TRUE' or 'FALSE'; is 'INVALID'",
     ):
         DesignMatrixConfig.from_config_list(config_list)
+
+
+@pytest.mark.parametrize("config_class", [DesignMatrixConfig, FmuDesignConfig])
+def test_that_sheet_options_pointing_to_the_same_sheet_raise_config_validation_error(
+    config_class, tmp_path
+):
+    design_file = tmp_path / "design.xlsx"
+    design_file.touch()
+    sheet_options = " ".join(f"{s}:SAME_SHEET" for s in config_class.valid_sheets)
+    expected_error = (
+        f"{config_class.keyword}: {' and '.join(config_class.valid_sheets)} can "
+        f"not point to the same sheet 'SAME_SHEET'"
+    )
+    with pytest.raises(
+        ConfigValidationError,
+        match=expected_error,
+    ):
+        ErtConfig.from_file_contents(
+            f"NUM_REALIZATIONS 1\n{config_class.keyword} {design_file} {sheet_options}"
+        )
+
+
+def test_that_general_sheet_is_not_a_valid_design_matrix_option(tmp_path):
+    design_file = tmp_path / "design.xlsx"
+    design_file.touch()
+    with pytest.raises(
+        ConfigValidationError,
+        match="Option GENERAL_SHEET is not a valid DESIGN_MATRIX option",
+    ):
+        ErtConfig.from_file_contents(
+            "NUM_REALIZATIONS 1\n"
+            f"DESIGN_MATRIX {design_file} GENERAL_SHEET:general_input"
+        )
 
 
 def _design_matrix_with_three_parameters(**options):

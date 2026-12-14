@@ -15,6 +15,7 @@ class ConfigKeys(StrEnum):
     ENKF_ALPHA = "ENKF_ALPHA"
     ENSPATH = "ENSPATH"
     FIELD = "FIELD"
+    FMU_DESIGN = "FMU_DESIGN"
     FORWARD_MODEL = "FORWARD_MODEL"
     GEN_DATA = "GEN_DATA"
     GEN_KW = "GEN_KW"
