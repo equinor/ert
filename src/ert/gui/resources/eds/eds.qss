@@ -341,6 +341,7 @@ QWidget#suggestor_message[kind="error"] {
 }
 QWidget#suggestor_message[kind="warning"] {
     background-color: $YELLOW_BACKGROUND;
+    border: $WARNING_CARD_BORDER_WIDTH solid $YELLOW_TEXT;
 }
 QWidget#suggestor_message[kind="deprecation"] {
     background-color: $BLUE_BACKGROUND;
