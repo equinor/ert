@@ -11,6 +11,7 @@ import httpx
 import numpy as np
 import polars as pl
 import pytest
+from PyQt6 import sip
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QAction
 from PyQt6.QtWidgets import (
@@ -788,6 +789,10 @@ def test_that_gui_plotter_works_when_no_data(qtbot, monkeypatch, use_tmpdir):
         ).get_checked_ensembles()
         assert len(ensemble_plot_names) == 0
 
+        qtbot.mouseClick(button_plot_tool, Qt.MouseButton.LeftButton)
+        qtbot.wait_until(lambda: sip.isdeleted(plot_window))
+        assert len(gui.findChildren(PlotWindow)) == 1
+
 
 @pytest.mark.skip_mac_ci
 @pytest.mark.usefixtures("use_tmpdir", "use_site_configurations_with_no_queue_options")
@@ -843,7 +848,8 @@ def test_right_click_plot_button_opens_external_plotter(qtbot, use_tmpdir, monke
         for window in window_list:
             window.close()
 
-        qtbot.wait_until(lambda: not top_level_plotter_windows(), timeout=5000)
+        qtbot.wait_until(lambda: not gui.get_external_plot_windows(), timeout=5000)
+        assert all(sip.isdeleted(window) for window in window_list)
 
         qtbot.mouseClick(button_plot_tool, Qt.MouseButton.LeftButton)
         plot_window = wait_for_child(gui, qtbot, PlotWindow)
@@ -897,13 +903,17 @@ def test_that_the_help_menu_contains_the_about_dialog(qtbot):
     assert gui.windowTitle().startswith("ERT - poly.ert")
     menu_bar = gui.menuBar()
     assert isinstance(menu_bar, QMenuBar)
-    get_child(menu_bar, QAction, name="about_action").trigger()
-    about_dialog = wait_for_child(gui, qtbot, AboutDialog)
-    assert about_dialog.windowTitle() == "About"
-    qtbot.mouseClick(
-        get_child(about_dialog, QPushButton, name="close_button"),
-        Qt.MouseButton.LeftButton,
-    )
+    about_action = get_child(menu_bar, QAction, name="about_action")
+    for _ in range(2):
+        about_action.trigger()
+        about_dialog = wait_for_child(gui, qtbot, AboutDialog)
+        assert about_dialog.windowTitle() == "About"
+        with qtbot.wait_signal(about_dialog.destroyed):
+            qtbot.mouseClick(
+                get_child(about_dialog, QPushButton, name="close_button"),
+                Qt.MouseButton.LeftButton,
+            )
+        assert not gui.findChildren(AboutDialog)
 
 
 @pytest.mark.parametrize(

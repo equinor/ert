@@ -156,8 +156,12 @@ class ErtMainWindow(QMainWindow):
             pw = PlotWindow(
                 self.config_file, Path(self.ert_config.ens_path).absolute(), None
             )
-            pw.show()
+            pw.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
             self._external_plot_windows.append(pw)
+            pw.destroyed.connect(
+                functools.partial(self._external_plot_windows.remove, pw)
+            )
+            pw.show()
 
     def get_external_plot_windows(self) -> list[PlotWindow]:
         return self._external_plot_windows
@@ -187,7 +191,8 @@ class ErtMainWindow(QMainWindow):
 
             if index_name == "Create plot":
                 if self._plot_window:
-                    self._plot_window.close()
+                    self.central_layout.removeWidget(self._plot_window)
+                    self._plot_window.deleteLater()
                 self._plot_window = PlotWindow(
                     self.config_file, Path(self.ert_config.ens_path).absolute(), self
                 )
@@ -382,7 +387,7 @@ class ErtMainWindow(QMainWindow):
 
     @override
     def closeEvent(self, closeEvent: QCloseEvent | None) -> None:
-        for plot_window in self._external_plot_windows:
+        for plot_window in self._external_plot_windows.copy():
             if plot_window:
                 plot_window.close()
 
@@ -395,4 +400,5 @@ class ErtMainWindow(QMainWindow):
 
     def __showAboutMessage(self) -> None:
         diag = AboutDialog(self)
+        diag.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         diag.show()
