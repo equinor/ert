@@ -3,8 +3,8 @@ import json
 import logging
 import os
 import statistics
-from pathlib import Path
 from datetime import UTC, datetime
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import pytest
