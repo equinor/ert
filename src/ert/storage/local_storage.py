@@ -131,8 +131,7 @@ class LocalStorage(BaseMode):
         ValueError
             If no index.json is found but other storage components exist.
         RuntimeError
-            If the storage is opened in read-only mode but its version is too
-            old and requires migration.
+            If the storage requires migration and is not opened for that purpose.
         """
 
         self.path = Path(path).absolute()
@@ -145,9 +144,6 @@ class LocalStorage(BaseMode):
             self._experiments: dict[UUID, LocalExperiment] = {}
             self._ensembles: dict[UUID, LocalEnsemble] = {}
             self._index: _Index = _Index()
-
-            if mode.can_write:
-                self._cleanup_swap_path()
 
             try:
                 self.version = _storage_version(self.path)
@@ -164,12 +160,18 @@ class LocalStorage(BaseMode):
                     raise ValueError(f"No index.json, but found: {errors}") from err
                 self.version = _LOCAL_STORAGE_VERSION
 
-            if self.check_migration_needed(Path(self.path)) and not self.can_write:
+            if self.check_migration_needed(self.path) and not (
+                stage_for_migration and mode.can_write
+            ):
+                mode_name = "write" if mode.can_write else "read-only"
                 raise RuntimeError(
-                    f"Cannot open storage '{self.path}' in read-only mode: "
+                    f"Cannot open storage '{self.path}' in {mode_name} mode: "
                     f"Storage version {self.version} is too old. "
                     f"Run ert to initiate migration."
                 )
+
+            if mode.can_write:
+                self._cleanup_swap_path()
 
             if not stage_for_migration:
                 self.reload()

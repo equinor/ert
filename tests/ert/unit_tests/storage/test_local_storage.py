@@ -413,7 +413,10 @@ def test_that_open_storage_in_read_mode_with_newer_version_throws_exception(tmp_
         open_storage(tmp_path, mode="r")
 
 
-def test_that_open_storage_in_read_mode_with_older_version_throws_exception(tmp_path):
+@pytest.mark.parametrize(("mode", "mode_name"), [("r", "read-only"), ("w", "write")])
+def test_that_open_storage_rejects_older_versions_until_migration(
+    tmp_path, mode, mode_name
+):
     with open_storage(tmp_path, mode="w") as storage:
         storage._index.version = _LOCAL_STORAGE_VERSION - 1
         storage._save_index()
@@ -421,11 +424,11 @@ def test_that_open_storage_in_read_mode_with_older_version_throws_exception(tmp_
     with pytest.raises(
         ErtStorageException,
         match=(
-            f"Cannot open storage '{tmp_path}' in read-only mode: "
+            f"Cannot open storage '{tmp_path}' in {mode_name} mode: "
             f"Storage version {_LOCAL_STORAGE_VERSION - 1} is too old"
         ),
     ):
-        open_storage(tmp_path, mode="r")
+        open_storage(tmp_path, mode=mode)
 
 
 def test_that_open_storage_in_write_mode_with_newer_version_throws_exception(tmp_path):

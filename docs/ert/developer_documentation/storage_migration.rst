@@ -10,6 +10,8 @@ We guarantee that old storages can be migrated to work with newer ERT versions (
 Migration Process
 -----------------
 
+``open_storage`` requires up-to-date storage, even in write mode.
+
 For example, if the local storage version is 6, but ERT is already at version 8, the migration will occur as follows:
 
 **Migration Steps**:
