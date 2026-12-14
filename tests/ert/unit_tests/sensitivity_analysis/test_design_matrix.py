@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from pathlib import Path
 
 import numpy as np
 import polars as pl
@@ -624,7 +625,7 @@ def test_that_whitespace_param_names_from_default_sheet_raises_config_error(
         match=r"parameter names with whitespace: 'b c'",
     ):
         DesignMatrix.from_config(
-            DesignMatrixConfig(design_path, "DesignSheet", "DefaultSheet")
+            DesignMatrixConfig(Path(design_path), "DesignSheet", "DefaultSheet")
         )
 
 
