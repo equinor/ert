@@ -218,7 +218,7 @@ def _generate_parameter_files(
             else:
                 data[key_without_group] = value
 
-        file_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        file_path.write_text(json.dumps(data), encoding="utf-8")
 
         _check_end_event(end_event)
 
@@ -368,7 +368,7 @@ def _create_one_runpath(
         itr=ensemble.iteration,
     )
     (runpath / "jobs.json").write_text(
-        json.dumps(forward_model_output, indent=2, ensure_ascii=False),
+        json.dumps(forward_model_output, ensure_ascii=False),
         encoding="utf-8",
     )
     timings["jobs_to_json"] = time.perf_counter() - start_time
@@ -377,7 +377,7 @@ def _create_one_runpath(
     start_time = time.perf_counter()
     data = _manifest_to_json(ensemble, run_arg.iens, run_arg.itr)
     (runpath / "manifest.json").write_text(
-        json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"
+        json.dumps(data, ensure_ascii=False), encoding="utf-8"
     )
     timings["manifest_to_json"] = time.perf_counter() - start_time
     # Let upstream code know which runpath we just created

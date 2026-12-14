@@ -411,9 +411,7 @@ class Scheduler:
         try:
             data = json.loads(jobs_path.read_bytes())
             data.update(asdict(jobs))
-            jobs_path.write_text(
-                json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"
-            )
+            jobs_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         except OSError as err:
             error_msg = f"Could not update jobs.json: {err}"
             self._jobs[iens].unschedule(error_msg)

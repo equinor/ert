@@ -231,6 +231,6 @@ class File(Reporter):
 
     def _dump_status_json(self) -> None:
         Path(STATUS_json).write_text(
-            json.dumps(self.status_dict, indent=2, ensure_ascii=False),
+            json.dumps(self.status_dict, ensure_ascii=False),
             encoding="utf-8",
         )
