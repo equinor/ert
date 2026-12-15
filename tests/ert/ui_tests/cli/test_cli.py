@@ -248,17 +248,26 @@ def test_that_sigint_to_cli_process_group_cancels_the_forward_model(tmp_path: Pa
             wait_procs(killed, timeout=10)
 
 
-@pytest.mark.usefixtures("copy_snake_oil_field")
-def test_field_init_file_not_readable():
-    config_file_name = "snake_oil_field.ert"
-    field_file_rel_path = "fields/permx0.grdecl"
-    Path(field_file_rel_path).chmod(0o000)
+@pytest.mark.usefixtures("use_tmpdir")
+def test_that_unreadable_field_init_file_gives_permission_error():
+    xtgeo.create_box_grid(dimension=(2, 2, 2)).to_file("CASE.EGRID", "egrid")
+    Path("permx0.grdecl").write_text(
+        "PERMX\n" + " ".join(["1.0"] * 8) + " /\n", encoding="utf-8"
+    )
+    Path("permx0.grdecl").chmod(0o000)
+    Path("config.ert").write_text(
+        dedent(
+            """\
+            NUM_REALIZATIONS 1
+            GRID CASE.EGRID
+            FIELD PERMX PARAMETER permx.grdecl INIT_FILES:permx<IENS>.grdecl
+            """
+        ),
+        encoding="utf-8",
+    )
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", category=ConfigWarning)
-        # Config contains a SUMMARY key but no forward model known..
-        with pytest.raises(ErtCliError, match="Permission denied:"):
-            run_cli(TEST_RUN_MODE, "--disable-monitoring", config_file_name)
+    with pytest.raises(ErtCliError, match="Permission denied:"):
+        run_cli(TEST_RUN_MODE, "--disable-monitoring", "config.ert")
 
 
 def test_that_non_existent_forward_init_surface_file_fails_gracefully(
