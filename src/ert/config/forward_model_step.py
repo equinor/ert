@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import inspect
 import logging
+import sys
 from typing import (
     TYPE_CHECKING,
     Annotated,
@@ -105,12 +105,13 @@ def _get_source_package() -> str:
     Finds the documentation() call (stack[2]) under the forward model step class
     and return its parent module
     """
-    stack = inspect.stack()
-    if len(stack) > 2:
-        caller_frame = stack[2]
-        caller_module = inspect.getmodule(caller_frame.frame)
-        if caller_module:
-            return caller_module.__name__.split(".")[0]
+    try:
+        caller_frame = sys._getframe(2)
+    except ValueError:
+        return "not found"
+    module_name = caller_frame.f_globals.get("__name__")
+    if module_name:
+        return module_name.split(".")[0]
     return "not found"
 
 
