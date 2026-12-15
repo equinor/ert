@@ -148,23 +148,21 @@ def source_dir() -> Path:
 SOURCE_DIR: Path = source_dir()
 
 
-def wait_until(func, interval=0.5, timeout=30):
+def wait_until(func, interval=0.05, timeout=30):
     """Waits until func returns True.
 
-    Repeatedly calls 'func' until it returns true.
-    Waits 'interval' seconds before each invocation. If 'timeout' is
-    reached, will raise the AssertionError.
+    Repeatedly calls 'func' until it returns true, waiting 'interval'
+    seconds between invocations. If 'timeout' is reached, will raise
+    the AssertionError.
     """
-    t = 0
-    while t < timeout:
+    deadline = time.monotonic() + timeout
+    while not func():
+        if time.monotonic() >= deadline:
+            raise AssertionError(
+                "Timeout reached in wait_until "
+                f"(function {func.__name__}, timeout {timeout:g})."
+            )
         time.sleep(interval)
-        if func():
-            return
-        t += interval
-    raise AssertionError(
-        "Timeout reached in wait_until "
-        f"(function {func.__name__}, timeout {timeout:g})."
-    )
 
 
 class MockZMQServer:
