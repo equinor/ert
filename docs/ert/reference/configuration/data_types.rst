@@ -50,11 +50,9 @@ with updated parameters in the same distribution family as the Prior.
 Reproducibility
 ^^^^^^^^^^^^^^^
 
-When ERT samples values there is a seed for each parameter. This means that
-if ERT is started with a fixed :ref:`RANDOM_SEED <random_seed>` each prior
-that is sampled will be identical. When running without a random seed ERT
-will output which random seed was used, so it is possible to reproduce results
-as long as that is kept.
+ERT uses a separate seed for each parameter. To reproduce prior values,
+use the same :ref:`RANDOM_SEED <random_seed>` and prior distributions.
+If you omit the seed, ERT reports the one it used.
 
 This section only applies if a fixed seed is used:
   * If the ensemble size is increased from N -> N+1 the N first realizations will be identical to before
@@ -122,11 +120,9 @@ Histogram from values sampled from a lognormal variable specified with log-mean 
 TRUNCATED_NORMAL: Truncated Normal Distribution
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The ``TRUNCATED_NORMAL`` keyword is utilized to assign a truncated normal distribution to a variable.
-This distribution works as follows:
-
-   1. Draw a random variable :math:`X \sim N(\mu,\sigma)`.
-   2. Clamp :math:`X` to the interval [min, max].
+``TRUNCATED_NORMAL`` samples from a normal distribution restricted to the
+specified range. Unlike ``CLAMPED_NORMAL``, it does not concentrate values
+at the limits.
 
 Syntax
 ~~~~~~
@@ -136,18 +132,54 @@ Syntax
 
 Parameters
 ~~~~~~~~~~
-- **<mean>**: The mean of the normal distribution prior to truncation.
-- **<standard_deviation>**: The standard deviation of the distribution before truncation.
+- **<mean>**: The mean before truncation.
+- **<standard_deviation>**: The standard deviation before truncation. Must be positive.
 - **<min>**: The lower truncation limit.
 - **<max>**: The upper truncation limit.
+
+All four inputs must be finite, and the minimum must be less than the maximum.
 
 Example
 ~~~~~~~
 ::
 
-   VAR TRUNCATED_NORMAL 2 0.7 0 4
+   VAR TRUNCATED_NORMAL 0 1 -1 1
 
-.. image:: fig/truncated_ok.png
+.. image:: fig/truncated_normal.png
+
+Notes
+~~~~~
+Earlier versions of ERT clamped values to the nearest limit. To reproduce
+those priors in a new experiment, use ``CLAMPED_NORMAL`` with the original
+``RANDOM_SEED``. Keeping ``TRUNCATED_NORMAL`` with the same seed can give
+different values even if none of the original values reached a limit.
+
+Reopening a stored ensemble does not change its parameter values. ES-MDA
+restarts and manual updates use the distributions stored with the ensemble.
+
+CLAMPED_NORMAL: Clamped Normal Distribution
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``CLAMPED_NORMAL`` takes the same parameters as ``TRUNCATED_NORMAL``.
+It draws from a normal distribution and moves only values outside the
+range to the nearest limit.
+
+Syntax
+~~~~~~
+::
+
+   VAR CLAMPED_NORMAL <mean> <standard_deviation> <min> <max>
+
+Example
+~~~~~~~
+::
+
+   VAR CLAMPED_NORMAL 0 1 -1 1
+
+In this example, about 16% of the prior values are exactly -1 and another
+16% are exactly 1.
+
+.. image:: fig/clamped_normal.png
 
 UNIFORM: Uniform Distribution
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
