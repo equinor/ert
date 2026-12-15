@@ -72,7 +72,7 @@ class RunWorkflowPanel(UtilityActionPanel):
 
     @override
     def create_task(self) -> UtilityTask:
-        logger.info("Gui utility: Run workflow was used")
+        logger.info("GUI utility: Run workflow was used")
         workflow_name = self.getCurrentWorkflowName()
         ensemble = self.source_ensemble_selector.selected_ensemble
         runner = WorkflowRunner(
