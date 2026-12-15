@@ -1,0 +1,62 @@
+name: Test fmu-dataio
+
+on:
+ push:
+   branches:
+     - main
+     - 'version-**'
+ workflow_call:
+ workflow_dispatch:
+
+
+permissions:
+   contents: read
+
+env:
+  UV_FROZEN: true
+  OMP_NUM_THREADS: 1
+
+jobs:
+  test-fmu-dataio:
+    name: Test fmu-dataio
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.14']
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
+        filter: tree:0
+
+    - uses: ./.github/actions/install_dependencies_qt
+      with:
+        os: ubuntu-latest
+
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ matrix.python-version }}
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      with:
+        enable-cache: true
+        prune-cache: false
+        python-version: ${{ matrix.python-version }}
+
+    - name: Install ert
+      run: |
+        uv sync
+
+    - name: Get fmu-dataio
+      run: |
+        git clone https://github.com/equinor/fmu-dataio.git
+
+    - name: Test fmu-dataio
+      run: |
+        pushd fmu-dataio
+        VIRTUAL_ENV=../.venv uv pip install ".[dev]"
+        UV_PROJECT_ENVIRONMENT=../.venv uv run --no-sync pytest -n logical tests/test_ert_integration tests/test_units/test_workflows
