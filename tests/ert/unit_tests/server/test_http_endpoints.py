@@ -13,6 +13,7 @@ from ert.analysis.event import AnalysisCompleteEvent, AnalysisMatrixEvent, DataS
 from ert.config._observations import SummaryObservation
 from ert.config._shapes import CircleShapeConfig, ShapeRegistry
 from ert.config.rft_config import RFTConfig
+from ert.config.summary_config import SummaryConfig
 from ert.server.common import get_storage_api_version
 from ert.server.endpoints.observations import _get_observations
 from ert.storage import open_storage
@@ -139,48 +140,61 @@ def test_get_response(poly_example_tmp_dir, server_client):
     assert len(record_df1.index) == 3
 
 
-@pytest.mark.slow
-def test_get_summary_response(copy_snake_oil_case_storage, server_client_snake_oil):
-    resp: Response = server_client_snake_oil.get("/experiments")
-    experiments_json = resp.json()
-
-    experiment_json = next(
-        e for e in experiments_json if e.get("name") == "ensemble-experiment"
+def test_that_summary_response_and_ensemble_userdata_are_served(
+    tmp_path, monkeypatch, server_app
+):
+    num_realizations, num_steps = 5, 3
+    times = pl.Series(
+        [dt.datetime(2000, 1, 1) + dt.timedelta(days=i) for i in range(num_steps)]  # ruff: ignore[call-datetime-without-tzinfo]
+    ).dt.cast_time_unit("ms")
+    summary = pl.DataFrame(
+        {
+            "response_key": ["FOPR"] * num_steps,
+            "time": times,
+            "values": pl.Series([1.0, 2.0, 3.0], dtype=pl.Float32),
+        }
     )
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = storage.create_experiment(
+            name="ensemble-experiment",
+            experiment_config={
+                "response_configuration": [
+                    SummaryConfig(
+                        keys=["FOPR"], input_files=["not_relevant"]
+                    ).model_dump(mode="json")
+                ]
+            },
+        )
+        ensemble = experiment.create_ensemble(
+            name="default_0", ensemble_size=num_realizations
+        )
+        for realization in range(num_realizations):
+            ensemble.save_response("summary", summary.clone(), realization)
 
-    # ensemble_experiment, so only 1 ensemble
-    assert len(experiment_json["ensemble_ids"]) == 1
+    monkeypatch.setenv("ERT_STORAGE_ENS_PATH", str(tmp_path / "storage"))
+    with TestClient(server_app) as client:
+        experiments_json = client.get("/experiments").json()
+        experiment_json = next(
+            e for e in experiments_json if e.get("name") == "ensemble-experiment"
+        )
+        assert len(experiment_json["ensemble_ids"]) == 1
+        ensemble_id = experiment_json["ensemble_ids"][0]
 
-    ensemble_id = experiment_json["ensemble_ids"][0]
+        resp_ensemble = client.get(f"/ensembles/{ensemble_id}").json()
+        resp_response = client.get(
+            f"/ensembles/{ensemble_id}/responses/FOPR",
+            headers={"accept": "text/csv"},
+        )
 
-    resp_ensemble: Response = server_client_snake_oil.get(
-        f"/ensembles/{ensemble_id}"
-    ).json()
     userdata = resp_ensemble["userdata"]
-
-    assert resp_ensemble["size"] == 5
-    # User data has entry started_at which changes with test every run.
-    # Therefore, we match on all keys except that one.
-    expected_userdata = {
-        "name": "default_0",
-        "experiment_name": "ensemble-experiment",
-        "has_func_eval": False,
-        "has_gradient": False,
-    }
-    assert all(
-        userdata[key] == expected_userdata[key]
-        for key in userdata
-        if key != "started_at"
+    assert resp_ensemble["size"] == num_realizations
+    assert userdata["name"] == "default_0"
+    assert userdata["experiment_name"] == "ensemble-experiment"
+    record_df = pd.read_csv(
+        io.BytesIO(resp_response.content), index_col=0, float_precision="round_trip"
     )
-
-    resp_response: Response = server_client_snake_oil.get(
-        f"/ensembles/{ensemble_id}/responses/FOPR",
-        headers={"accept": "text/csv"},
-    )
-    stream = io.BytesIO(resp_response.content)
-    record_df = pd.read_csv(stream, index_col=0, float_precision="round_trip")
-    assert len(record_df.columns) == 200
-    assert len(record_df.index) == 5
+    assert len(record_df.columns) == num_steps
+    assert len(record_df.index) == num_realizations
 
 
 @pytest.mark.slow

@@ -61,14 +61,6 @@ def server_client(monkeypatch):
 
 
 @pytest.fixture
-def server_client_snake_oil(monkeypatch):
-    with server_app_(monkeypatch) as server_app_instance:
-        monkeypatch.setenv("ERT_STORAGE_ENS_PATH", "storage/snake_oil/ensemble")
-        with TestClient(server_app_instance) as client:
-            yield client
-
-
-@pytest.fixture
 def env(monkeypatch):
     monkeypatch.setenv("ERT_STORAGE_NO_TOKEN", "yup")
 
