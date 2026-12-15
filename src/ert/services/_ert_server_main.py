@@ -23,9 +23,8 @@ import uvicorn
 import yaml
 from cryptography import x509
 from cryptography.hazmat._oid import NameOID
-from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.asymmetric import ec
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from uvicorn.supervisors import ChangeReload
 
@@ -118,9 +117,7 @@ def _generate_certificate(cert_folder: Path) -> tuple[Path, Path, bytes]:
         * Password used for encrypting the key
     """
     # Generate private key
-    key = rsa.generate_private_key(
-        public_exponent=65537, key_size=4096, backend=default_backend()
-    )
+    key = ec.generate_private_key(ec.SECP384R1())
 
     # Generate the certificate and sign it with the private key
     subject = issuer = x509.Name(
@@ -150,7 +147,7 @@ def _generate_certificate(cert_folder: Path) -> tuple[Path, Path, bytes]:
             ),
             critical=False,
         )
-        .sign(key, hashes.SHA256(), default_backend())
+        .sign(key, hashes.SHA256())
     )
 
     # Write certificate and key to disk
