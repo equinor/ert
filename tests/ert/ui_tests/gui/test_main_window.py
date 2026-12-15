@@ -414,7 +414,7 @@ def test_that_es_mda_is_disabled_when_weights_are_invalid(qtbot):
         assert run_sim_button.isEnabled()
 
 
-@pytest.mark.usefixtures("copy_snake_oil_field")
+@pytest.mark.usefixtures("use_tmpdir")
 def test_that_ert_changes_to_config_directory(qtbot, monkeypatch):
     """
     This is a regression test that verifies that ert changes directories
@@ -424,20 +424,26 @@ def test_that_ert_changes_to_config_directory(qtbot, monkeypatch):
     """
     rng = np.random.default_rng()
 
-    Path("./surface").mkdir()
+    Path("test_data/surface").mkdir(parents=True)
     nx = 5
     ny = 10
     surf = RegularSurface(
         ncol=nx, nrow=ny, xinc=1.0, yinc=1.0, values=rng.standard_normal(size=(nx, ny))
     )
-    surf.to_file("surface/surf_init_0.irap", fformat="irap_binary")
+    surf.to_file("test_data/surface/surf_init_0.irap", fformat="irap_binary")
+    Path("test_data/surface_case.ert").write_text(
+        "NUM_REALIZATIONS 1\n"
+        "SURFACE TOP INIT_FILES:surface/surf_init_<IENS>.irap "
+        "OUTPUT_FILE:surface/surf_updated.irap "
+        "BASE_SURFACE:surface/surf_init_0.irap FORWARD_INIT:False\n",
+        encoding="utf-8",
+    )
 
     args = Mock()
-    monkeypatch.chdir("..")
-    args.config = "test_data/snake_oil_surface.ert"
+    args.config = "test_data/surface_case.ert"
     with add_gui_log_handler() as log_handler:
         gui, *_ = ert.gui.main._start_initial_gui_window(args, log_handler)
-        assert gui.windowTitle().startswith("ERT - snake_oil_surface.ert")
+        assert gui.windowTitle().startswith("ERT - surface_case.ert")
 
 
 @pytest.mark.skip_mac_ci
