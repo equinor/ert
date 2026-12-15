@@ -288,19 +288,15 @@ def test_that_non_existent_forward_init_surface_file_fails_gracefully(
         run_cli(TEST_RUN_MODE, "--disable-monitoring", str(config_file))
 
 
-@pytest.mark.usefixtures("copy_snake_oil_field")
-def test_that_unopenable_observation_config_fails_gracefully():
-    config_file_name = "snake_oil_field.ert"
-    content_lines = Path(config_file_name).read_text(encoding="utf-8").splitlines()
-    index_line_with_observation_config = next(
-        index
-        for index, line in enumerate(content_lines)
-        if line.startswith("OBS_CONFIG")
+@pytest.mark.usefixtures("use_tmpdir")
+def test_that_unreadable_observation_config_gives_config_validation_error():
+    config_file_name = "config.ert"
+    observation_config_abs_path = Path.cwd() / "observations.txt"
+    Path(config_file_name).write_text(
+        "NUM_REALIZATIONS 1\nOBS_CONFIG observations.txt\n", encoding="utf-8"
     )
-    line_with_observation_config = content_lines[index_line_with_observation_config]
-    observation_config_rel_path = line_with_observation_config.split(" ")[1]
-    observation_config_abs_path = Path.cwd() / observation_config_rel_path
-    Path(observation_config_abs_path).chmod(0o000)
+    observation_config_abs_path.write_text("", encoding="utf-8")
+    observation_config_abs_path.chmod(0o000)
 
     with pytest.raises(
         ConfigValidationError,
