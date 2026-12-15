@@ -1,4 +1,3 @@
-import gc
 import unittest
 from datetime import date, datetime
 from pathlib import Path
@@ -269,7 +268,6 @@ def api_and_storage(monkeypatch, tmp_path):
     if common._storage is not None:
         common._storage.close()
     common._storage = None
-    gc.collect()
 
 
 @pytest.mark.slow

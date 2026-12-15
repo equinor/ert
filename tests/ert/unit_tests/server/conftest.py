@@ -1,5 +1,4 @@
 import contextlib
-import gc
 import shutil
 from argparse import ArgumentParser
 
@@ -69,7 +68,6 @@ def reset_server():
     if common._storage is not None:
         common._storage.close()
     common._storage = None
-    gc.collect()
 
 
 @contextlib.contextmanager
