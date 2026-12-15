@@ -691,7 +691,6 @@ def test_that_summary_log_reports_usage_of_design_features(tmp_path, caplog):
     config.sensitivities = {
         "seed": {
             "senstype": "seed",
-            "seedname": "RMS_SEED",
             "parameters": {"B": ["const", 1]},
             "dependencies": {},
         },

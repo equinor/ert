@@ -55,7 +55,6 @@ class DesignInput:
                 sensdict["senstype"] = sens_type
 
             elif sens_type == "seed":
-                sensdict["seedname"] = "RMS_SEED"
                 sensdict["senstype"] = sens_type
                 if _has_value(group["param_name"].iloc[0]):
                     sensdict["parameters"] = _read_constants(group)

@@ -348,7 +348,6 @@ class DesignMatrix:
                     sensitivity = SeedSensitivity(key, verbosity=self.verbosity)
                     sensitivity.generate(
                         size=size,
-                        seedname=sens["seedname"],
                         seedvalues=self.seedvalues,
                         parameters=sens["parameters"],
                     )
@@ -749,7 +748,6 @@ class SeedSensitivity(Sensitivity):
     def generate(
         self,
         size: int,
-        seedname: str,
         seedvalues: Sequence[int] | None,
         parameters: dict[str, Any] | None,
     ) -> None:
@@ -757,7 +755,6 @@ class SeedSensitivity(Sensitivity):
 
         Args:
             size (int): number of rows to generate
-            seedname (str): name of seed parameter to add
             seedvalues (list): list of integer seedvalues
             parameters (dict): parameter names and
                 distributions or values.
@@ -770,7 +767,7 @@ class SeedSensitivity(Sensitivity):
             raise FmudesignError(msg)
 
         self.sensvalues = pd.DataFrame(index=range(size))
-        self.sensvalues[seedname] = seedvalues[0:size]
+        self.sensvalues["RMS_SEED"] = seedvalues[0:size]
 
         if parameters is not None:
             for key in parameters:
