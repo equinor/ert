@@ -131,7 +131,7 @@ class ReadResponsesFromRunpathPanel(UtilityActionPanel):
 
     @override
     def create_task(self) -> UtilityTask:
-        logger.info("Gui utility: Read responses from runpath was used")
+        logger.info("GUI utility: Read responses from runpath was used")
         ensemble = self._ensemble_selector.selected_ensemble
         assert ensemble is not None
         ensemble_id = ensemble.id
