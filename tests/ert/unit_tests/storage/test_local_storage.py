@@ -1298,21 +1298,20 @@ def test_set_failure_will_not_recreate_ensemble_directory(storage):
     assert not dummy_ensemble._path.exists()
 
 
-@pytest.mark.slow
-def test_that_permission_error_is_logged_in_load_ensembles(snake_oil_storage, caplog):
-    ensemble = snake_oil_storage.get_experiment_by_name(
-        "ensemble-experiment"
-    ).get_ensemble_by_name("default_0")
+def test_that_permission_error_is_logged_in_load_ensembles(
+    storage, new_ensemble, caplog
+):
+    ensemble = new_ensemble
     Path(ensemble._path).chmod(0o000)  # no permissions
-    snake_oil_storage._ensembles.clear()
+    storage._ensembles.clear()
     try:
         with caplog.at_level(logging.ERROR), pytest.raises(PermissionError):
-            snake_oil_storage._load_ensembles()
+            storage._load_ensembles()
         assert (
             f"Permission error when loading ensemble from path: {ensemble._path}."
             in caplog.records[0].message
         )
-        assert len(snake_oil_storage._ensembles) == 0
+        assert len(storage._ensembles) == 0
     finally:
         Path(ensemble._path).chmod(0o755)  # restore permissions
 
