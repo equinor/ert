@@ -1,7 +1,6 @@
 import logging
 import signal
 import threading
-import time
 from pathlib import Path
 from textwrap import dedent
 from unittest.mock import MagicMock
@@ -18,6 +17,7 @@ from ert.services.ert_server_controller import (
     poll_until_status_events_drained,
 )
 from ert.services.shared_client import Client, ErtClientConnectionInfo, SharedClient
+from tests.ert.utils import wait_until
 
 
 class _DummyService(ErtServerController):
@@ -199,9 +199,8 @@ def test_json_deleted(server):
     subprocess is finished running.
     """
     server.fetch_connection_info()  # wait for it to start
-    time.sleep(2)  # ensure subprocess is done before calling shutdown()
 
-    assert not Path(_ERT_SERVER_CONNECTION_INFO_FILE).exists()
+    wait_until(lambda: not Path(_ERT_SERVER_CONNECTION_INFO_FILE).exists(), timeout=10)
 
 
 @pytest.mark.script(

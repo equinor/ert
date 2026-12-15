@@ -73,7 +73,6 @@ def test_delegate_drawing_count(small_snapshot, qtbot):
         widget._real_view.setItemDelegate(mock_delegate)
 
         widget.show()
-        qtbot.wait(1000)
         qtbot.waitUntil(
             lambda: mock_delegate._max_id == len(small_snapshot.reals) - 1,
             timeout=30000,
