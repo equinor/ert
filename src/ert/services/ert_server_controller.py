@@ -128,6 +128,7 @@ class _Proc(threading.Thread):
         super().__init__()
 
         self._shutdown = threading.Event()
+        self._connection_info_received = threading.Event()
 
         self._exec_args = exec_args
         self._timeout = timeout
@@ -154,6 +155,7 @@ class _Proc(threading.Thread):
 
     def run(self) -> None:
         comm = self._read_connection_info_from_process(self._childproc)
+        self._connection_info_received.set()
 
         if comm is None:
             self._propagate_connection_info_from_childproc(TimeoutError())
@@ -192,6 +194,8 @@ class _Proc(threading.Thread):
     def shutdown(self) -> int:
         """Shutdown the server."""
         self._shutdown.set()
+        if not self._connection_info_received.is_set():
+            self._childproc.terminate()
         self.join()
 
         return self._childproc.returncode

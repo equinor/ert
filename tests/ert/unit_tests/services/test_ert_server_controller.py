@@ -101,6 +101,15 @@ def test_info_slow(server):
     assert server.fetch_connection_info() == {"authtoken": "test123", "urls": ["url"]}
 
 
+@pytest.mark.script("time.sleep(10)")
+def test_that_shutdown_terminates_a_server_that_has_not_reported_connection_info(
+    server,
+):
+    start = time.monotonic()
+    assert server.shutdown() == -signal.SIGTERM
+    assert time.monotonic() - start < 1
+
+
 @pytest.mark.script(
     """\
 os.write(fd, b"This isn't valid json (I hope)")
