@@ -1316,13 +1316,12 @@ def test_that_permission_error_is_logged_in_load_ensembles(
         Path(ensemble._path).chmod(0o755)  # restore permissions
 
 
-@pytest.mark.slow
-def test_that_permission_error_is_logged_in_load_index(snake_oil_storage, caplog):
-    index_path = snake_oil_storage.path / "index.json"
+def test_that_permission_error_is_logged_in_load_index(storage, caplog):
+    index_path = storage.path / "index.json"
     index_path.chmod(0o000)  # no permissions
     try:
         with caplog.at_level(logging.ERROR), pytest.raises(PermissionError):
-            snake_oil_storage._load_index()
+            storage._load_index()
         assert (
             f"Permission error when loading index from path: {index_path}."
             in caplog.records[0].message
