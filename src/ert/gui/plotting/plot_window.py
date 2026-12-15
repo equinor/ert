@@ -906,7 +906,10 @@ class PlotWindow(QMainWindow):
             and (key_def.observations or not widget._plotter.requires_observations)
             and not is_everest_specific_widget
             and (
-                (is_observed_seismic and widget.name in {MISFITS, MAPS, CROSSPLOT})
+                (
+                    is_observed_seismic
+                    and widget.name in {ENSEMBLE, MISFITS, MAPS, CROSSPLOT}
+                )
                 or (not is_observed_seismic and widget.name not in {MAPS, CROSSPLOT})
             )
             and widget.name != WATERFALL
