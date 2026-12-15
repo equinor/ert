@@ -12,7 +12,6 @@ import ssl
 import string
 import sys
 import threading
-import time
 import warnings
 from argparse import ArgumentParser
 from base64 import b64encode
@@ -242,9 +241,8 @@ def terminate_on_parent_death(
         return os.getppid() == parent
 
     while check_parent_alive():
-        if stopped.is_set():
+        if stopped.wait(poll_interval):
             return
-        time.sleep(poll_interval)
 
     # Parent is no longer alive, terminate this process.
     os.kill(os.getpid(), signal.SIGTERM)
