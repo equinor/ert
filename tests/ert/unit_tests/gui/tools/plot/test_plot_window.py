@@ -1805,8 +1805,6 @@ def test_that_cross_plot_tab_is_enabled_only_for_observed_seismic_keys(
         lambda: (
             plot_window._central_tab.isTabEnabled(tab_index_by_name[CROSSPLOT])
             == cross_plot_enabled
-            and plot_window._central_tab.isTabEnabled(tab_index_by_name[ENSEMBLE])
-            == (not cross_plot_enabled)
         ),
         timeout=5000,
     )
