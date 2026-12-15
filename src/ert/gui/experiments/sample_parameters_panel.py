@@ -3,9 +3,6 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, override
 
-from PyQt6.QtCore import pyqtSlot as Slot
-from PyQt6.QtWidgets import QWidget
-
 from ert.gui.ertwidgets import StringBox, TextModel
 from ert.sample_prior import sample_prior
 from ert.storage import open_storage
@@ -74,9 +71,7 @@ class SampleParametersPanel(UtilityActionPanel):
         self._notifier = notifier
         self.setObjectName("Sample_parameters_panel")
 
-        self._experiment_name_field = create_experiment_name_field(
-            notifier.storage, _EXPERIMENT_NAME
-        )
+        self._experiment_name_field = create_experiment_name_field(_EXPERIMENT_NAME)
         self._ensemble_name_field = StringBox(
             TextModel(""), placeholder_text="ensemble"
         )
@@ -117,18 +112,6 @@ class SampleParametersPanel(UtilityActionPanel):
             field.getValidationSupport().validationChanged.connect(
                 self.experiment_configuration_changed
             )
-        notifier.ertChanged.connect(self._update_experiment_name_placeholder)
-
-    @override
-    @Slot(QWidget)
-    def experimentTypeChanged(self, w: QWidget) -> None:
-        if isinstance(w, SampleParametersPanel):
-            self._update_experiment_name_placeholder()
-
-    def _update_experiment_name_placeholder(self) -> None:
-        self._experiment_name_field.setPlaceholderText(
-            self._notifier.storage.get_unique_experiment_name(_EXPERIMENT_NAME)
-        )
 
     @override
     def isConfigurationValid(self) -> bool:
@@ -140,7 +123,7 @@ class SampleParametersPanel(UtilityActionPanel):
 
     @override
     def create_task(self) -> UtilityTask:
-        logger.info("Gui utility: Sample parameters was used")
+        logger.info("GUI utility: Sample parameters was used")
         config = self._config
         storage_path = self._notifier.storage.path
         experiment_name = self._experiment_name_field.get_text
