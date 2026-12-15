@@ -106,21 +106,14 @@ def test_that_unknown_keys_are_not_listed_as_summary_response_keys(storage):
 
 
 @pytest.mark.filterwarnings("ignore:.*Use load_responses.*:DeprecationWarning")
-@pytest.mark.filterwarnings("ignore:Config contains a SUMMARY key")
-def test_that_load_scalars_returns_empty_dataframe_when_no_scalars_exist(
-    snake_oil_case,
-):
-    with open_storage(snake_oil_case.ens_path, mode="w") as storage:
-        experiment = storage.create_experiment()
-        empty_case = experiment.create_ensemble(name="new_case", ensemble_size=25)
+def test_that_load_scalars_returns_empty_dataframe_when_no_scalars_exist(storage):
+    experiment = storage.create_experiment()
+    empty_case = experiment.create_ensemble(name="new_case", ensemble_size=25)
 
-        data = [
-            empty_case.load_scalars(),
-        ]
+    dataframe = empty_case.load_scalars()
 
-        for dataframe in data:
-            assert isinstance(dataframe, pl.DataFrame)
-            assert dataframe.is_empty()
+    assert isinstance(dataframe, pl.DataFrame)
+    assert dataframe.is_empty()
 
 
 def test_save_response_will_create_realization_directory(storage):
