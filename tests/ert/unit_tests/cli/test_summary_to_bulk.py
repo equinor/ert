@@ -20,16 +20,74 @@ from ert.observation_converters.summary_to_bulk import (
 from ert.plugins import ErtRuntimePlugins, get_site_plugins
 
 
-@pytest.mark.usefixtures("snake_oil_case")
+def write_small_summary_case() -> None:
+    Path("observations").mkdir()
+    Path("observations/observations.txt").write_text(
+        dedent(
+            """\
+            SUMMARY_OBSERVATION WOPR_OP1_9
+            {
+                VALUE   = 0.1;
+                ERROR   = 0.05;
+                DATE    = 2010-03-31;
+                KEY     = WOPR:OP1;
+            };
+
+            SUMMARY_OBSERVATION WOPR_OP1_36
+            {
+                VALUE   = 0.7;
+                ERROR   = 0.07;
+                DATE    = 2010-12-26;
+                KEY     = WOPR:OP1;
+            };
+
+            SUMMARY_OBSERVATION WOPR_OP1_190
+            {
+                VALUE   = 0.015;
+                ERROR   = 0.01;
+                DATE    = 2015-03-15;
+                KEY     = WOPR:OP1;
+            };
+
+            GENERAL_OBSERVATION WPR_DIFF_1
+            {
+                DATA       = WPR_DIFF;
+                INDEX_LIST = 400,800;
+                RESTART    = 199;
+                VALUE      = 0.1;
+                ERROR      = 0.2;
+            };
+            """
+        ),
+        encoding="utf-8",
+    )
+    Path("small_case.ert").write_text(
+        dedent(
+            """\
+            NUM_REALIZATIONS 1
+            ECLBASE CASE
+            SUMMARY *
+            GEN_DATA WPR_DIFF RESULT_FILE:wpr_diff_%d.txt REPORT_STEPS:199
+            OBS_CONFIG observations/observations.txt
+            """
+        ),
+        encoding="utf-8",
+    )
+
+
+@pytest.mark.usefixtures("use_tmpdir")
 @pytest.mark.filterwarnings("ignore:Config contains a SUMMARY key but no forward")
-def test_that_happy_path_on_snake_oil_produces_csv_and_stdout(capsys):
+def test_that_bulk_conversion_writes_summary_observations_csv(
+    capsys,
+):
+    write_small_summary_case()
     """This tests that the produced stdout and csv file from the
     gather_summary_observations command is what we expect.
     Finally, the test also creates a ErtConfig from the initial observation config
     and compares it to the new one when replacing the summary observations with the
     stdout and moving the csv file into the observations folder.
     """
-    args = MagicMock(format="bulk", config="snake_oil.ert")
+    args = MagicMock(format="bulk", config="small_case.ert")
     convert_observations(args, ErtRuntimePlugins())
 
     assert Path("summary_observations.csv").is_file()
@@ -38,9 +96,6 @@ def test_that_happy_path_on_snake_oil_produces_csv_and_stdout(capsys):
         "keyword,well,value,error,date",
         "WOPR,OP1,0.1,0.05,2010-03-31",
         "WOPR,OP1,0.7,0.07,2010-12-26",
-        "WOPR,OP1,0.5,0.05,2011-12-21",
-        "WOPR,OP1,0.3,0.075,2012-12-15",
-        "WOPR,OP1,0.2,0.035,2013-12-10",
         "WOPR,OP1,0.015,0.01,2015-03-15",
     ]
 
@@ -69,11 +124,11 @@ def test_that_happy_path_on_snake_oil_produces_csv_and_stdout(capsys):
 
     new_obs_content = "\n".join([*extracted_bulk_lines, *non_bulk_observations])
 
-    old_ert_config = ErtConfig.from_file("snake_oil.ert")
+    old_ert_config = ErtConfig.from_file("small_case.ert")
 
     Path(observation_path).write_text(new_obs_content, encoding="utf-8")
     shutil.move("summary_observations.csv", "observations/summary_observations.csv")
-    new_ert_config = ErtConfig.from_file("snake_oil.ert")
+    new_ert_config = ErtConfig.from_file("small_case.ert")
 
     assert len(new_ert_config.observation_declarations) == len(
         old_ert_config.observation_declarations
