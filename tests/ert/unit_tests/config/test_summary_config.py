@@ -197,37 +197,33 @@ def test_that_summary_observations_raises_error_given_unknown_localization_key(
         create_localization_summary_observation("LOCALIZATION {FOO = BAZ;};")
 
 
-@pytest.mark.usefixtures("copy_snake_oil_case")
+@pytest.mark.usefixtures("use_tmpdir")
 @pytest.mark.filterwarnings("ignore:Config contains a SUMMARY key but no forward model")
-def test_that_adding_one_localized_observation_to_snake_oil_case_can_be_internalized():
-    obs_content = Path("observations/observations.txt").read_text(encoding="utf-8")
-    obs_lines = obs_content.split("\n")
-    observation_index = obs_lines.index("SUMMARY_OBSERVATION WOPR_OP1_36")
-    localization_lines = [
-        "LOCALIZATION {",
-        "  EAST = 1;",
-        "  NORTH = 2;",
-        "  RADIUS = 3;",
-        " };",
-    ]
-    for i, line in enumerate(localization_lines):
-        obs_lines.insert(observation_index + 2 + i, line)
-    new_obs_content = "\n".join(obs_lines)
-    Path("observations/observations.txt").write_text(new_obs_content, encoding="utf-8")
-    ert_config = ErtConfig.from_file("snake_oil.ert")
-    summary = create_observation_dataframes(
-        ert_config.observation_declarations, ert_config.shape_registry
+def test_that_localization_on_one_summary_observation_does_not_localize_the_others():
+    summary = create_observations(
+        "NUM_REALIZATIONS 1\nECLBASE ECLIPSE_CASE\nOBS_CONFIG observations\n",
+        dedent(
+            """
+            SUMMARY_OBSERVATION WOPR_OP1_9
+            {
+                VALUE = 0.1; ERROR = 0.05; DATE = 2010-03-31; KEY = WOPR:OP1;
+            };
+            SUMMARY_OBSERVATION WOPR_OP1_36
+            {
+                VALUE = 0.7; ERROR = 0.07; DATE = 2010-12-26; KEY = WOPR:OP1;
+                LOCALIZATION { EAST = 1; NORTH = 2; RADIUS = 3; };
+            };
+            """
+        ),
     )["summary"]
-    assert summary["east"].dtype == pl.Float32
-    assert summary["north"].dtype == pl.Float32
-    assert summary["radius"].dtype == pl.Float32
 
-    localized_entry = summary.filter(
-        pl.col("observation_key").str.contains("WOPR_OP1_36")
-    )
+    localized_entry = summary.filter(pl.col("observation_key") == "WOPR_OP1_36")
     assert localized_entry["east"].to_list() == [1]
     assert localized_entry["north"].to_list() == [2]
     assert localized_entry["radius"].to_list() == [3]
+    other_entry = summary.filter(pl.col("observation_key") == "WOPR_OP1_9")
+    assert other_entry["east"].to_list() == [None]
+    assert other_entry["north"].to_list() == [None]
 
 
 @pytest.mark.filterwarnings("ignore:Config contains a SUMMARY key but no forward model")
