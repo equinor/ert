@@ -19,7 +19,16 @@ from ert.validation import rangestring_to_mask
 from .conftest import get_child, wait_for_child
 
 
-@pytest.mark.parametrize("mode", ["ES Update", "EnIF Update (Experimental)"])
+@pytest.mark.parametrize(
+    "mode",
+    [
+        "ES Update",
+        # With only five successful realizations, the EnIF posterior
+        # sample does not always have a lower generalized variance than
+        # the prior sample. The prior is resampled on each rerun.
+        pytest.param("EnIF Update (Experimental)", marks=pytest.mark.flaky(reruns=2)),
+    ],
+)
 def test_manual_analysis_workflow(ensemble_experiment_has_run, qtbot, mode):
     """This runs a full manual update workflow, first running ensemble experiment
     where some of the realizations fail, then doing an update before running an
