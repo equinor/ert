@@ -20,7 +20,7 @@ from ._panel_utils import (
     create_number_of_realizations_container,
     create_runpath_label,
 )
-from .experiment_config_panel import (
+from .utility_action import (
     UtilityAction,
     UtilityActionPanel,
     UtilityActionResult,

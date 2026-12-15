@@ -40,12 +40,7 @@ from .ensemble_experiment_panel import EnsembleExperimentPanel
 from .ensemble_information_filter_panel import EnsembleInformationFilterPanel
 from .ensemble_smoother_panel import EnsembleSmootherPanel
 from .evaluate_ensemble_panel import EvaluateEnsemblePanel
-from .experiment_config_panel import (
-    ExperimentConfigPanel,
-    UtilityAction,
-    UtilityActionPanel,
-    UtilityActionResult,
-)
+from .experiment_config_panel import ExperimentConfigPanel
 from .manual_update_panel import ManualUpdatePanel
 from .multiple_data_assimilation_panel import MultipleDataAssimilationPanel
 from .read_responses_from_runpath_panel import ReadResponsesFromRunpathPanel
@@ -53,6 +48,7 @@ from .run_dialog import RunDialog
 from .run_workflow_panel import RunWorkflowPanel
 from .sample_parameters_panel import SampleParametersPanel
 from .single_test_run_panel import SingleTestRunPanel
+from .utility_action import UtilityAction, UtilityActionPanel, UtilityActionResult
 from .utility_action_dialog import UtilityActionDialog
 
 if TYPE_CHECKING:

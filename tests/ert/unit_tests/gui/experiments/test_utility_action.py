@@ -9,13 +9,13 @@ import ert.gui
 from ert.gui.ertwidgets import Suggestor
 from ert.gui.ertwidgets.suggestor._suggestor_message import SuggestorMessage
 from ert.gui.experiments import ExperimentPanel
-from ert.gui.experiments.experiment_config_panel import (
-    UtilityActionResult,
-    UtilityTask,
-)
 from ert.gui.experiments.sample_parameters_panel import (
     SampleParameters,
     SampleParametersPanel,
+)
+from ert.gui.experiments.utility_action import (
+    UtilityActionResult,
+    UtilityTask,
 )
 from ert.gui.experiments.utility_action_dialog import UtilityActionDialog
 from tests.ert.ui_tests.gui.conftest import get_child

@@ -9,7 +9,7 @@ from ert.gui.ertwidgets import EnsembleSelector
 from ert.runpaths import Runpaths
 from ert.workflow_runner import WorkflowJobStatus, WorkflowRunner
 
-from .experiment_config_panel import (
+from .utility_action import (
     UtilityAction,
     UtilityActionPanel,
     UtilityActionResult,
