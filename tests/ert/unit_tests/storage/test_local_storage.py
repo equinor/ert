@@ -509,9 +509,9 @@ def test_ensemble_no_parameters(storage):
     )
 
 
-@pytest.mark.slow
-@pytest.mark.filterwarnings("ignore:Config contains a SUMMARY key but no forward")
-def test_get_unique_experiment_name(snake_oil_storage):
+def test_that_get_unique_experiment_name_increments_the_highest_numeric_suffix(
+    storage,
+):
     with patch(
         "ert.storage.local_storage.LocalStorage.experiments", new_callable=PropertyMock
     ) as experiments:
@@ -531,17 +531,12 @@ def test_get_unique_experiment_name(snake_oil_storage):
             k.name = v
         experiments.return_value = experiment_list
 
-        assert snake_oil_storage.get_unique_experiment_name("_d_e_") == "_d_e__0"
-        assert (
-            snake_oil_storage.get_unique_experiment_name("experiment") == "experiment_9"
-        )
-        assert (
-            snake_oil_storage.get_unique_experiment_name("___name__0___")
-            == "___name__0____0"
-        )
-        assert snake_oil_storage.get_unique_experiment_name("name") == "name"
-        assert snake_oil_storage.get_unique_experiment_name("__name__") == "__name__"
-        assert snake_oil_storage.get_unique_experiment_name("") == "default_0"
+        assert storage.get_unique_experiment_name("_d_e_") == "_d_e__0"
+        assert storage.get_unique_experiment_name("experiment") == "experiment_9"
+        assert storage.get_unique_experiment_name("___name__0___") == "___name__0____0"
+        assert storage.get_unique_experiment_name("name") == "name"
+        assert storage.get_unique_experiment_name("__name__") == "__name__"
+        assert storage.get_unique_experiment_name("") == "default_0"
 
 
 def test_get_unique_experiment_name_ignores_non_numeric_suffixes(tmp_path):
