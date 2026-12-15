@@ -103,6 +103,7 @@ dev = [
     "jsonpath_ng",
     "jupyter",
     "jupytext",
+    "memray>=1.21.0",
     "minires",
     "nbsphinx",
     "oil_reservoir_synthesizer",
