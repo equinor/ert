@@ -54,8 +54,7 @@ class SummaryConfig(SimulationResponseConfig):
                 "values": [pl.Series(row, dtype=pl.Float32) for row in data],
             }
         )
-        df = df.explode("values", "time", empty_as_null=False)
-        return df.sort(by=["time"])
+        return df.explode("values", "time", empty_as_null=False)
 
     @staticmethod
     def response_schema() -> dict[str, Any]:
