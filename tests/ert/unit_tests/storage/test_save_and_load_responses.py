@@ -100,14 +100,9 @@ def test_that_saved_summary_keys_are_listed_as_summary_response_keys(storage):
     assert "BPR:1,3,8" in ensemble.experiment.response_type_to_response_keys["summary"]
 
 
-@pytest.mark.slow
-def test_keyword_type_checks_missing_key(snake_oil_default_storage):
-    assert (
-        "nokey"
-        not in snake_oil_default_storage.experiment.response_type_to_response_keys[
-            "summary"
-        ]
-    )
+def test_that_unknown_keys_are_not_listed_as_summary_response_keys(storage):
+    ensemble = _ensemble_with_summary_keys(storage, ["BPR:1,3,8"])
+    assert "nokey" not in ensemble.experiment.response_type_to_response_keys["summary"]
 
 
 @pytest.mark.filterwarnings("ignore:.*Use load_responses.*:DeprecationWarning")
