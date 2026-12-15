@@ -313,8 +313,10 @@ def _preprocess_ensemble_data(
         PlotTools.show_no_data(axes, f"No {column} data available")
         return None
 
-    aggregated = ensemble_by_realization.group_by(["EAST", "NORTH"]).agg(
-        pl.col(column).mean()
+    aggregated = (
+        ensemble_by_realization.group_by(["EAST", "NORTH"])
+        .agg(pl.col(column).mean())
+        .sort(["EAST", "NORTH"])
     )
     if not _locations_can_be_triangulated(
         aggregated["EAST"].to_numpy(), aggregated["NORTH"].to_numpy()
