@@ -95,6 +95,14 @@ def test_render_invalid():
 
 
 @pytest.mark.usefixtures("use_tmpdir")
+def test_that_rendering_without_input_files_raises_undefined_error():
+    Path("template_file").write_text(well_drill_tmpl, encoding="utf-8")
+
+    with pytest.raises(jinja2.exceptions.UndefinedError):
+        render_template(None, "template_file", "wells.out")
+
+
+@pytest.mark.usefixtures("use_tmpdir")
 def test_render():
     wells = {f"PROD{idx}": 0.2 * idx for idx in range(1, 5)}
     wells.update(
@@ -123,6 +131,32 @@ def test_render():
         Path(wells_out).read_text(encoding="utf-8").splitlines()
         == expected_template_out
     )
+
+
+@pytest.mark.usefixtures("use_tmpdir")
+def test_that_render_template_creates_missing_output_directory():
+    Path("template").write_text("{{ well_drill.PROD1 }}", encoding="utf-8")
+    Path("well_drill.json").write_text(json.dumps({"PROD1": 0.2}), encoding="utf-8")
+    Path("parameters.json").write_text(json.dumps(default_parameters), encoding="utf-8")
+
+    output_file = "sub_folder/wells.out"
+    render_template("well_drill.json", "template", output_file)
+
+    assert Path(output_file).read_text(encoding="utf-8") == "0.2"
+
+
+@pytest.mark.usefixtures("use_tmpdir")
+def test_that_render_template_accepts_a_tuple_of_input_files():
+    Path("template").write_text(dual_input, encoding="utf-8")
+    north = {"PROD1": 0.2}
+    south = {"PROD1": 0.8}
+    Path("well_drill_north.json").write_text(json.dumps(north), encoding="utf-8")
+    Path("well_drill_south.json").write_text(json.dumps(south), encoding="utf-8")
+
+    input_files = ("well_drill_north.json", "well_drill_south.json")
+    render_template(input_files, "template", "out_file")
+
+    assert Path("out_file").read_text(encoding="utf-8") == "0.2 vs 0.8"
 
 
 @pytest.mark.usefixtures("use_tmpdir")
