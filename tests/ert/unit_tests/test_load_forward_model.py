@@ -74,26 +74,27 @@ def run_simulator(time_step_count, start_date) -> Summary:
     return summary
 
 
-@pytest.mark.slow
-@pytest.mark.usefixtures("copy_snake_oil_case_storage")
-def test_load_forward_model(snake_oil_default_storage):
-    """Checking that we are able to load from forward model"""
-    realisation_number = 0
+async def test_that_loading_from_runpath_marks_realization_as_having_responses(
+    setup_case,
+):
+    prior_ensemble = await setup_case(
+        """\
+        NUM_REALIZATIONS 2
+        GEN_DATA RESPONSE RESULT_FILE:response_%d.out REPORT_STEPS:0
+        """
+    )
+    runpath = Path("simulations/realization-0/iter-0/")
+    (runpath / "response_0.out").write_text("1\n2\n3", encoding="utf-8")
 
-    with open_storage("storage/snake_oil/ensemble", mode="w") as storage:
-        # 'load_from_forward_model' requires the ensemble to be writeable...
-        experiment = storage.get_experiment_by_name("ensemble-experiment")
-        default = experiment.get_ensemble_by_name("default_0")
+    loaded = load_parameters_and_responses_from_runpath(
+        str(runpath), prior_ensemble, [0]
+    )
 
-        loaded = load_parameters_and_responses_from_runpath(
-            "storage/snake_oil/runpath/realization-<IENS>/iter-<ITER>",
-            default,
-            [realisation_number],
-        )
-        assert loaded == 1
-        assert default.get_realization_mask_with_responses()[
-            realisation_number
-        ]  # Check that status is as expected
+    assert loaded == 1
+    assert prior_ensemble.get_realization_mask_with_responses().tolist() == [
+        True,
+        False,
+    ]
 
 
 @pytest.mark.usefixtures("use_tmpdir")
