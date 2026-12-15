@@ -335,7 +335,7 @@ class DesignMatrix:
 
             print(f" Generating sensitivity : {key}")
 
-            match sens["senstype"]:
+            match senstype := sens["senstype"]:
                 case "ref":
                     sensitivity = SingleRealisationReference(
                         key, verbosity=self.verbosity
@@ -345,10 +345,15 @@ class DesignMatrix:
                     sensitivity = BackgroundSensitivity(key, verbosity=self.verbosity)
                     sensitivity.generate(size=size)
                 case "seed":
+                    if self.seedvalues is None:
+                        msg = (
+                            "Seed values must be set when running sensitivity "
+                            f"type 'seed'. Got seed: {self.seedvalues}"
+                        )
+                        raise FmudesignError(msg)
                     sensitivity = SeedSensitivity(key, verbosity=self.verbosity)
                     sensitivity.generate(
                         size=size,
-                        seedvalues=self.seedvalues,
                         parameters=sens["parameters"],
                     )
                 case "scenario":
@@ -358,15 +363,15 @@ class DesignMatrix:
                         temp_case.generate(
                             size=size,
                             parameters=case,
-                            seedvalues=self.seedvalues,
                         )
+                        if self.seedvalues:
+                            temp_case.sensvalues["RMS_SEED"] = self.seedvalues[:size]
                         sensitivity.add_case(temp_case)
                 case "dist":
                     sensitivity = MonteCarloSensitivity(key, verbosity=self.verbosity)
                     sensitivity.generate(
                         size=size,
                         parameters=sens["parameters"],
-                        seedvalues=self.seedvalues,
                         corrdict=sens["correlations"],
                         rng=self.rng,
                         correlation_iterations=config.correlation_iterations,
@@ -379,10 +384,16 @@ class DesignMatrix:
                         size=size,
                         filename=sens["extern_file"],
                         parameters=sens["parameters"],
-                        seedvalues=self.seedvalues,
                     )
                 case unknown:
                     raise FmudesignError(f"Unknown sensitivity type: {unknown!r}")
+
+            if (
+                self.seedvalues
+                and "RMS_SEED" not in sensitivity.sensvalues
+                and senstype not in {"ref", "background"}
+            ):
+                sensitivity.sensvalues["RMS_SEED"] = self.seedvalues[:size]
 
             sensitivity.map_dependencies(sens.get("dependencies", {}))
             self._add_sensitivity(sensitivity)
@@ -630,7 +641,6 @@ class DesignMatrix:
         mc_background.generate(
             size=size,
             parameters=back_dict["parameters"],
-            seedvalues=None,
             corrdict=back_dict["correlations"],
             rng=self.rng,
             correlation_iterations=correlation_iterations,
@@ -734,11 +744,6 @@ class SeedSensitivity(Sensitivity):
     which all other sensitivities are compared to. All parameters will be at
     their default values. Only the RMS_SEED will be varying.
 
-    It contains a list of seeds to be repeated for each sensitivity
-    The parameter name is hardcoded to RMS_SEED
-    It will be assigned the sensname 'p10_p90' which will be written to
-    the SENSCASE column in the output.
-
     Attributes:
         sensname (str): name of sensitivity
         sensvalues (pd.DataFrame):  design values for the sensitivity
@@ -748,26 +753,16 @@ class SeedSensitivity(Sensitivity):
     def generate(
         self,
         size: int,
-        seedvalues: Sequence[int] | None,
         parameters: dict[str, Any] | None,
     ) -> None:
         """Generates parameter values for a seed sensitivity
 
         Args:
             size (int): number of rows to generate
-            seedvalues (list): list of integer seedvalues
             parameters (dict): parameter names and
                 distributions or values.
         """
-        if seedvalues is None:
-            msg = (
-                "Seed values must be set when running sensitivity type 'seed'. "
-                f"Got seed: {seedvalues}"
-            )
-            raise FmudesignError(msg)
-
         self.sensvalues = pd.DataFrame(index=range(size))
-        self.sensvalues["RMS_SEED"] = seedvalues[0:size]
 
         if parameters is not None:
             for key in parameters:
@@ -899,7 +894,6 @@ class ScenarioSensitivityCase(Sensitivity):
         self,
         size: int,
         parameters: dict[str, Any],
-        seedvalues: Sequence[int] | None,
     ) -> None:
         """Generate sensvalues for the ScenarioSensitivityCase
 
@@ -907,7 +901,6 @@ class ScenarioSensitivityCase(Sensitivity):
             size (int): number of rows to generate
             parameters (dict):
                 dictionary with parameter names and values
-            seedvalues (list): list of integer seed values or None
         """
 
         self.sensvalues = pd.DataFrame(
@@ -916,9 +909,6 @@ class ScenarioSensitivityCase(Sensitivity):
         for key, value in parameters.items():
             self.sensvalues[key] = value
         self.sensvalues["SENSCASE"] = self.sensname
-
-        if seedvalues:
-            self.sensvalues["RMS_SEED"] = seedvalues[:size]
 
 
 class MonteCarloSensitivity(Sensitivity):
@@ -941,7 +931,6 @@ class MonteCarloSensitivity(Sensitivity):
         *,
         size: int,
         parameters: dict[str, Any],
-        seedvalues: Sequence[int] | None,
         corrdict: dict[str, Any] | None,
         rng: np.random.Generator,
         correlation_iterations: int = 0,
@@ -953,7 +942,6 @@ class MonteCarloSensitivity(Sensitivity):
         Args:
             size (int): number of rows to generate
             parameters (dict): dictionary of parameters and distributions
-            seedvalues (list): list of integer seed values or None
             corrdict (dict): Configuration for correlated parameters. Contains:
                 - 'inputfile': Name of Excel file with correlation matrices
                 - 'sheetnames': List of sheet names, where each sheet contains a
@@ -1049,8 +1037,6 @@ class MonteCarloSensitivity(Sensitivity):
         if self.sensname != "background":
             self.sensvalues["SENSNAME"] = self.sensname
             self.sensvalues["SENSCASE"] = "p10_p90"
-            if "RMS_SEED" not in self.sensvalues and seedvalues:
-                self.sensvalues["RMS_SEED"] = seedvalues[:size]
 
         null_columns = self.sensvalues.isna().any(axis=0)
         if null_columns.any():
@@ -1317,7 +1303,6 @@ class ExternSensitivity(Sensitivity):
         size: int,
         filename: str,
         parameters: list[str],
-        seedvalues: Sequence[int] | None,
     ) -> None:
         """Reads parameter values for a monte carlo sensitivity
         from file
@@ -1326,7 +1311,6 @@ class ExternSensitivity(Sensitivity):
             size (int): number of samples to generate
             filename (str): file to read values from
             parameters (list): list with parameter names
-            seedvalues (list): list of integer seed values or None
         """
         try:
             _raise_if_duplicates(parameters)
@@ -1348,6 +1332,3 @@ class ExternSensitivity(Sensitivity):
 
         self.sensvalues["SENSNAME"] = self.sensname
         self.sensvalues["SENSCASE"] = "p10_p90"
-
-        if seedvalues:
-            self.sensvalues["RMS_SEED"] = seedvalues[:size]

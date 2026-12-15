@@ -856,7 +856,6 @@ def _sample_mc(
     sens.generate(
         size=size,
         parameters=params,
-        seedvalues=None,
         corrdict=corrdict,
         rng=np.random.default_rng(0),
         correlation_iterations=correlation_iterations,
@@ -916,7 +915,6 @@ def test_that_omitted_seed_strategy_uses_joint_sampling():
         sens.generate(
             size=8,
             parameters=params,
-            seedvalues=None,
             corrdict=None,
             rng=np.random.default_rng(7),
             correlation_iterations=0,
@@ -1451,5 +1449,4 @@ def test_that_extern_sensitivity_reports_duplicate_parameter_names_with_counts(
             size=1,
             filename="unused.csv",
             parameters=["PARAM1", "PARAM2", "PARAM1", "PARAM3", "PARAM3", "PARAM3"],
-            seedvalues=None,
         )
