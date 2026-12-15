@@ -82,14 +82,22 @@ def test_that_load_responses_throws_exception(tmp_path):
             ensemble.load_responses("I_DONT_EXIST", (1,))
 
 
-@pytest.mark.slow
-def test_keyword_type_checks(snake_oil_default_storage):
-    assert (
-        "BPR:1,3,8"
-        in snake_oil_default_storage.experiment.response_type_to_response_keys[
-            "summary"
-        ]
+def _ensemble_with_summary_keys(storage, keys):
+    experiment = storage.create_experiment(
+        experiment_config={
+            "response_configuration": [
+                SummaryConfig(
+                    keys=keys, input_files=["not_relevant"], has_finalized_keys=True
+                ).model_dump(mode="json")
+            ]
+        }
     )
+    return storage.create_ensemble(experiment, ensemble_size=1, name="prior")
+
+
+def test_that_saved_summary_keys_are_listed_as_summary_response_keys(storage):
+    ensemble = _ensemble_with_summary_keys(storage, ["BPR:1,3,8"])
+    assert "BPR:1,3,8" in ensemble.experiment.response_type_to_response_keys["summary"]
 
 
 @pytest.mark.slow
