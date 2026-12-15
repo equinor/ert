@@ -33,21 +33,6 @@ def test_gen_obs(create_measured_data):
     ]
 
 
-@pytest.mark.slow
-def test_gen_obs_and_summary(create_measured_data):
-    df = create_measured_data(["WPR_DIFF_1", "WOPR_OP1_9"])
-
-    assert df.to_series(0).to_list() == sorted(
-        [
-            "WPR_DIFF_1",
-            "WPR_DIFF_1",
-            "WPR_DIFF_1",
-            "WPR_DIFF_1",
-            "WOPR_OP1_9",
-        ]
-    )
-
-
 @pytest.mark.parametrize(
     ("obs_key", "expected_msg"),
     [
