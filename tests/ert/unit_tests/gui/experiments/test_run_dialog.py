@@ -771,15 +771,26 @@ def test_that_exception_in_run_model_is_displayed_in_a_suggestor_window_after_si
 
 
 @pytest.mark.slow
-def test_that_stdout_and_stderr_buttons_react_to_file_content(
-    snake_oil_case_storage: ErtConfig, qtbot: QtBot, start_run_dialog
+@pytest.mark.usefixtures("use_tmpdir")
+def test_that_stdout_and_stderr_buttons_are_enabled_only_for_non_empty_files(
+    qtbot: QtBot, start_run_dialog
 ):
-    snake_oil_case = snake_oil_case_storage
+    Path("PRINT_HELLO").write_text(
+        "EXECUTABLE /bin/echo\nARGLIST hello\n", encoding="utf-8"
+    )
+    Path("config.ert").write_text(
+        "NUM_REALIZATIONS 1\n"
+        "QUEUE_SYSTEM LOCAL\n"
+        "INSTALL_JOB PRINT_HELLO PRINT_HELLO\n"
+        "FORWARD_MODEL PRINT_HELLO\n",
+        encoding="utf-8",
+    )
+    ert_config = ErtConfig.from_file("config.ert")
     args_mock = Mock()
-    args_mock.config = "snake_oil.ert"
+    args_mock.config = "config.ert"
 
     gui = _setup_main_window(
-        snake_oil_case, args_mock, GUILogHandler(), snake_oil_case_storage.ens_path
+        ert_config, args_mock, GUILogHandler(), ert_config.ens_path
     )
     experiment_panel = gui.findChild(ExperimentPanel)
     assert experiment_panel
