@@ -13,7 +13,10 @@ from ert.config._observations import ErrorModes, SummaryObservation
 from ert.observation_converters import convert_observations
 from ert.observation_converters.summary_to_yaml import YamlConverter
 from ert.plugins import ErtRuntimePlugins
-from tests.ert.unit_tests.cli.test_summary_to_bulk import _make_breakthrough_obs
+from tests.ert.unit_tests.cli.test_summary_to_bulk import (
+    _make_breakthrough_obs,
+    write_small_summary_case,
+)
 
 
 def _make_summary_obs(
@@ -33,11 +36,13 @@ def _make_summary_obs(
     )
 
 
-@pytest.mark.usefixtures("snake_oil_case")
+@pytest.mark.usefixtures("use_tmpdir")
 @pytest.mark.filterwarnings("ignore:Config contains a SUMMARY key but no forward")
-@pytest.mark.slow
-def test_that_happy_path_on_snake_oil_produces_yaml_and_stdout(capsys):
-    args = MagicMock(format="yaml", config="snake_oil.ert")
+def test_that_yaml_conversion_writes_summary_observations_file_and_prints_confirmation(
+    capsys,
+):
+    write_small_summary_case()
+    args = MagicMock(format="yaml", config="small_case.ert")
     convert_observations(args, ErtRuntimePlugins())
 
     expected_yaml_content = dedent("""\
@@ -50,15 +55,6 @@ def test_that_happy_path_on_snake_oil_produces_yaml_and_stdout(capsys):
       - date: '2010-12-26'
         value: 0.7
         error: 0.07
-      - date: '2011-12-21'
-        value: 0.5
-        error: 0.05
-      - date: '2012-12-15'
-        value: 0.3
-        error: 0.075
-      - date: '2013-12-10'
-        value: 0.2
-        error: 0.035
       - date: '2015-03-15'
         value: 0.015
         error: 0.01
