@@ -11,7 +11,6 @@ from resdata.summary import Summary
 from ert.config import ErtConfig
 from ert.run_models._create_runpath import create_runpath
 from ert.runpaths import Runpaths
-from ert.storage import open_storage
 from ert.storage.local_ensemble import (
     RealizationStorageState,
     load_parameters_and_responses_from_runpath,
@@ -267,28 +266,39 @@ async def test_loading_gen_data_without_restart(storage, run_args):
     assert df_no_nans["values"].to_list() == [1.0, 3.0]
 
 
-@pytest.mark.usefixtures("copy_snake_oil_case_storage")
-@pytest.mark.slow
-@pytest.mark.filterwarnings("ignore:Config contains a SUMMARY key")
-def test_that_the_states_are_set_correctly():
+@pytest.mark.usefixtures("use_tmpdir")
+async def test_that_the_states_are_set_correctly(storage):
     """
     When creating a new ensemble and loading results manually (load_from_forward_model)
     we expect only summary and gen_data to be copied and not parameters.
     """
-    config = ErtConfig.from_file("snake_oil.ert")
-    storage = open_storage(config.ens_path, mode="w")
-    experiment = storage.get_experiment_by_name("ensemble-experiment")
-    ensemble = experiment.get_ensemble_by_name("default_0")
-    ensemble_size = ensemble.ensemble_size
+    Path("template.txt").write_text("MY_KEYWORD <MY_KEYWORD>", encoding="utf-8")
+    Path("prior.txt").write_text("MY_KEYWORD NORMAL 0 1", encoding="utf-8")
+    ert_config = ErtConfig.from_file_contents(
+        """\
+        NUM_REALIZATIONS 1
+        GEN_KW KW_NAME template.txt kw.txt prior.txt
+        GEN_DATA RESPONSE RESULT_FILE:response_%d.out REPORT_STEPS:0
+        """
+    )
+    experiment = storage.create_experiment(
+        experiment_config={
+            "parameter_configuration": [
+                pc.model_dump(mode="json")
+                for pc in ert_config.ensemble_config.parameter_configuration
+            ],
+            "response_configuration": [
+                rc.model_dump(mode="json")
+                for rc in ert_config.ensemble_config.response_configuration
+            ],
+        }
+    )
+    runpath = Path("simulations/realization-0/iter-0/")
+    runpath.mkdir(parents=True)
+    (runpath / "response_0.out").write_text("1\n2\n3", encoding="utf-8")
+    new_ensemble = storage.create_ensemble(experiment, ensemble_size=1)
 
-    new_ensemble = storage.create_ensemble(
-        experiment=ensemble.experiment, ensemble_size=ensemble_size
-    )
-    load_parameters_and_responses_from_runpath(
-        config.runpath_config.runpath_format_string,
-        new_ensemble,
-        list(range(ensemble_size)),
-    )
+    load_parameters_and_responses_from_runpath(str(runpath), new_ensemble, [0])
 
     assert all(
         RealizationStorageState.PARAMETERS_LOADED not in state
