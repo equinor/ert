@@ -135,7 +135,9 @@ class MapsPlot:
             2, len(maps), height_ratios=(0.8, 0.2), wspace=0.1
         )
         for column, (title, draw) in enumerate(maps):
-            axes = figure.add_subplot(gridspec[0, column], sharey=first_axes)
+            axes = figure.add_subplot(
+                gridspec[0, column], sharex=first_axes, sharey=first_axes
+            )
             first_axes = first_axes or axes
             if draw(axes) and boundaries:
                 for boundary in boundaries:
