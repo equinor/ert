@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import (
+    QApplication,
     QDialog,
     QDialogButtonBox,
     QLabel,
@@ -91,8 +92,9 @@ def verify_disabled_observations_dialog_shows_on_click(
     qtbot, report_table, nan_message, row, column
 ):
     def handle_disabled_observations_blocking_dialog(qtbot, report_table, nan_message):
-        dialog = report_table.findChild(QDialog)
-        assert dialog is not None
+        dialog = QApplication.activeModalWidget()
+        assert isinstance(dialog, QDialog)
+        assert dialog.parent() is report_table
         try:
             label = dialog.findChild(QLabel)
             assert label is not None
@@ -109,7 +111,7 @@ def verify_disabled_observations_dialog_shows_on_click(
             )
 
     QTimer.singleShot(
-        500,
+        0,
         lambda: handle_disabled_observations_blocking_dialog(
             qtbot, report_table, nan_message
         ),
