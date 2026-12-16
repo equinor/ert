@@ -135,11 +135,13 @@ class EvaluateEnsemblePanel(ExperimentConfigPanel):
                 failures = ~ensemble.get_realization_mask_without_failure()
             except OSError as err:
                 logger.error(str(err))
-                Suggestor(
+                suggestor = Suggestor(
                     errors=[ErrorInfo(str(err))],
                     widget_info='<p style="font-size: 28px;">Error reading storage</p>',
                     parent=self,
-                ).show()
+                )
+                suggestor.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+                suggestor.show()
                 return
             mask = np.logical_and(
                 parameters, np.logical_or(missing_responses, failures)
