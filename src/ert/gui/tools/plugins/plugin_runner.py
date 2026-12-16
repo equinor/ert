@@ -4,6 +4,9 @@ import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
+from PyQt6.QtCore import QObject
+from PyQt6.QtCore import pyqtSignal as Signal
+
 from _ert.threading import ErtThread
 from ert.config import ErtConfig, WorkflowFixtures
 from ert.plugins import CancelPluginException
@@ -18,7 +21,11 @@ if TYPE_CHECKING:
     from .plugin import Plugin
 
 
-class PluginRunner:
+class PluginRunner(QObject):
+    present_information = Signal(str, str, str)
+    present_error = Signal(str, str, str)
+    dispose = Signal()
+
     def __init__(
         self, plugin: Plugin, ert_config: ErtConfig, storage: LocalStorage
     ) -> None:
@@ -53,6 +60,9 @@ class PluginRunner:
             dialog = ProcessJobDialog(plugin.getName(), plugin.getParentWindow())
             dialog.setObjectName("process_job_dialog")
 
+            self.present_information.connect(dialog.present_information)
+            self.present_error.connect(dialog.present_error)
+            self.dispose.connect(dialog.dispose)
             dialog.cancelConfirmed.connect(self.cancel)
             fixtures = {"storage": self.storage, "run_paths": runpaths}
             workflow_job_thread = ErtThread(
@@ -67,7 +77,6 @@ class PluginRunner:
             self.poll_thread = ErtThread(
                 name="ert_gui_workflow_job_poll_thread",
                 target=self.__pollRunner,
-                args=(dialog,),
                 daemon=True,
                 should_raise=False,
             )
@@ -82,7 +91,7 @@ class PluginRunner:
     ) -> None:
         self.__result = self._runner.run(arguments, fixtures=fixtures)
 
-    def __pollRunner(self, dialog: ProcessJobDialog) -> None:
+    def __pollRunner(self) -> None:
         self.wait()
 
         details = ""
@@ -90,26 +99,26 @@ class PluginRunner:
             details = str(self.__result)
 
         if self._runner.hasFailed():
-            dialog.presentError.emit(
+            self.present_error.emit(
                 "Job failed!",
                 f"The job '{self.__plugin.getName()}' has failed while running!",
                 self._runner.error() or "",
             )
-            dialog.disposeDialog.emit()
+            self.dispose.emit()
         elif self._runner.isCancelled():
-            dialog.presentInformation.emit(
+            self.present_information.emit(
                 "Job cancelled!",
                 f"The job '{self.__plugin.getName()}' was cancelled successfully!",
                 details,
             )
-            dialog.disposeDialog.emit()
+            self.dispose.emit()
         else:
-            dialog.presentInformation.emit(
+            self.present_information.emit(
                 "Job completed!",
                 f"The job '{self.__plugin.getName()}' was completed successfully!",
                 details,
             )
-            dialog.disposeDialog.emit()
+            self.dispose.emit()
 
         self.__plugin_finished_callback()
 

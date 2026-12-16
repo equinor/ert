@@ -2,6 +2,7 @@ from typing import cast, override
 
 from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtCore import pyqtSignal as Signal
+from PyQt6.QtCore import pyqtSlot as Slot
 from PyQt6.QtGui import QCloseEvent, QKeyEvent, QMovie
 from PyQt6.QtWidgets import (
     QDialog,
@@ -19,10 +20,6 @@ from PyQt6.QtWidgets import (
 
 
 class ProcessJobDialog(QDialog):
-    disposeDialog = Signal()
-    presentInformation = Signal(str, str, str)
-    presentError = Signal(str, str, str)
-
     closeButtonPressed = Signal()
     cancelConfirmed = Signal()
 
@@ -71,12 +68,14 @@ class ProcessJobDialog(QDialog):
 
         self.setLayout(layout)
 
-        self.disposeDialog.connect(self.reject)
-        self.presentInformation.connect(self.__presentInformation)
-        self.presentError.connect(self.__presentError)
         self.closeButtonPressed.connect(self.__confirmCancel)
 
         self._msg_box: QMessageBox | None = None
+
+    @Slot()
+    def dispose(self) -> None:
+        self.reject()
+        self.deleteLater()
 
     def disableCloseButton(self) -> None:
         self.close_button.setEnabled(False)
@@ -99,6 +98,7 @@ class ProcessJobDialog(QDialog):
 
     def __createMsgBox(self, title: str, message: str, details: str) -> QMessageBox:
         msg_box = QMessageBox(cast(QWidget | None, self.parent()))
+        msg_box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         msg_box.setText(title)
         msg_box.setInformativeText(message)
 
@@ -113,13 +113,15 @@ class ProcessJobDialog(QDialog):
 
         return msg_box
 
-    def __presentInformation(self, title: str, message: str, details: str) -> None:
+    @Slot(str, str, str)
+    def present_information(self, title: str, message: str, details: str) -> None:
         self._msg_box = self.__createMsgBox(title, message, details)
         self._msg_box.setIcon(QMessageBox.Icon.Information)
 
         self._msg_box.exec()
 
-    def __presentError(self, title: str, message: str, details: str) -> None:
+    @Slot(str, str, str)
+    def present_error(self, title: str, message: str, details: str) -> None:
         self._msg_box = self.__createMsgBox(title, message, details)
         self._msg_box.setIcon(QMessageBox.Icon.Critical)
 
@@ -133,9 +135,10 @@ class ProcessJobDialog(QDialog):
         cancel_box.setStandardButtons(
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
-        cancel_box.exec()
+        cancel_box.finished.connect(self._cancel_answered)
+        cancel_box.open()
 
-        cancel = cancel_box.result()
-
-        if cancel == QMessageBox.StandardButton.Yes:
+    @Slot(int)
+    def _cancel_answered(self, result: int) -> None:
+        if result == QMessageBox.StandardButton.Yes:
             self.cancelConfirmed.emit()
