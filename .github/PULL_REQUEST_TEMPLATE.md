@@ -12,7 +12,7 @@ _Short description of the approach_
 - [ ] Added appropriate release note label
 - [ ] Commit history is consistent and clean, in line with the [contribution guidelines](https://github.com/equinor/ert/blob/main/CONTRIBUTING.md).
 - [ ] Make sure unit tests pass locally after every commit (`git rebase -i main
-      --exec 'just rapid-tests'`)
+      --exec 'uv run just rapid-tests'`)
 
 ## When applicable
 - [ ] **When screenshots are changed**: Review screenshot-PR in ert-testdata,
