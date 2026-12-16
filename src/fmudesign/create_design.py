@@ -611,14 +611,15 @@ class DesignMatrix:
     def _fill_with_defaultvalues(self) -> None:
         """Filling NaNs with default values"""
         for key in self.designvalues.columns:
-            if key in self.defaultvalues:
-                column = self.designvalues[key]
-                # Not fillna, as a default may differ in type from its column
-                self.designvalues[key] = column.where(
-                    column.notna(), self.defaultvalues[key]
-                )
-            elif key not in self.START_COLUMNS:
-                raise FmudesignError(f"No defaultvalues given for parameter {key} ")
+            column = self.designvalues[key]
+            if any(pd.isna(column)):
+                if key in self.defaultvalues:
+                    # Not fillna, as a default may differ in type from its column
+                    self.designvalues[key] = column.where(
+                        column.notna(), self.defaultvalues[key]
+                    )
+                elif key not in self.START_COLUMNS or key == "RMS_SEED":
+                    raise FmudesignError(f"No defaultvalues given for parameter {key}")
 
     def _add_dist_background(
         self,

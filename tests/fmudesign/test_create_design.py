@@ -4,6 +4,7 @@ import json
 import logging
 import math
 from datetime import datetime
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -840,6 +841,82 @@ def test_that_dependency_mapped_values_are_not_rounded_to_source_decimals():
     design = DesignMatrix(config=config)
 
     assert design.designvalues["B"].tolist() == [0.25, 0.75]
+
+
+@pytest.mark.parametrize("sensname", ["ref", "background"])
+def test_that_ref_and_background_sensitivity_raises_given_no_rms_seed_in_default_sheet(
+    sensname,
+):
+    """If other sensitivities have an RMS_SEED, ref and background
+    requires a default RMS_SEED value in the default sheet.
+    """
+    config = minimal_configuration()
+    config.rms_seeds = "default"
+    config.sensitivities = {
+        sensname: {"senstype": sensname},
+        "seed": {"senstype": "seed", "parameters": None},
+    }
+    with pytest.raises(
+        FmudesignError, match="No defaultvalues given for parameter RMS_SEED"
+    ):
+        DesignMatrix(config=config)
+
+
+@pytest.mark.parametrize("sensname", ["ref", "background"])
+def test_that_ref_and_background_doesnt_raise_given_no_rms_seed_in_any_sensitivity(
+    sensname,
+):
+    config = minimal_configuration()
+    config.rms_seeds = "default"
+    config.sensitivities = {
+        sensname: {"senstype": sensname},
+    }
+
+    design = DesignMatrix(config=config)
+    assert "RMS_SEED" not in design.designvalues.columns
+
+
+@pytest.mark.parametrize("sensname", ["ref", "background"])
+def test_that_ref_and_background_uses_rms_seed_from_default_sheet(sensname):
+    config = minimal_configuration()
+    config.rms_seeds = "default"
+    config.defaultvalues = {"RMS_SEED": 2000}
+    config.sensitivities = {
+        sensname: {"senstype": sensname},
+        "seed": {"senstype": "seed", "parameters": None},
+    }
+
+    design = DesignMatrix(config=config)
+
+    assert design.designvalues["RMS_SEED"].tolist() == [2000, 1000]
+
+
+@pytest.mark.parametrize(
+    "default_value",
+    [
+        pytest.param(True, id="extern_seed_takes_precedence_over_default"),
+        pytest.param(
+            False, id="background_doesnt_require_default_given_extern_rms_seed"
+        ),
+    ],
+)
+def test_that_background_external_rms_seed_takes_precedence_over_default_value(
+    default_value, use_tmpdir
+):
+    Path("background.csv").write_text("RMS_SEED\n7", encoding="utf-8")
+    config = minimal_configuration()
+    config.background = {"extern": "background.csv"}
+    if default_value:
+        config.defaultvalues = {"RMS_SEED": 2000}
+    config.rms_seeds = "default"
+    config.sensitivities = {
+        "background": {"senstype": "background"},
+        "seed": {"senstype": "seed", "parameters": None},
+    }
+
+    design = DesignMatrix(config=config)
+
+    assert design.designvalues["RMS_SEED"].tolist() == [7, 1000]
 
 
 def _sample_mc(
