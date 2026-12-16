@@ -385,4 +385,5 @@ class ErtMainWindow(QMainWindow):
 
     def __showAboutMessage(self) -> None:
         diag = AboutDialog(self)
+        diag.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         diag.show()
