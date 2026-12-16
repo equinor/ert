@@ -159,7 +159,8 @@ class DesignMatrix:
     seed_strategy: SeedStrategy
     base_seed: int
 
-    START_COLUMNS = ("REAL", "SENSNAME", "SENSCASE", "RMS_SEED")
+    STATIC_COLUMNS = ("REAL", "SENSNAME", "SENSCASE")
+    START_COLUMNS = (*STATIC_COLUMNS, "RMS_SEED")
 
     def __init__(
         self,
@@ -195,14 +196,13 @@ class DesignMatrix:
             for dist_name, _, corr_sheet in source_parameters.values():
                 if corr_sheet is not None:
                     correlation_groups[source, corr_sheet][dist_name] += 1
-        non_parameter_columns = set(self.START_COLUMNS) - {"RMS_SEED"}
         background_params = (
             set()
             if self.backgroundvalues is None
-            else set(self.backgroundvalues.columns) - non_parameter_columns
+            else set(self.backgroundvalues.columns) - set(self.STATIC_COLUMNS)
         )
         non_numeric_values = self.designvalues.drop(
-            columns=list(non_parameter_columns)
+            columns=list(self.STATIC_COLUMNS)
         ).select_dtypes(exclude="number")
         is_text = non_numeric_values.map(lambda value: isinstance(value, str))
 
@@ -252,7 +252,7 @@ class DesignMatrix:
             }
             Parameters per sensitivity type in designinput: {senstype_to_param_count}
             Parameters in designmatrix: {
-                len(set(self.designvalues.columns) - non_parameter_columns)
+                len(set(self.designvalues.columns) - set(self.STATIC_COLUMNS))
             }
             Number of non-numeric parameters in designmatrix: {
                 non_numeric_values.shape[1]
@@ -618,7 +618,7 @@ class DesignMatrix:
                     self.designvalues[key] = column.where(
                         column.notna(), self.defaultvalues[key]
                     )
-                elif key not in self.START_COLUMNS or key == "RMS_SEED":
+                elif key not in self.STATIC_COLUMNS:
                     raise FmudesignError(f"No defaultvalues given for parameter {key}")
 
     def _add_dist_background(
