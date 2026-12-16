@@ -31,10 +31,10 @@ from ert.server.common import ErtStoragePermissionError
 from ert.storage import (
     ErtStorageException,
     LocalEnsemble,
-    LocalExperiment,
     RealizationStorageState,
     open_storage,
 )
+from ert.storage.local_experiment import ExperimentState, ExperimentStatus
 from ert.storage.local_storage import _LOCAL_STORAGE_VERSION, LocalStorage
 from ert.storage.mode import ModeError
 from tests.ert.defaults_generator import (
@@ -1092,13 +1092,15 @@ def test_that_copy_ensemble_refuses_to_reuse_an_existing_staging_directory(tmp_p
                 staging_path.chmod(0o755)
 
 
-def test_that_copy_ensemble_is_rolled_back_when_experiment_update_fails(tmp_path):
+def test_that_copy_ensemble_failing_after_storing_response_keys_finalizes_no_keys(
+    tmp_path,
+):
     _create_source_batch(tmp_path / "source")
-    update_response_keys = LocalExperiment._update_response_keys
+    save_finalized_response_keys = LocalEnsemble._save_finalized_response_keys
 
-    def update_response_keys_then_fail(experiment, response_type, keys):
-        update_response_keys(experiment, response_type, keys)
-        raise OSError("index write failed")
+    def save_finalized_response_keys_then_fail(ensemble, response_type, keys):
+        save_finalized_response_keys(ensemble, response_type, keys)
+        raise OSError("disk full")
 
     with (
         open_storage(tmp_path / "source", mode="r") as source_storage,
@@ -1112,55 +1114,18 @@ def test_that_copy_ensemble_is_rolled_back_when_experiment_update_fails(tmp_path
         )
         with (
             patch.object(
-                LocalExperiment,
-                "_update_response_keys",
-                update_response_keys_then_fail,
+                LocalEnsemble,
+                "_save_finalized_response_keys",
+                save_finalized_response_keys_then_fail,
             ),
-            pytest.raises(OSError, match="index write failed"),
+            pytest.raises(OSError, match="disk full"),
         ):
             experiment.copy_ensemble(source)
 
         assert not list(target_storage.ensembles)
         assert not experiment._has_finalized_response_keys("summary")
     assert not (tmp_path / "target" / "ensembles").exists()
-
-    experiment_index = json.loads(
-        (experiment.mount_point / "index.json").read_text(encoding="utf-8")
-    )
-    (summary_config,) = experiment_index["experiment"]["response_configuration"]
-    assert not summary_config["has_finalized_keys"]
-
-
-def test_that_copy_ensemble_raises_original_error_when_rollback_fails(tmp_path, caplog):
-    _create_source_batch(tmp_path / "source")
-
-    with (
-        open_storage(tmp_path / "source", mode="r") as source_storage,
-        open_storage(tmp_path / "target", mode="w") as target_storage,
-    ):
-        source = source_storage.get_experiment_by_name("source").get_ensemble_by_name(
-            "batch_0"
-        )
-        experiment = target_storage.create_experiment(
-            experiment_config=_summary_experiment_config(), name="target"
-        )
-        with (
-            patch.object(
-                LocalExperiment,
-                "_update_response_keys",
-                side_effect=OSError("index write failed"),
-            ),
-            patch.object(
-                LocalExperiment,
-                "_restore_index",
-                side_effect=OSError("restore failed"),
-            ),
-            caplog.at_level(logging.ERROR),
-            pytest.raises(OSError, match="index write failed"),
-        ):
-            experiment.copy_ensemble(source)
-
-    assert "Failed to discard ensemble 'batch_0'" in caplog.text
+    assert not any(path.is_dir() for path in (tmp_path / "target" / "swp").iterdir())
 
 
 def test_that_copy_ensemble_gives_response_keys_of_source_after_copied_batches(
@@ -1288,6 +1253,129 @@ def test_that_a_failing_ensemble_transaction_commit_leaves_storage_unchanged(
     assert not list((tmp_path / "storage" / LocalStorage.ENSEMBLES_PATH).glob("*"))
     with open_storage(tmp_path / "storage", mode="r") as storage:
         assert not list(storage.ensembles)
+
+
+def test_that_a_discarded_ensemble_transaction_keeps_a_status_set_meanwhile(tmp_path):
+    status = ExperimentStatus(
+        message="Experiment started", state=ExperimentState.running
+    )
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = _experiment_with_parameter(storage)
+        experiment.create_ensemble(ensemble_size=2, name="committed")
+        with experiment.create_ensemble_transaction(ensemble_size=2, name="discarded"):
+            experiment.status = status
+
+        assert experiment.status == status
+
+    with open_storage(tmp_path / "storage", mode="r") as storage:
+        assert storage.get_experiment_by_name("experiment").status == status
+
+
+def test_that_a_discarded_ensemble_transaction_keeps_keys_finalized_meanwhile(
+    tmp_path,
+):
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = storage.create_experiment(
+            experiment_config=_summary_experiment_config(), name="experiment"
+        )
+        with (
+            experiment.create_ensemble_transaction(ensemble_size=1, name="discarded"),
+            experiment.create_ensemble_transaction(
+                ensemble_size=1, name="committed"
+            ) as transaction,
+        ):
+            transaction.ensemble.save_response("summary", summary_response(), 0)
+            transaction.commit()
+
+        assert experiment.response_type_to_response_keys == {"summary": ["FOPR"]}
+
+    with open_storage(tmp_path / "storage", mode="r") as storage:
+        experiment = storage.get_experiment_by_name("experiment")
+        assert [ensemble.name for ensemble in experiment.ensembles] == ["committed"]
+        assert experiment.response_type_to_response_keys == {"summary": ["FOPR"]}
+
+
+def test_that_a_discarded_ensemble_transaction_finalizes_no_response_keys(tmp_path):
+    def save_response_and_fail(experiment):
+        with experiment.create_ensemble_transaction(
+            ensemble_size=1, name="ensemble"
+        ) as transaction:
+            transaction.ensemble.save_response("summary", summary_response(), 0)
+            assert not experiment._has_finalized_response_keys("summary")
+            raise ValueError("loading failed")
+
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = storage.create_experiment(
+            experiment_config=_summary_experiment_config(), name="experiment"
+        )
+        with pytest.raises(ValueError, match="loading failed"):
+            save_response_and_fail(experiment)
+
+        assert not experiment._has_finalized_response_keys("summary")
+
+
+def test_that_saving_a_response_keeps_the_declared_keys_in_the_experiment_index(
+    tmp_path,
+):
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = storage.create_experiment(
+            experiment_config=_summary_experiment_config(), name="experiment"
+        )
+        index = (experiment.mount_point / "index.json").read_text(encoding="utf-8")
+        ensemble = experiment.create_ensemble(ensemble_size=1, name="ensemble")
+        ensemble.save_response("summary", summary_response(), 0)
+
+        assert experiment.response_configuration["summary"].keys == ["FOPR"]
+        assert (experiment.mount_point / "index.json").read_text(
+            encoding="utf-8"
+        ) == index
+
+
+def test_that_later_ensembles_keep_the_response_keys_finalized_by_the_first(tmp_path):
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = storage.create_experiment(
+            experiment_config=_summary_experiment_config(), name="experiment"
+        )
+        first = experiment.create_ensemble(ensemble_size=1, name="first")
+        first.save_response("summary", summary_response(key="FOPR"), 0)
+        second = experiment.create_ensemble(ensemble_size=1, name="second")
+        second.save_response("summary", summary_response(key="FOPT"), 0)
+        experiment.delete_ensemble(first)
+
+        assert experiment.response_type_to_response_keys == {"summary": ["FOPR"]}
+
+
+def test_that_deleting_the_last_ensemble_with_responses_unfinalizes_response_keys(
+    tmp_path,
+):
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = storage.create_experiment(
+            experiment_config=_summary_experiment_config(), name="experiment"
+        )
+        experiment.create_ensemble(ensemble_size=1, name="without_responses")
+        ensemble = experiment.create_ensemble(ensemble_size=1, name="with_responses")
+        ensemble.save_response("summary", summary_response(), 0)
+        assert experiment._has_finalized_response_keys("summary")
+
+        experiment.delete_ensemble(ensemble)
+
+        assert not experiment._has_finalized_response_keys("summary")
+        assert experiment.response_configuration["summary"].keys == ["*"]
+
+
+def test_that_response_keys_of_the_oldest_ensemble_apply_when_ensembles_differ(
+    tmp_path,
+):
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        experiment = storage.create_experiment(
+            experiment_config=_summary_experiment_config(), name="experiment"
+        )
+        oldest = experiment.create_ensemble(ensemble_size=1, name="oldest")
+        newest = experiment.create_ensemble(ensemble_size=1, name="newest")
+        newest._save_finalized_response_keys("summary", ["FOPT"])
+        oldest._save_finalized_response_keys("summary", ["FOPR"])
+
+        assert experiment.response_configuration["summary"].keys == ["FOPR"]
 
 
 def test_that_a_failure_while_staging_a_new_ensemble_leaves_no_staged_files(

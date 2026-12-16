@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import io
+import json
 import logging
 import shutil
 import stat
@@ -180,6 +181,7 @@ class LocalEnsemble(BaseMode):
         self._error_log_name = "error.json"
         self._scalar_blob_uri_cached: str | None = None
         self._ensemble_state: list[set[RealizationStorageState]] | None = None
+        self._response_types_with_finalized_keys: set[str] = set()
 
         @cache
         def create_realization_dir(realization: int) -> Path:
@@ -967,9 +969,50 @@ class LocalEnsemble(BaseMode):
             output_path / f"{response_type}.parquet", data
         )
 
-        if not self.experiment._has_finalized_response_keys(response_type):
-            response_keys = data["response_key"].unique().to_list()
-            self.experiment._update_response_keys(response_type, response_keys)
+        if response_type not in self._response_types_with_finalized_keys:
+            self._finalize_response_keys(response_type, data)
+
+    def _finalize_response_keys(self, response_type: str, data: pl.DataFrame) -> None:
+        """
+        A response may contain keys that are not explicitly declared in the
+        config, e.g. keys matching a wildcard. The first response of a type
+        saved to the ensemble settles the keys of that type for the ensemble.
+        These are the keys already finalized by another ensemble of the
+        experiment, or otherwise the keys of the saved response.
+        """
+        experiment = self.experiment
+        if (
+            not experiment._declares_finalized_response_keys(response_type)
+            and not self._finalized_keys_path(response_type).exists()
+        ):
+            keys = experiment._finalized_response_keys(response_type)
+            if keys is None:
+                keys = sorted(data["response_key"].unique().to_list())
+            self._save_finalized_response_keys(response_type, keys)
+        self._response_types_with_finalized_keys.add(response_type)
+
+    def _finalized_keys_path(self, response_type: str) -> Path:
+        return self._path / f"finalized_keys_{response_type}.json"
+
+    def _load_finalized_response_keys(self, response_type: str) -> list[str] | None:
+        try:
+            return cast(
+                list[str],
+                json.loads(
+                    self._finalized_keys_path(response_type).read_text(encoding="utf-8")
+                ),
+            )
+        except FileNotFoundError:
+            return None
+
+    def _save_finalized_response_keys(
+        self, response_type: str, keys: list[str]
+    ) -> None:
+        self._storage._write_transaction(
+            self._finalized_keys_path(response_type),
+            json.dumps(keys).encode("utf-8"),
+        )
+        self.experiment._forget_finalized_response_keys()
 
     def calculate_std_dev_for_parameter_group(
         self, parameter_group: str

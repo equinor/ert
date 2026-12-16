@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 import types
 from typing import TYPE_CHECKING, Self
 
@@ -11,17 +10,14 @@ if TYPE_CHECKING:
     from .local_experiment import LocalExperiment
     from .local_storage import LocalStorage
 
-logger = logging.getLogger(__name__)
-
 
 class EnsembleTransaction:
     """
     A new ensemble that is written to the swap directory of the storage and
     only becomes part of the storage when committed.
 
-    Leaving the context without committing removes the staged ensemble and
-    restores the index of the experiment, so a failure while filling the
-    ensemble leaves the storage unchanged.
+    Leaving the context without committing removes the staged ensemble, so a
+    failure while filling the ensemble leaves the storage unchanged.
     """
 
     def __init__(
@@ -32,7 +28,6 @@ class EnsembleTransaction:
     ) -> None:
         self._storage = storage
         self._experiment = experiment
-        self._experiment_index = experiment._index.model_copy(deep=True)
         self._ensemble = ensemble
         self._committed = False
 
@@ -59,6 +54,7 @@ class EnsembleTransaction:
         self._committed = True
         ensemble._path = path
         self._storage._ensembles[ensemble.id] = ensemble
+        self._experiment._forget_finalized_response_keys()
         return ensemble
 
     def __enter__(self) -> Self:
@@ -71,11 +67,4 @@ class EnsembleTransaction:
         traceback: types.TracebackType | None,
     ) -> None:
         if not self._committed:
-            self._discard()
-
-    def _discard(self) -> None:
-        try:
             self._storage._remove_swap_entry(self._ensemble.mount_point)
-            self._experiment._restore_index(self._experiment_index)
-        except Exception:
-            logger.exception("Failed to discard ensemble '%s'", self._ensemble.name)
