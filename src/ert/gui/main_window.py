@@ -169,6 +169,8 @@ class ErtMainWindow(QMainWindow):
             if index_name == "Create plot":
                 if self._plot_window:
                     self._plot_window.close()
+                    self.central_layout.removeWidget(self._plot_window)
+                    self._plot_window.deleteLater()
                 self._plot_window = PlotWindow(
                     self.config_file, Path(self.ert_config.ens_path).absolute(), self
                 )
