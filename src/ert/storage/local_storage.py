@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 
 _BLOB_URI_PATTERN = re.compile(r"^[0-9a-f]{8}\.blob$")
-_LOCAL_STORAGE_VERSION = 48
+_LOCAL_STORAGE_VERSION = 49
 
 
 def open_storage(
@@ -723,6 +723,9 @@ class LocalStorage(BaseMode):
         self._swap_path.mkdir(parents=True, exist_ok=True)
         ensemble.mount_point.rename(staging_path)
         del self._ensembles[ensemble_id]
+        experiment = self._experiments.get(ensemble.experiment_id)
+        if experiment is not None:
+            experiment._forget_finalized_response_keys()
         self._remove_swap_entry(staging_path)
 
     @require_write
@@ -817,6 +820,7 @@ class LocalStorage(BaseMode):
             to46,
             to47,
             to48,
+            to49,
         )
 
         try:  # ruff: ignore[too-many-statements-in-try-clause]
@@ -894,6 +898,7 @@ class LocalStorage(BaseMode):
                     45: to46,
                     46: to47,
                     47: to48,
+                    48: to49,
                 }
                 for from_version in range(version, _LOCAL_STORAGE_VERSION):
                     migrations[from_version].migrate(self.path)

@@ -179,6 +179,13 @@ _parameters_adapter = TypeAdapter(
 )
 
 
+def _creation_order(ensemble: LocalEnsemble) -> tuple[datetime, UUID]:
+    started_at = ensemble._index.started_at
+    if started_at.tzinfo is None:
+        started_at = started_at.astimezone()
+    return started_at, ensemble.id
+
+
 class LocalExperiment(BaseMode):
     """
     Represents an experiment within the local storage system of ERT.
@@ -419,7 +426,7 @@ class LocalExperiment(BaseMode):
                 "Cannot copy ensemble because parameter configurations differ"
             )
 
-        keys_to_finalize: dict[str, list[str]] = {}
+        finalized_keys: dict[str, list[str]] = {}
         for (
             response_type,
             source_config,
@@ -429,30 +436,24 @@ class LocalExperiment(BaseMode):
 
             target_is_finalized = self._has_finalized_response_keys(response_type)
             target_config = self.response_configuration[response_type]
-            if target_is_finalized:
-                if (
-                    not source_config.are_keys_finalized()
-                    or target_config.keys != source_config.keys
-                ):
-                    raise ValueError(
-                        "Cannot copy ensemble because finalized response keys "
-                        f"differ for response type '{response_type}'"
-                    )
-            elif source_config.are_keys_finalized():
-                keys_to_finalize[response_type] = source_config.keys
+            if target_is_finalized and (
+                not source_config.are_keys_finalized()
+                or target_config.keys != source_config.keys
+            ):
+                raise ValueError(
+                    "Cannot copy ensemble because finalized response keys "
+                    f"differ for response type '{response_type}'"
+                )
+            if (
+                source_config.are_keys_finalized()
+                and not self._declares_finalized_response_keys(response_type)
+            ):
+                finalized_keys[response_type] = source_config.keys
 
         with self._storage._copy_ensemble_transaction(self, source) as transaction:
-            for response_type, keys in keys_to_finalize.items():
-                self._update_response_keys(response_type, keys)
+            for response_type, keys in finalized_keys.items():
+                transaction.ensemble._save_finalized_response_keys(response_type, keys)
             return transaction.commit()
-
-    def _restore_index(self, index: _Index) -> None:
-        if index == self._index:
-            return
-        self._index = index
-        self._write_index()
-        self.__dict__.pop("response_key_to_response_type", None)
-        self.__dict__.pop("response_type_to_response_keys", None)
 
     @require_write
     def delete_ensemble(self, ensemble: LocalEnsemble) -> None:
@@ -478,12 +479,6 @@ class LocalExperiment(BaseMode):
                 f"belong to experiment '{self.name}'"
             )
         self._storage.delete_ensemble(ensemble.id)
-
-    def _write_index(self) -> None:
-        self._storage._write_transaction(
-            self._path / "index.json",
-            self._index.model_dump_json(indent=2).encode("utf-8"),
-        )
 
     @property
     def ensembles(self) -> Generator[LocalEnsemble]:
@@ -619,6 +614,10 @@ class LocalExperiment(BaseMode):
 
         for data in self.response_info.values():
             response_instance = _responses_adapter.validate_python(data)
+            if not response_instance.are_keys_finalized():
+                keys = self._finalized_response_keys(response_instance.type)
+                if keys is not None:
+                    response_instance.finalize_keys(list(keys))
             responses[response_instance.type] = response_instance
 
         return responses
@@ -731,45 +730,48 @@ class LocalExperiment(BaseMode):
 
         return responses_configuration[response_type].are_keys_finalized()
 
-    def _update_response_keys(
-        self, response_type: str, response_keys: list[str]
-    ) -> None:
-        """
-        When a response is saved to storage, it may contain keys
-        that are not explicitly declared in the config. Calling this ensures
-        that the response config saved in this storage has keys corresponding
-        to the actual received responses.
-        """
-        responses_configuration = self.response_configuration
-        if response_type not in responses_configuration:
+    def _declares_finalized_response_keys(self, response_type: str) -> bool:
+        response_info = self.response_info
+        if response_type not in response_info:
             raise KeyError(
                 f"Response type {response_type} does not "
                 "exist in current responses.json"
             )
+        return _responses_adapter.validate_python(
+            response_info[response_type]
+        ).are_keys_finalized()
 
-        config = responses_configuration[response_type]
+    @cached_property
+    def _finalized_response_keys_by_type(self) -> dict[str, list[str] | None]:
+        return {}
 
-        config.finalize_keys(sorted(response_keys))
+    def _finalized_response_keys(self, response_type: str) -> list[str] | None:
+        """
+        The keys of a response type whose config does not declare them as
+        finalized are finalized by the ensembles of the experiment. All
+        ensembles normally hold the same keys, and those of the oldest
+        ensemble apply if they differ.
+        """
+        keys_by_type = self._finalized_response_keys_by_type
+        if response_type not in keys_by_type:
+            keys_by_type[response_type] = next(
+                (
+                    keys
+                    for ensemble in sorted(self.ensembles, key=_creation_order)
+                    if (keys := ensemble._load_finalized_response_keys(response_type))
+                    is not None
+                ),
+                None,
+            )
+        return keys_by_type[response_type]
 
-        response_index = next(
-            i
-            for i, c in enumerate(self.experiment_config["response_configuration"])
-            if c["type"] == response_type
-        )
-        self.experiment_config["response_configuration"][response_index] = (
-            config.model_dump(mode="json")
-        )
-
-        self._storage._write_transaction(
-            self._path / self._index_file,
-            self._index.model_dump_json(indent=2).encode("utf-8"),
-        )
-
-        if self.response_key_to_response_type is not None:
-            del self.response_key_to_response_type
-
-        if self.response_type_to_response_keys is not None:
-            del self.response_type_to_response_keys
+    def _forget_finalized_response_keys(self) -> None:
+        for cached in (
+            "_finalized_response_keys_by_type",
+            "response_key_to_response_type",
+            "response_type_to_response_keys",
+        ):
+            self.__dict__.pop(cached, None)
 
     @property
     def experiment_config(self) -> ExperimentConfig:
