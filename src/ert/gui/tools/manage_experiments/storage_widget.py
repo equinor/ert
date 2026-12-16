@@ -259,11 +259,13 @@ class StorageWidget(QWidget):
 
             except OSError as err:
                 logger.error(str(err))
-                Suggestor(
+                suggestor = Suggestor(
                     errors=[ErrorInfo(str(err))],
                     widget_info=(
                         '<p style="font-size: 28px;">'
                         "Error writing to storage, experiment not created</p>"
                     ),
                     parent=self,
-                ).show()
+                )
+                suggestor.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+                suggestor.show()

@@ -87,11 +87,13 @@ class EnsembleSelector(QComboBox):
                 self.setCurrentIndex(max(current_index, 0))
         except OSError as err:
             logger.error(str(err))
-            Suggestor(
+            suggestor = Suggestor(
                 errors=[ErrorInfo(str(err))],
                 widget_info='<p style="font-size: 28px;">Error writing to storage</p>',
                 parent=self,
-            ).show()
+            )
+            suggestor.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            suggestor.show()
             return
         finally:
             self.blockSignals(block)

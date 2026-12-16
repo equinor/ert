@@ -482,11 +482,13 @@ class MultipleDataAssimilationPanel(ExperimentConfigPanel):
                 self._active_realizations_field.model.setValueFromMask(mask)  # type: ignore
         except OSError as err:
             logger.error(str(err))
-            Suggestor(
+            suggestor = Suggestor(
                 errors=[ErrorInfo(str(err))],
                 widget_info='<p style="font-size: 28px;">Error reading storage</p>',
                 parent=self,
-            ).show()
+            )
+            suggestor.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            suggestor.show()
 
 
 class _ActiveLabel(QLabel):

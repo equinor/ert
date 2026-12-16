@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import cast, override
 
 import numpy as np
+from PyQt6.QtCore import Qt
 from PyQt6.QtCore import pyqtSlot as Slot
 from PyQt6.QtWidgets import QComboBox, QLabel, QWidget
 
@@ -265,11 +266,13 @@ class ManualUpdatePanel(ExperimentConfigPanel):
                 self._analysis_module_edit.setEnabled(bool(active_realizations_size))
             except OSError as err:
                 logger.error(str(err))
-                Suggestor(
+                suggestor = Suggestor(
                     errors=[ErrorInfo(str(err))],
                     widget_info='<p style="font-size: 28px;">Error reading storage</p>',
                     parent=self,
-                ).show()
+                )
+                suggestor.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+                suggestor.show()
 
     @override
     @Slot(QWidget)
