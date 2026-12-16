@@ -1,26 +1,20 @@
 from collections.abc import Mapping
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import UUID
 
-from pydantic import ConfigDict, Field
-from pydantic.dataclasses import dataclass
+from pydantic import BaseModel, Field
 
 
-@dataclass
-class _ObservationTransformation:
+class ObservationTransformationOut(BaseModel, extra="forbid"):
+    id: UUID
     name: str
     active: list[bool]
     scale: list[float]
     observation_id: UUID
 
 
-@dataclass(config=ConfigDict(from_attributes=True))
-class ObservationTransformationOut(_ObservationTransformation):
+class ObservationOut(BaseModel, extra="forbid"):
     id: UUID
-
-
-@dataclass
-class _Observation:
     name: str
     errors: list[float]
     values: list[float]
@@ -30,10 +24,5 @@ class _Observation:
     radius: list[float | None] | None = None
     records: list[UUID] | None = None
     boundary: list[list[tuple[float, float]]] | None = None
-
-
-@dataclass(config=ConfigDict(from_attributes=True))
-class ObservationOut(_Observation):
-    id: UUID = Field(default_factory=uuid4)
     transformation: ObservationTransformationOut | None = None
     userdata: Mapping[str, Any] = Field(default_factory=dict)

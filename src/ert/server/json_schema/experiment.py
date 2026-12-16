@@ -2,18 +2,12 @@ from collections.abc import Mapping
 from typing import Any
 from uuid import UUID
 
-from pydantic import ConfigDict
-from pydantic.dataclasses import dataclass
+from pydantic import BaseModel
 
 
-@dataclass
-class _Experiment:
-    name: str
-
-
-@dataclass(config=ConfigDict(from_attributes=True))
-class ExperimentOut(_Experiment):
+class ExperimentOut(BaseModel, extra="forbid"):
     id: UUID
+    name: str
     ensemble_ids: list[UUID]
     userdata: Mapping[str, Any]
     parameters: Mapping[str, dict[str, Any]]
