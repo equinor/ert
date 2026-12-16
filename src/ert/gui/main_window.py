@@ -91,7 +91,6 @@ class ErtMainWindow(QMainWindow):
         self.central_widget.setLayout(self.central_layout)
         self.side_frame = QFrame(self)
         self.button_group = QButtonGroup(self.side_frame)
-        self._external_plot_windows: list[PlotWindow] = []
 
         self.side_frame.setObjectName("side_frame")
 
@@ -137,11 +136,9 @@ class ErtMainWindow(QMainWindow):
             pw = PlotWindow(
                 self.config_file, Path(self.ert_config.ens_path).absolute(), None
             )
+            pw.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            self.close_signal.connect(pw.close)
             pw.show()
-            self._external_plot_windows.append(pw)
-
-    def get_external_plot_windows(self) -> list[PlotWindow]:
-        return self._external_plot_windows
 
     def select_central_widget(self) -> None:
         actor = self.sender()
@@ -372,10 +369,6 @@ class ErtMainWindow(QMainWindow):
 
     @override
     def closeEvent(self, closeEvent: QCloseEvent | None) -> None:
-        for plot_window in self._external_plot_windows:
-            if plot_window:
-                plot_window.close()
-
         if closeEvent is not None:
             if self.notifier.is_experiment_running:
                 closeEvent.ignore()

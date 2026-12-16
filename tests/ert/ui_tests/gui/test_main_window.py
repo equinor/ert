@@ -14,6 +14,7 @@ import pytest
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QAction
 from PyQt6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QComboBox,
     QLabel,
@@ -824,12 +825,12 @@ def test_right_click_plot_button_opens_external_plotter(qtbot, use_tmpdir, monke
         assert button_plot_tool
 
         def top_level_plotter_windows() -> list[PlotWindow]:
-            plot_windows = gui.get_external_plot_windows()
-
             return [
                 win
-                for win in plot_windows
-                if "Plotting" in win.windowTitle() and win.isVisible()
+                for win in QApplication.topLevelWidgets()
+                if isinstance(win, PlotWindow)
+                and "Plotting" in win.windowTitle()
+                and win.isVisible()
             ]
 
         def right_click_plotter_button() -> None:
