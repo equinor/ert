@@ -491,6 +491,7 @@ class EnsembleWidget(QWidget):
         assert self._ensemble is not None
         misfit_df = self.get_misfit_df()
         export_dialog = ExportDialog(misfit_df, "Export misfit", parent=self)
+        export_dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         export_dialog.show()
 
     @Slot()
@@ -500,4 +501,5 @@ class EnsembleWidget(QWidget):
         export_dialog = ExportDialog(
             parameters_df, window_title="Export parameters", parent=self
         )
+        export_dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         export_dialog.show()
