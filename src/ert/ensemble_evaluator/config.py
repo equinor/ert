@@ -6,7 +6,7 @@ import zmq
 
 from ert.plugins.plugin_manager import get_ip_address
 from ert.shared import get_machine_name as ert_shared_get_machine_name
-from ert.shared.constants import PORT_RANGE
+from ert.shared.constants import EVALUATOR_SERVER_PORT_RANGE
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +25,7 @@ class EvaluatorServerConfig:
     def __init__(
         self,
         *,
-        port_range: tuple[int, int] | None = PORT_RANGE,
+        port_range: tuple[int, int] | None = EVALUATOR_SERVER_PORT_RANGE,
         use_token: bool = True,
         host: str | None = None,
         use_ipc_protocol: bool = True,
@@ -38,7 +38,7 @@ class EvaluatorServerConfig:
         self.use_ipc_protocol: bool = use_ipc_protocol
 
         if port_range is None:
-            port_range = PORT_RANGE
+            port_range = EVALUATOR_SERVER_PORT_RANGE
 
         else:
             if port_range[0] > port_range[1]:
