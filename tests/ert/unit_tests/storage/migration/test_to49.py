@@ -76,7 +76,7 @@ def test_that_migration_moves_finalized_keys_to_ensembles_with_responses_of_the_
     ]
 
 
-def test_that_migration_finalizes_no_keys_in_ensembles_without_responses_of_the_type(
+def test_that_migration_finalizes_keys_only_in_ensembles_holding_responses_of_the_type(
     tmp_path,
 ):
     experiment_index = tmp_path / "experiments" / "exp-1" / "index.json"
