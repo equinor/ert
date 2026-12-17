@@ -1054,6 +1054,7 @@ dev = [
     { name = "pytest-xdist" },
     { name = "resdata" },
     { name = "resfo-utilities", extra = ["testing"] },
+    { name = "rstest" },
     { name = "rust-just" },
     { name = "scikit-image" },
     { name = "sphinx", version = "9.1.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.13'" },
@@ -1168,6 +1169,7 @@ dev = [
     { name = "pytest-xdist" },
     { name = "resdata" },
     { name = "resfo-utilities", extras = ["testing"], specifier = ">=1.1.0" },
+    { name = "rstest" },
     { name = "rust-just" },
     { name = "scikit-image" },
     { name = "sphinx" },
@@ -4616,6 +4618,28 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/ba/a5/9672e532fe02cd3b92c78cfd8743abca939d96853006c63835009a1ecb6f/rpds_py-2026.9.1-pp312-pypy312_pp73-musllinux_1_2_x86_64.whl", hash = "sha256:6b9bf3135b4ad5981df9a73d71a35272d650a2985ae9c2746357b24d59de2448", size = 591126, upload-time = "2026-10-04T16:32:29.274Z" },
     { url = "https://files.pythonhosted.org/packages/80/ef/3a9f8e4279c7920af561deed4cb7ebebed2794a8f608cf404d5eef14a105/rpds_py-2026.9.1-pp312-pypy312_pp80-macosx_10_12_x86_64.whl", hash = "sha256:56c6952a9b15047466d0c2347c446a761d4527f89976156341e68f0ce5cc08b0", size = 357108, upload-time = "2026-10-04T16:32:31.641Z" },
     { url = "https://files.pythonhosted.org/packages/b7/55/4b2fa381a583760aea5c92841e4e928a358e1c6511b129219e9c2826a226/rpds_py-2026.9.1-pp312-pypy312_pp80-macosx_11_0_arm64.whl", hash = "sha256:b242c27c8f836305a4a72df9cdd564386ac57b807bd252a063223331c9316b37", size = 346877, upload-time = "2026-10-04T16:32:34.061Z" },
+]
+
+[[package]]
+name = "rstest"
+version = "0.12.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "colorama", marker = "sys_platform == 'win32'" },
+    { name = "iniconfig" },
+    { name = "msgpack" },
+    { name = "packaging" },
+    { name = "pluggy" },
+    { name = "pygments" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/39/98/a27c7730a7e819447939bc2ca9e9032a6e29ae16f4bb0acb4918809391d6/rstest-0.12.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:dddf52eb5bc5aae248a0e10713fb64bfd4be0b45be6619bdb2147136d4856c3e", size = 5115900, upload-time = "2026-11-19T02:46:36.905Z" },
+    { url = "https://files.pythonhosted.org/packages/0b/67/5b6de910546b3e75c4f8db4e76caa60d26e3ef6f99a45ce400e82f2a23bb/rstest-0.12.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:1fa27fd22c1ae271f889d3acbe72da971f2d6595a040044ce54d1fc42e16d1c6", size = 5579016, upload-time = "2026-11-19T02:46:38.949Z" },
+    { url = "https://files.pythonhosted.org/packages/2b/fa/f7719c6c98c15850d41881f43085ed9fccba8637653250c931df1890a63a/rstest-0.12.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:a2902d1aba0ba463f81aa3809735e207e3c12b6f3c13b72469aa90b176f8ba8e", size = 5654358, upload-time = "2026-11-19T02:46:40.529Z" },
+    { url = "https://files.pythonhosted.org/packages/2c/ee/36cb07dbe00924f4a1d93cdd06de65d750ea1709096357dde0aace4369a3/rstest-0.12.0-py3-none-musllinux_1_2_aarch64.whl", hash = "sha256:db229cb9f84b39b2eef186b007fb0637be59a6ab1865c60c54db67e58496c7a5", size = 5637329, upload-time = "2026-11-19T02:46:42.236Z" },
+    { url = "https://files.pythonhosted.org/packages/18/07/deaacfde0eb867c1568f9da9cf02c17e258eca85ff62b8751db0e5dd3857/rstest-0.12.0-py3-none-musllinux_1_2_x86_64.whl", hash = "sha256:63b9bd946a15b735e2df87b393a07cec4f457b9a779b4674e6c7744fd7d33121", size = 5908195, upload-time = "2026-11-19T02:46:43.753Z" },
+    { url = "https://files.pythonhosted.org/packages/01/6d/d95c147f961cd65b2775d606458a906758afc638ca123084a59755c2e425/rstest-0.12.0-py3-none-win_amd64.whl", hash = "sha256:437b638ae6bab2f16230dc6a287adfa9ce497ed913b5cd10c1529b17b3d5b2b3", size = 5030223, upload-time = "2026-11-19T02:46:45.831Z" },
+    { url = "https://files.pythonhosted.org/packages/2d/d8/e23ac903d0326d599a245cdf80e6b03153bb29e44018cd775f0d14df9950/rstest-0.12.0-py3-none-win_arm64.whl", hash = "sha256:0cf069cd4ac382c65b828f18984448f2cf7e0d9c5af18454470803f06d8f2479", size = 4707575, upload-time = "2026-11-19T02:46:47.412Z" },
 ]
 
 [[package]]

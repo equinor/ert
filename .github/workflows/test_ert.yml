@@ -7,12 +7,20 @@ on:
         type: string
       test-type:
         type: string
-      shard:
+      shard-index:
         type: string
-        default: '1/1'
+        default: '1'
+      shard-count:
+        type: string
+        default: '1'
+      warm-run-id:
+        description: Earlier run whose rstest duration segments balance the shards
+        type: string
+        default: ''
 
 permissions:
    contents: read
+   actions: read
 
 env:
   ERT_SHOW_BACKTRACE: 1
@@ -69,15 +77,6 @@ jobs:
       run: |
         uv pip install pytest-randomly
 
-    - name: GUI Test
-      if: inputs.test-type == 'gui-tests'
-      run: |
-        touch storage
-        chmod 000 storage
-        uv run just ert-gui-tests
-        chmod 700 storage
-        rm storage
-
     - name: Fuzzing
       if: inputs.test-type == 'fuzz'
       run: |
@@ -87,14 +86,61 @@ jobs:
         chmod 700 storage
         rm storage
 
-    - name: CLI Test
-      if: inputs.test-type == 'cli-tests'
+    - name: Download rstest duration segments
+      if: inputs.test-type == 'sharded-tests' && inputs.warm-run-id != ''
+      continue-on-error: true
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        pattern: rstest-seg-${{ inputs.os }}-py${{ inputs.python-version }}--*
+        merge-multiple: true
+        path: ${{ runner.temp }}/rcache/segments
+        github-token: ${{ github.token }}
+        run-id: ${{ inputs.warm-run-id }}
+
+    - name: Sharded tests (performance, GUI and CLI)
+      if: inputs.test-type == 'sharded-tests'
       run: |
+        mkdir -p "$RUNNER_TEMP/rcache/segments"
+        for segment in "$RUNNER_TEMP"/rcache/segments/seg-*.json; do
+          if [ -e "$segment" ]; then basename "$segment"; fi
+        done | sort > "$RUNNER_TEMP/warm-segments"
         touch storage
         chmod 000 storage
-        uv run just ert-cli-tests ${{ inputs.shard }}
+        uv run just ert-sharded-tests \
+          --shard ${{ inputs.shard-index }}/${{ inputs.shard-count }} \
+          --cache-remote "$RUNNER_TEMP/rcache" --cache-pull --cache-push \
+          --report-json "$RUNNER_TEMP/shard-report.json"
         chmod 700 storage
         rm storage
+
+    - name: Collect shard report and new duration segments
+      if: ${{ !cancelled() && inputs.test-type == 'sharded-tests' }}
+      run: |
+        mkdir -p "$RUNNER_TEMP/shard-report" "$RUNNER_TEMP/new-segments"
+        cp "$RUNNER_TEMP/shard-report.json" "$RUNNER_TEMP/shard-report/shard.${{ inputs.shard-index }}.json" || true
+        for f in "$RUNNER_TEMP"/rcache/segments/seg-*.json; do
+          [ -e "$f" ] || continue
+          grep -qxF "$(basename "$f")" "$RUNNER_TEMP/warm-segments" 2>/dev/null || cp "$f" "$RUNNER_TEMP/new-segments/"
+        done
+
+    - name: Upload shard report
+      if: ${{ !cancelled() && inputs.test-type == 'sharded-tests' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: shard-report-${{ inputs.os }}-py${{ inputs.python-version }}-${{ inputs.shard-index }}
+        overwrite: true
+        path: ${{ runner.temp }}/shard-report/shard.${{ inputs.shard-index }}.json
+        if-no-files-found: error
+
+    # Only trusted main builds publish segments: whoever can push segments
+    # steers how later runs are balanced.
+    - name: Upload duration segments
+      if: ${{ !cancelled() && inputs.test-type == 'sharded-tests' && github.ref == 'refs/heads/main' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: rstest-seg-${{ inputs.os }}-py${{ inputs.python-version }}--${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.shard-index }}
+        path: ${{ runner.temp }}/new-segments/seg-*.json
+        if-no-files-found: ignore
 
     - name: Unit Test
       if: inputs.test-type == 'performance-and-unit-tests'

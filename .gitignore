@@ -18,6 +18,7 @@
 
 # pytest ignores
 .pytest_cache
+.rstest_cache
 
 # bytecode compiled python
 __pycache__

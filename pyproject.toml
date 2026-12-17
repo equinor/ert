@@ -120,6 +120,7 @@ dev = [
     "pytest-durations",
     "pytest",
     "resdata",
+    "rstest",
     "rust-just",
     "scikit-image",
     "sphinx",
