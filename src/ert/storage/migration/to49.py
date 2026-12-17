@@ -8,6 +8,10 @@ info = "Move finalized response keys from experiments to their ensembles"
 _RESPONSE_TYPES_FINALIZED_BY_RESPONSES = {"summary", "rft", "seismic"}
 
 
+def _has_response_data(ensemble_path: Path, response_type: str) -> bool:
+    return any(ensemble_path.glob(f"realization-*/{response_type}.parquet"))
+
+
 def migrate(path: Path) -> None:
     ensembles_by_experiment: dict[str, list[Path]] = {}
     for index_file in path.glob("ensembles/*/index.json"):
@@ -30,8 +34,9 @@ def migrate(path: Path) -> None:
             continue
         for config in finalized_configs:
             for ensemble_path in ensembles_by_experiment.get(index_data["id"], []):
-                (ensemble_path / f"finalized_keys_{config['type']}.json").write_text(
-                    json.dumps(config.get("keys", [])), encoding="utf-8"
-                )
+                if _has_response_data(ensemble_path, config["type"]):
+                    (
+                        ensemble_path / f"finalized_keys_{config['type']}.json"
+                    ).write_text(json.dumps(config.get("keys", [])), encoding="utf-8")
             config["has_finalized_keys"] = False
         index_file.write_text(json.dumps(index_data, indent=2), encoding="utf-8")
