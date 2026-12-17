@@ -24,6 +24,13 @@ from ert.run_models.event import (
 logger = logging.getLogger(__name__)
 
 
+def _modification_time(path: Path) -> int | None:
+    try:
+        return path.stat().st_mtime_ns
+    except OSError:
+        return None
+
+
 class RunStatusView(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -41,16 +48,17 @@ class RunStatusView(QWidget):
         self._stack.addWidget(self._error_label)
 
         self._content: QWidget | None = None
-        self._loaded_path: Path | None = None
+        self._loaded_snapshot_file: tuple[Path, int | None] | None = None
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._stack)
 
     def load_snapshot(self, path: Path) -> None:
-        if path == self._loaded_path:
+        snapshot_file = (path, _modification_time(path))
+        if snapshot_file == self._loaded_snapshot_file:
             return
-        self._loaded_path = path
+        self._loaded_snapshot_file = snapshot_file
         if self._content is not None:
             self._stack.removeWidget(self._content)
             self._content.deleteLater()
