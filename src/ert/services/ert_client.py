@@ -14,6 +14,7 @@ from collections import OrderedDict
 from collections.abc import AsyncGenerator, Callable, Generator
 from contextlib import suppress
 from copy import deepcopy
+from dataclasses import dataclass, field
 from functools import wraps
 from os import PathLike
 from pathlib import Path
@@ -72,16 +73,109 @@ def _escape(value: str) -> str:
 
 # Close codes that mean the connection broke rather than that the server ended
 # the stream on purpose: abnormal closure (no close frame, e.g. a TLS or TCP
-# reset), service restart, try again later and bad gateway.
+# reset or a keepalive timeout), service restart, try again later and bad
+# gateway. A closure without any close frame is treated the same way.
 _TRANSIENT_WEBSOCKET_CLOSE_CODES = frozenset({1006, 1012, 1013, 1014})
 
 
 def _is_transient_closure(error: ConnectionClosedError) -> bool:
-    # No close frame from the server: the transport broke, or the client gave
-    # up on it (e.g. a keepalive timeout). Both are worth a bounded retry.
     if error.rcvd is None:
         return True
     return error.rcvd.code in _TRANSIENT_WEBSOCKET_CLOSE_CODES
+
+
+@dataclass
+class _EventStreamState:
+    """Progress of an event stream that survives reconnects."""
+
+    # The server replays the whole event history to every new connection, so
+    # fingerprints of the messages received so far are kept in order to
+    # recognise and skip that replay after reconnecting.
+    received: list[int] = field(default_factory=list)
+    event_count: int = 0
+    end_event_received: bool = False
+    reconnects: int = 0
+    delays: Generator[float] = field(default_factory=backoff)
+
+
+def _should_reconnect(error: ConnectionClosedError, state: _EventStreamState) -> bool:
+    return (
+        not state.end_event_received
+        and _is_transient_closure(error)
+        and state.reconnects < _WEBSOCKET_CONNECT_RETRIES
+    )
+
+
+async def _recv_or_none(
+    websocket: ClientConnection, recv_timeout: float
+) -> str | bytes | None:
+    try:
+        async with asyncio.timeout(recv_timeout):
+            return await websocket.recv()
+    except TimeoutError:
+        return None
+
+
+def _skip_replayed(
+    message: str | bytes,
+    state: _EventStreamState,
+    replayed: int,
+    experiment_id: str,
+) -> tuple[bool, int]:
+    """Return whether the message repeats history and the updated replay count."""
+    fingerprint = hash(message)
+    if replayed < len(state.received):
+        if state.received[replayed] == fingerprint:
+            return True, replayed + 1
+        # The server clears its event history when failed realizations are
+        # rerun.
+        logger.warning(
+            "WebSocket event stream for experiment %s diverged "
+            "from the events received before reconnecting, "
+            "treating the remaining events as new",
+            experiment_id,
+        )
+        del state.received[replayed:]
+    state.received.append(fingerprint)
+    return False, len(state.received)
+
+
+async def _receive_events(
+    websocket: ClientConnection,
+    experiment_id: str,
+    recv_timeout: float,
+    state: _EventStreamState,
+) -> AsyncGenerator[StatusEvents, None]:
+    """Yield the new events of one connection, updating the shared state."""
+    from ert.run_models.event import (  # ruff: ignore[import-outside-top-level]
+        status_event_from_json,
+    )
+
+    replayed = 0
+    while True:
+        message = await _recv_or_none(websocket, recv_timeout)
+        if not message:
+            continue
+        skip, replayed = _skip_replayed(message, state, replayed, experiment_id)
+        if skip:
+            continue
+        if state.reconnects:
+            state.reconnects = 0
+            state.delays = backoff()
+        try:
+            event = status_event_from_json(message)
+        except ValidationError as e:
+            logger.error("Error when processing event %s", exc_info=e)
+            continue
+        state.event_count += 1
+        if state.event_count == 1:
+            logger.info(
+                "Received first WebSocket event for experiment %s: %s",
+                experiment_id,
+                type(event).__name__,
+            )
+        state.end_event_received |= isinstance(event, EndEvent)
+        yield event
 
 
 def _uncached_copy[T](value: T) -> T:
@@ -563,10 +657,6 @@ class ErtClient:
         open_timeout: float = 30.0,
         websocket_recv_timeout: float = 1.0,
     ) -> AsyncGenerator[StatusEvents, None]:
-        from ert.run_models.event import (  # ruff: ignore[import-outside-top-level]
-            status_event_from_json,
-        )
-
         url = (
             self.conn_info.base_url.replace("https://", "wss://")
             + f"{_EXPERIMENT_RUNS}/{EverEndpoints.EVENTS}/{experiment_id}"
@@ -575,76 +665,27 @@ class ErtClient:
         credentials = b64encode(f"{username}:{password}".encode()).decode()
 
         logger.info("Connecting to WebSocket event stream at %s", url)
-        # The server replays the whole event history to every new connection,
-        # so fingerprints of the messages received so far are kept in order to
-        # recognise and skip that replay after reconnecting.
-        received: list[int] = []
-        event_count = 0
-        end_event_received = False
-        reconnects = 0
-        delays: Generator[float] = backoff()
+        state = _EventStreamState()
         try:
             while True:
-                if reconnects:
-                    await asyncio.sleep(next(delays))
+                if state.reconnects:
+                    await asyncio.sleep(next(state.delays))
                 websocket = await self._connect_with_retry(
                     url, open_timeout, credentials
                 )
                 if websocket is None:
                     return
-                replayed = 0
-                try:  # ruff: ignore[too-many-statements-in-try-clause]
+                try:
                     logger.info("Connected to WebSocket event stream at %s", url)
-                    while True:
-                        try:
-                            async with asyncio.timeout(websocket_recv_timeout):
-                                message = await websocket.recv()
-                        except TimeoutError:
-                            continue
-                        if not message:
-                            continue
-                        fingerprint = hash(message)
-                        if replayed < len(received):
-                            if received[replayed] == fingerprint:
-                                replayed += 1
-                                continue
-                            # The server clears its event history when failed
-                            # realizations are rerun.
-                            logger.warning(
-                                "WebSocket event stream for experiment %s diverged "
-                                "from the events received before reconnecting, "
-                                "treating the remaining events as new",
-                                experiment_id,
-                            )
-                            del received[replayed:]
-                        received.append(fingerprint)
-                        replayed = len(received)
-                        if reconnects:
-                            reconnects = 0
-                            delays = backoff()
-                        try:
-                            event = status_event_from_json(message)
-                        except ValidationError as e:
-                            logger.error("Error when processing event %s", exc_info=e)
-                            continue
-                        event_count += 1
-                        if event_count == 1:
-                            logger.info(
-                                "Received first WebSocket event for experiment %s: %s",
-                                experiment_id,
-                                type(event).__name__,
-                            )
-                        end_event_received |= isinstance(event, EndEvent)
+                    async for event in _receive_events(
+                        websocket, experiment_id, websocket_recv_timeout, state
+                    ):
                         yield event
                 except ConnectionClosedOK:
                     logger.debug("Connection closed by server")
                     return
                 except ConnectionClosedError as error:
-                    if (
-                        end_event_received
-                        or not _is_transient_closure(error)
-                        or reconnects >= _WEBSOCKET_CONNECT_RETRIES
-                    ):
+                    if not _should_reconnect(error, state):
                         logger.error(
                             "WebSocket event stream for experiment %s at %s "
                             "closed abnormally: %s",
@@ -653,7 +694,7 @@ class ErtClient:
                             error,
                         )
                         return
-                    reconnects += 1
+                    state.reconnects += 1
                     logger.warning(
                         "WebSocket event stream for experiment %s at %s closed "
                         "abnormally: %s; reconnecting (attempt %s/%s) and skipping "
@@ -661,9 +702,9 @@ class ErtClient:
                         experiment_id,
                         url,
                         error,
-                        reconnects,
+                        state.reconnects,
                         _WEBSOCKET_CONNECT_RETRIES,
-                        len(received),
+                        len(state.received),
                     )
                 except Exception:
                     logger.error(traceback.format_exc())
@@ -675,7 +716,7 @@ class ErtClient:
             logger.info(
                 "WebSocket event stream for experiment %s ended after %s events",
                 experiment_id,
-                event_count,
+                state.event_count,
             )
 
     def setup_event_queue_from_ws_endpoint(
