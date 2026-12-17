@@ -27,6 +27,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from uvicorn.supervisors import ChangeReload
 
+from ert.__main__ import valid_port_range
 from ert.logging import STORAGE_LOG_CONFIG
 from ert.plugins import setup_site_logging
 from ert.services import ErtServerExit, raise_ert_server_exit_on_signal
@@ -188,9 +189,11 @@ def run_server(
     if args.debug or debug:
         config_args.update(reload=True, reload_dirs=[Path(ert_shared_path).parent])
         os.environ["ERT_STORAGE_DEBUG"] = "1"
-
+    port_range = (
+        range(51850, 51870 + 1) if args.ports is None else valid_port_range(args.ports)
+    )
     sock: socket.socket = find_available_socket(
-        host=get_machine_name(), port_range=range(51850, 51870 + 1)
+        host=get_machine_name(), port_range=port_range
     )
 
     # Appropriated from uvicorn.main:run
@@ -347,6 +350,12 @@ def add_parser_options(ap: ArgumentParser) -> None:
         "--verbose", action="store_true", help="Show verbose output.", default=False
     )
     ap.add_argument("--debug", action="store_true", default=False)
+    ap.add_argument(
+        "--ports",
+        type=str,
+        help="Range of ports to use, e.g., 8000-8010",
+        default=None,
+    )
 
 
 if __name__ == "__main__":

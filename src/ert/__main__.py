@@ -99,6 +99,26 @@ def valid_file(fname: str) -> str:
     return fname
 
 
+def convert_port(val: str) -> int:
+    int_val = int(val)
+    if not 0 <= int_val <= 65535:
+        raise ArgumentTypeError(f"{int_val} is not in valid port range 0-65535")
+    return int_val
+
+
+def valid_port_range(user_input: str) -> range:
+    if "-" not in user_input:
+        raise ArgumentTypeError("Port range must contain two integers separated by '-'")
+    a, b = user_input.split("-")
+
+    port_a, port_b = convert_port(a), convert_port(b)
+
+    if port_b < port_a:
+        raise ArgumentTypeError(f"Invalid port range [{a},{b}], {b} is < {a}")
+
+    return range(port_a, port_b + 1)
+
+
 def valid_realizations(user_input: str) -> str:
     return _validate_with(RangeStringArgument(), user_input)
 
@@ -482,6 +502,12 @@ def get_ert_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         workflow_parser,
     ]:
         cli_parser.set_defaults(func=run_ert_cli)
+        cli_parser.add_argument(
+            "--ports",
+            type=valid_port_range,
+            required=False,
+            help="Range of ports server can bind to",
+        )
         cli_parser.add_argument(
             "--verbose", action="store_true", help="Show verbose output.", default=False
         )

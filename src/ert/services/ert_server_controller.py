@@ -314,6 +314,7 @@ class ErtServerController:
         connection_info: ErtServerConnectionInfo | None = None,
         verbose: bool = False,
         logging_config: str | None = None,  # Only used from everserver
+        ports: range | None = None,
     ) -> None:
         self._storage_path = storage_path
         self._connection_info_future: Future[ErtServerConnectionInfo] = Future()
@@ -348,6 +349,12 @@ class ErtServerController:
         if verbose:
             run_ert_server_main_cmd.append("--verbose")
 
+        if ports is not None:
+            run_ert_server_main_cmd += [
+                "--ports",
+                "-".join([str(ports.start), str(ports.stop - 1)]),
+            ]
+
         self._thread_that_starts_server_process = _Proc(
             connection_info_path=Path(self._storage_path)
             / _ERT_SERVER_CONNECTION_INFO_FILE,
@@ -374,12 +381,16 @@ class ErtServerController:
         project: Path,
         timeout: int = 0,
         logging_config: str | None = None,
+        ports: range | None = None,
     ) -> ErtServerContext:
         if cls._instance is not None:
             raise ServerAlreadyRunningError("Server already running")
         try:
             return cls.start_server(
-                project=project, timeout=timeout, logging_config=logging_config
+                project=project,
+                timeout=timeout,
+                logging_config=logging_config,
+                ports=ports,
             )
         except PermissionError as pe:
             logger.error(
@@ -491,6 +502,7 @@ class ErtServerController:
         verbose: bool = False,
         timeout: int | None = None,
         logging_config: str | None = None,
+        ports: range | None = None,
     ) -> ErtServerContext:
         if cls._instance is not None:
             raise RuntimeError("Server already running")
@@ -506,6 +518,7 @@ class ErtServerController:
                 verbose=verbose,
                 timeout=timeout or 120,
                 logging_config=logging_config,
+                ports=ports,
             )
         except BaseException:
             _release_server_lock(server_lock)
