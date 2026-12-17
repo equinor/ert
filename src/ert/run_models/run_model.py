@@ -21,13 +21,14 @@ from collections.abc import Callable, Generator, MutableSequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol, cast
+from typing import TYPE_CHECKING, Any, Protocol, Self, cast
 
 import numpy as np
 from pydantic import (
     Field,
     PrivateAttr,
     field_validator,
+    model_validator,
 )
 from pydantic_core.core_schema import ValidationInfo
 
@@ -77,6 +78,7 @@ from ert.storage import (
     Storage,
     open_storage,
 )
+from ert.substitutions import Substitutions
 from ert.trace import tracer
 from ert.utils import log_duration
 from ert.warnings import PostExperimentWarning, capture_specific_warning
@@ -284,18 +286,19 @@ class RunModel(RunModelConfig, ABC):
 
         logger.info(f"Running '{self.name()}'\n\nSettings: {settings_dict}")
 
-    @field_validator("env_vars", mode="after")
-    @classmethod
-    def inject_site_configuration_env_vars(
-        cls, env_vars: dict[str, str], info: ValidationInfo
-    ) -> dict[str, str]:
+    @model_validator(mode="after")
+    def inject_site_configuration_env_vars(self, info: ValidationInfo) -> Self:
         if not info.context:
-            return env_vars
+            return self
 
         context = cast("ErtRuntimePlugins", info.context)
-        site_env_vars = dict(context.environment_variables or {})
-
-        return site_env_vars | env_vars
+        substituter = Substitutions(self.substitutions)
+        site_env_vars = {
+            key: substituter.substitute(value)
+            for key, value in (context.environment_variables or {}).items()
+        }
+        self.env_vars = site_env_vars | self.env_vars
+        return self
 
     @field_validator("queue_config", mode="after")
     @classmethod

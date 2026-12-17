@@ -3,6 +3,7 @@ import json
 import logging
 import shutil
 import threading
+from argparse import Namespace
 from collections.abc import Iterator
 from pathlib import Path
 from queue import SimpleQueue
@@ -14,6 +15,7 @@ import pytest
 from fastapi import BackgroundTasks, FastAPI
 from fastapi.testclient import TestClient
 
+from ert.base_model_context import use_runtime_plugins
 from ert.config import ConfigWarning, ErtConfig, QueueSystem
 from ert.config.gen_kw_config import GenKwConfig
 from ert.config.parsing.config_errors import ConfigValidationError
@@ -23,6 +25,7 @@ from ert.run_models import MultipleDataAssimilation, SingleTestRun
 from ert.run_models.evaluate_ensemble import EvaluateEnsemble
 from ert.run_models.event import RunModelStatusEvent
 from ert.run_models.manual_update import ManualUpdate
+from ert.run_models.model_factory import create_model
 from ert.run_models.run_model import ErtRunError, RunModel
 from ert.server.endpoints import ert_runner
 from ert.server.endpoints.experiment_runs import (
@@ -746,6 +749,28 @@ def test_that_forward_model_steps_run_via_the_server_see_plugin_environment_vari
 
     step_stdout = Path("simulations/realization-0/iter-0/greeting.0")
     assert step_stdout.read_text(encoding="utf-8") == "hello\n"
+
+
+@pytest.mark.usefixtures("use_tmpdir")
+def test_that_site_env_vars_are_substituted_when_the_server_creates_the_model():
+    Path("config.ert").write_text("NUM_REALIZATIONS 1\n", encoding="utf-8")
+    config = ErtConfig.from_file("config.ert")
+    site_plugins = ErtRuntimePlugins(environment_variables={"THREADS": "<NUM_CPU>"})
+
+    with use_runtime_plugins(site_plugins):
+        model = create_model(
+            config,
+            Namespace(
+                mode="test_run",
+                experiment_name=None,
+                current_ensemble="ensemble",
+                realizations=None,
+            ),
+            SimpleQueue(),
+        )
+    model._storage.close()
+
+    assert model.env_vars["THREADS"] == "1"
 
 
 def test_that_inspection_and_runpath_requests_reuse_the_registered_model(
