@@ -1,3 +1,4 @@
+import os
 from uuid import uuid4
 
 from ert.ensemble_evaluator import state
@@ -54,3 +55,20 @@ def test_that_run_status_view_reuses_loaded_snapshot_when_path_is_unchanged(
 
     assert load_call_count == 1
     assert run_status_view._content is content_after_first_load
+
+
+def test_that_run_status_view_reloads_snapshot_that_has_changed(qtbot, tmp_path):
+    path = tmp_path / "snapshot_0.json"
+    path.write_text(
+        _build_run_status_snapshot(iteration=0).model_dump_json(), encoding="utf-8"
+    )
+    run_status_view = RunStatusView()
+    qtbot.addWidget(run_status_view)
+    run_status_view.load_snapshot(path)
+    content_before_change = run_status_view._content
+
+    changed_at = path.stat().st_mtime + 60
+    os.utime(path, (changed_at, changed_at))
+    run_status_view.load_snapshot(path)
+
+    assert run_status_view._content is not content_before_change

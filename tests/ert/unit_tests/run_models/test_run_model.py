@@ -711,6 +711,24 @@ def test_progress_calculations(
     assert math.isclose(progress, expected_result, abs_tol=0.1)
 
 
+@pytest.mark.parametrize("iteration", [0, 1])
+def test_that_rerun_progress_includes_realizations_finished_before_the_rerun(
+    iteration, use_tmpdir
+):
+    brm = create_run_model(
+        start_iteration=iteration,
+        _total_iterations=iteration + 1,
+        active_realizations=[True, True, True],
+    )
+    brm._is_rerunning_failed_realizations = True
+    brm.active_realizations = [False, True, False]
+    brm._iter_snapshot[iteration] = EnsembleSnapshot.from_nested_dict(
+        {"reals": {"1": {"status": "Running"}}}
+    )
+
+    assert brm.calculate_current_progress() == pytest.approx(2 / 3)
+
+
 @pytest.mark.parametrize(
     ("active_mask", "expected"),
     [
@@ -976,6 +994,58 @@ def test_that_status_snapshot_is_written_only_when_iteration_is_finalized(use_tm
     assert persisted.snapshot is not None
     assert persisted.snapshot.get_real("0")["status"] == "Finished"
     assert persisted.snapshot.get_real("1")["status"] == "Running"
+
+
+def _finished(*realizations: str) -> EnsembleSnapshot:
+    return EnsembleSnapshot.from_nested_dict(
+        {"reals": {realization: {"status": "Finished"} for realization in realizations}}
+    )
+
+
+def _rerunning_run_model_with_ensemble():
+    config = ErtConfig.from_file_contents("NUM_REALIZATIONS 2")
+    brm = create_run_model(
+        queue_config=config.queue_config,
+        substitutions=config.substitutions,
+        active_realizations=[True, True],
+    )
+    brm._is_rerunning_failed_realizations = True
+    ensemble = brm._storage.create_experiment(name="experiment").create_ensemble(
+        ensemble_size=2, iteration=0, name="ensemble"
+    )
+    return brm, ensemble
+
+
+def _persisted_realizations(ensemble) -> set[str]:
+    persisted = FullSnapshotEvent.model_validate_json(
+        ensemble.experiment.status_snapshot_path(0).read_text(encoding="utf-8")
+    )
+    assert persisted.snapshot is not None
+    return set(persisted.snapshot.reals)
+
+
+def test_that_rerun_replaces_corrupt_status_snapshot(use_tmpdir):
+    brm, ensemble = _rerunning_run_model_with_ensemble()
+    ensemble.experiment.write_status_snapshot(0, b"not a status snapshot")
+
+    brm._iter_snapshot[0] = _finished("1")
+    brm._persist_status_snapshot(ensemble)
+
+    assert _persisted_realizations(ensemble) == {"1"}
+
+
+def test_that_rerun_does_not_merge_status_snapshot_of_another_ensemble(use_tmpdir):
+    brm, ensemble = _rerunning_run_model_with_ensemble()
+    other_ensemble = ensemble.experiment.create_ensemble(
+        ensemble_size=2, iteration=0, name="other"
+    )
+    brm._iter_snapshot[0] = _finished("0")
+    brm._persist_status_snapshot(other_ensemble)
+
+    brm._iter_snapshot[0] = _finished("1")
+    brm._persist_status_snapshot(ensemble)
+
+    assert _persisted_realizations(ensemble) == {"1"}
 
 
 @patch("ert.run_models.run_model.EnsembleEvaluator")
