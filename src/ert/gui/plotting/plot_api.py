@@ -69,6 +69,13 @@ class PlotApiKeyDefinition(NamedTuple):
         return self.ensemble_ids is None or ensemble_id in self.ensemble_ids
 
 
+def _first_and_number_of_others(experiment_names: list[str]) -> str:
+    first = truncate_experiment_name(min(experiment_names))
+    if len(experiment_names) == 1:
+        return first
+    return f"{first} +{len(experiment_names) - 1}"
+
+
 class PlotApi:
     def __init__(self, ens_path: Path, ert_client: ErtClient | None = None) -> None:
         self.ens_path: Path = ens_path
@@ -259,9 +266,8 @@ class PlotApi:
         )
         return [
             key_def._replace(
-                experiment_names=", ".join(
-                    truncate_experiment_name(name)
-                    for name in experiment_names[definition]
+                experiment_names=_first_and_number_of_others(
+                    experiment_names[definition]
                 )
             )
             if definitions_per_key[key_def.key] > 1
