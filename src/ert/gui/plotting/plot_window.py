@@ -56,7 +56,10 @@ from ert.gui.plotting.utils.plot_maps import (
 )
 from ert.gui.plotting.widgets.plot_controls.map_overlay_options import MapOverlayOptions
 from ert.gui.plotting.widgets.plot_side_panel import PlotSidePanel
-from ert.gui.utils import is_everest_application
+from ert.gui.utils import (
+    first_experiment_and_number_of_others,
+    is_everest_application,
+)
 from ert.server.common import get_storage_api_version
 from ert.services import ServerBootFail
 from ert.utils import log_duration
@@ -629,15 +632,18 @@ class PlotWindow(QMainWindow):
                         log_scale_valid_values = False
                         break
 
-            observations = pd.DataFrame()
+            observations_by_experiment: dict[str, pd.DataFrame] = {}
             if key_def.observations and ensembles_with_key:
                 try:
-                    observations = self._api.observations_for_key(
+                    observations_by_experiment = self._api.observations_by_experiment(
                         [ensemble.id for ensemble in ensembles_with_key],
                         key_def.key,
                     )
                 except BaseException as e:
                     handle_exception(e)
+            observations = self._select_observations(
+                observations_by_experiment, ensembles_with_key
+            )
 
             std_dev_images: dict[str, npt.NDArray[np.float32]] = {}
             obs_loc: ObservationPlotLocations | None = None
@@ -685,6 +691,11 @@ class PlotWindow(QMainWindow):
                 key,
                 layer,
             )
+            plot_context.observations_by_ensemble = {
+                ensemble.id: observations_by_experiment[ensemble.experiment_id]
+                for ensemble in selected_ensembles
+                if ensemble.experiment_id in observations_by_experiment
+            }
 
             if (
                 plot_widget.name == MAPS
@@ -805,6 +816,50 @@ class PlotWindow(QMainWindow):
                 obs_loc,
                 key_def,
             )
+
+    def _select_observations(
+        self,
+        observations_by_experiment: dict[str, pd.DataFrame],
+        ensembles: list[EnsembleObject],
+    ) -> pd.DataFrame:
+        """The observations to show together with the responses. If the
+        experiments of the ensembles have different observations, the user
+        selects which experiment to show observations from. Experiments with
+        the same observations are offered as one.
+        """
+        experiments_with_same_observations: list[dict[str, str]] = []
+        for experiment_id, experiment_name in {
+            ensemble.experiment_id: ensemble.experiment_name for ensemble in ensembles
+        }.items():
+            observations = observations_by_experiment.get(experiment_id)
+            if observations is None or observations.empty:
+                continue
+            for experiments in experiments_with_same_observations:
+                if observations.equals(
+                    observations_by_experiment[next(iter(experiments))]
+                ):
+                    experiments[experiment_id] = experiment_name
+                    break
+            else:
+                experiments_with_same_observations.append(
+                    {experiment_id: experiment_name}
+                )
+        if not experiments_with_same_observations:
+            return pd.DataFrame()
+
+        selected_experiment = self._general_options.select_observations_experiment(
+            {
+                next(iter(experiments)): first_experiment_and_number_of_others(
+                    list(experiments.values())
+                )
+                for experiments in experiments_with_same_observations
+            }
+            if len(experiments_with_same_observations) > 1
+            else {}
+        )
+        return observations_by_experiment[
+            selected_experiment or next(iter(experiments_with_same_observations[0]))
+        ]
 
     def getSelectedKey(self) -> PlotApiKeyDefinition | None:
         return self._data_type_keys_widget.getSelectedItem()

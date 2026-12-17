@@ -48,6 +48,7 @@ class PlotContext:
         self._ensembles_color_indexes = ensembles_color_indexes
         self._plot_config = plot_config
         self.history_data: DataFrame | None = None
+        self.observations_by_ensemble: dict[str, DataFrame] = {}
         self._layer: int | None = layer
         self._colorbar_range: tuple[float, float] | None = None
 

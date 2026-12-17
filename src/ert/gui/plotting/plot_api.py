@@ -20,7 +20,7 @@ from resfo_utilities import history_key
 from ert.config import ParameterConfig
 from ert.config.known_response_types import KnownResponseTypes
 from ert.config.response_config import ResponseConfig
-from ert.gui.utils import is_everest_application, truncate_experiment_name
+from ert.gui.utils import first_experiment_and_number_of_others, is_everest_application
 from ert.services.ert_client import ErtClient
 from ert.storage.local_experiment import _parameters_adapter as parameter_config_adapter
 from ert.storage.local_experiment import _responses_adapter as response_config_adapter
@@ -43,6 +43,7 @@ class EnsembleObject:
     has_func_eval: bool = False
     has_gradient: bool = False
     size: int | None = None
+    experiment_id: str = ""
 
 
 class PlotApiKeyDefinition(NamedTuple):
@@ -67,13 +68,6 @@ class PlotApiKeyDefinition(NamedTuple):
 
     def is_defined_for(self, ensemble_id: str) -> bool:
         return self.ensemble_ids is None or ensemble_id in self.ensemble_ids
-
-
-def _first_and_number_of_others(experiment_names: list[str]) -> str:
-    first = truncate_experiment_name(min(experiment_names))
-    if len(experiment_names) == 1:
-        return first
-    return f"{first} +{len(experiment_names) - 1}"
 
 
 class PlotApi:
@@ -138,6 +132,7 @@ class PlotApi:
                                 response_json["userdata"].get("has_gradient", False)
                             ),
                             size=int(response_json["size"]),
+                            experiment_id=str(experiment["id"]),
                         )
                     )
         except IndexError as exc:
@@ -267,7 +262,7 @@ class PlotApi:
         )
         return [
             key_def._replace(
-                experiment_names=_first_and_number_of_others(
+                experiment_names=first_experiment_and_number_of_others(
                     experiment_names[definition]
                 )
             )
@@ -459,6 +454,22 @@ class PlotApi:
         if not all_observations_list:
             return pd.DataFrame()
         return pd.concat(all_observations_list, ignore_index=True)
+
+    def observations_by_experiment(
+        self, ensemble_ids: list[str], key: str
+    ) -> dict[str, pd.DataFrame]:
+        """The observations of a key for each experiment of the given ensembles,
+        by experiment id, in the format of observations_for_key.
+        """
+        ensemble_of_experiment: dict[str, str] = {}
+        for ensemble_id in ensemble_ids:
+            ensemble = self._get_ensemble_by_id(ensemble_id)
+            if ensemble is not None:
+                ensemble_of_experiment.setdefault(ensemble.experiment_id, ensemble_id)
+        return {
+            experiment_id: self.observations_for_key([ensemble_id], key)
+            for experiment_id, ensemble_id in ensemble_of_experiment.items()
+        }
 
     def observations_for_key(self, ensemble_ids: list[str], key: str) -> pd.DataFrame:
         """Returns a pandas DataFrame with the datapoints for a given observation key

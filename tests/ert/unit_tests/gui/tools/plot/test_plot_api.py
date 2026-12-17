@@ -3,6 +3,7 @@ from datetime import date, datetime
 from pathlib import Path
 from textwrap import dedent
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import httpx
 import numpy as np
@@ -1036,4 +1037,41 @@ def test_that_everest_keys_defined_as_different_response_types_are_not_named(
         ("distance", "everest_objectives", {"ens_1"}),
         ("total objective value", "everest_batch_objectives", {"ens_1"}),
         ("distance", "everest_constraints", {"ens_2"}),
+    ]
+
+
+def test_that_observations_are_fetched_once_for_each_experiment():
+    client = MagicMock()
+    client.experiments.return_value = [
+        _experiment("first", ["ens_1", "ens_2"], _summary("FOPR")) | {"id": "exp_1"},
+        _experiment("second", ["ens_3"], _summary("FOPR")) | {"id": "exp_2"},
+    ]
+    client.ensemble.side_effect = lambda ensemble_id: {
+        "userdata": {
+            "name": ensemble_id,
+            "experiment_name": "experiment",
+            "started_at": "2026-01-01T00:00:00",
+        },
+        "size": 1,
+    }
+    client.response_observations.side_effect = lambda ensemble_id, *_: [
+        {
+            "x_axis": ["2020-01-01"],
+            "errors": [0.1],
+            "values": [1.0 if ensemble_id == "ens_1" else 5.0],
+            "east": [None],
+            "north": [None],
+        }
+    ]
+    api = PlotApi(Path(), ert_client=client)
+
+    observations = api.observations_by_experiment(["ens_1", "ens_2", "ens_3"], "FOPR")
+
+    assert {
+        experiment_id: frame.loc["OBS"].tolist()
+        for experiment_id, frame in observations.items()
+    } == {"exp_1": [1.0], "exp_2": [5.0]}
+    assert [call.args[0] for call in client.response_observations.call_args_list] == [
+        "ens_1",
+        "ens_3",
     ]

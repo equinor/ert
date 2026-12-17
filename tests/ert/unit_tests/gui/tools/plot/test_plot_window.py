@@ -11,6 +11,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QApplication,
     QCheckBox,
+    QComboBox,
     QLabel,
     QPushButton,
     QToolButton,
@@ -111,6 +112,7 @@ def mock_plot_api(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     api = MagicMock(spec=PlotApi)
     storage_version = "0.0"
     api.api_version = storage_version
+    api.observations_by_experiment.return_value = {}
     monkeypatch.setattr(
         "ert.gui.plotting.plot_window.get_storage_api_version", lambda: storage_version
     )
@@ -472,7 +474,6 @@ def test_that_general_option_checkboxes_change_rendered_plot(
         {"history": [1.5, 2.5]},
         index=pd.to_datetime(["2023-01-01", "2023-01-02"]),
     )
-    mock_plot_api.observations_for_key.return_value = pd.DataFrame()
     mock_plot_api.get_all_ensembles.return_value = [ensemble]
 
     plot_window = PlotWindow(config_file="", ens_path=Path(), parent=None)
@@ -1428,7 +1429,7 @@ def _plot_window_with_seismic_prior_and_posterior(
 
     ensembles = [first_ensemble, later_ensemble]
     mock_plot_api.get_all_ensembles.return_value = ensembles
-    mock_plot_api.observations_for_key.return_value = pd.DataFrame(
+    observations = pd.DataFrame(
         data={
             0: [1.0, 10.0, "100.0,200.0", 100.0, 200.0],
             1: [1.0, 20.0, "150.0,250.0", 150.0, 250.0],
@@ -1436,6 +1437,7 @@ def _plot_window_with_seismic_prior_and_posterior(
         },
         index=["STD", "OBS", "key_index", "EAST", "NORTH"],
     )
+    mock_plot_api.observations_by_experiment.return_value = {"": observations}
 
     def _data_for_response(ensemble_id, **_):
         if ensemble_id == first_ensemble.id:
@@ -1540,7 +1542,6 @@ def _plot_window_with_observed_seismic_and_gen_data_keys(
     ]
     mock_plot_api.parameters_api_key_defs = []
     mock_plot_api.has_history_data.return_value = False
-    mock_plot_api.observations_for_key.return_value = pd.DataFrame()
     mock_plot_api.data_for_response.return_value = pd.DataFrame()
     mock_plot_api.get_all_ensembles.return_value = [
         EnsembleObject(
@@ -1834,7 +1835,6 @@ def test_that_responses_are_only_requested_for_ensembles_that_define_the_selecte
     )
     mock_plot_api.has_history_data.return_value = True
     mock_plot_api.history_data.return_value = pd.DataFrame()
-    mock_plot_api.observations_for_key.return_value = pd.DataFrame()
     mock_plot_api.get_all_ensembles.return_value = ensembles
 
     plot_window = PlotWindow(config_file="", ens_path=Path(), parent=None)
@@ -1843,7 +1843,7 @@ def test_that_responses_are_only_requested_for_ensembles_that_define_the_selecte
     assert plot_window._ensemble_selection_widget.get_selected_ensembles() == ensembles
     for mocked_request in (
         mock_plot_api.data_for_response,
-        mock_plot_api.observations_for_key,
+        mock_plot_api.observations_by_experiment,
         mock_plot_api.history_data,
     ):
         mocked_request.reset_mock()
@@ -1853,5 +1853,117 @@ def test_that_responses_are_only_requested_for_ensembles_that_define_the_selecte
     mock_plot_api.data_for_response.assert_called_once_with(
         ensemble_id="with_key", response_key="FOPR", filter_on=None
     )
-    mock_plot_api.observations_for_key.assert_called_once_with(["with_key"], "FOPR")
+    mock_plot_api.observations_by_experiment.assert_called_once_with(
+        ["with_key"], "FOPR"
+    )
     mock_plot_api.history_data.assert_called_once_with("FOPR", ["with_key"])
+
+
+def _plot_window_with_observed_summary_key_in_two_experiments(
+    qtbot: QtBot, mock_plot_api: MagicMock, second_experiment_observations
+) -> PlotWindow:
+    ensembles = [
+        EnsembleObject(
+            name,
+            name,
+            False,
+            f"experiment_{name}",
+            "2026-01-01T00:00:00",
+            experiment_id=f"experiment_id_{name}",
+        )
+        for name in ("first", "second")
+    ]
+    mock_plot_api.responses_api_key_defs = [
+        PlotApiKeyDefinition(
+            "FOPR",
+            metadata={"data_origin": "summary"},
+            observations=True,
+            dimensionality=2,
+            response=MagicMock(type="summary"),
+        )
+    ]
+    mock_plot_api.parameters_api_key_defs = []
+    mock_plot_api.data_for_response.return_value = pd.DataFrame(
+        {pd.Timestamp("2023-01-01"): [1.0, 2.0]},
+        index=pd.Index([0, 1], name="Realization"),
+    )
+    mock_plot_api.has_history_data.return_value = False
+    mock_plot_api.observations_by_experiment.return_value = {
+        "experiment_id_first": _summary_observation(1.0),
+        "experiment_id_second": second_experiment_observations,
+    }
+    mock_plot_api.get_all_ensembles.return_value = ensembles
+
+    plot_window = PlotWindow(config_file="", ens_path=Path(), parent=None)
+    qtbot.addWidget(plot_window)
+    plot_window.show()
+    _expand(plot_window._general_options.get_widget())
+    plot_window._ensemble_selection_widget.select_all_ensembles()
+    plot_window.update_plot()
+    return plot_window
+
+
+def _summary_observation(value: float) -> pd.DataFrame:
+    return pd.DataFrame(
+        {0: [0.1, value, pd.Timestamp("2023-01-01")]},
+        index=["STD", "OBS", "key_index"],
+    )
+
+
+def _plotted_observations(plot_window: PlotWindow) -> pd.DataFrame:
+    plot_widget = cast(PlotWidget, plot_window._central_tab.currentWidget())
+    return plot_widget._plotter.plot.call_args.args[3]
+
+
+def test_that_observations_are_shown_from_the_experiment_selected_among_differing(
+    qtbot: QtBot, mock_plot_api: MagicMock, monkeypatch: pytest.MonkeyPatch
+):
+    plot_window = _plot_window_with_observed_summary_key_in_two_experiments(
+        qtbot, mock_plot_api, _summary_observation(5.0)
+    )
+    plot_widget = cast(PlotWidget, plot_window._central_tab.currentWidget())
+    monkeypatch.setattr(plot_widget._plotter, "plot", MagicMock())
+    experiments = plot_window.findChild(QComboBox, name="observations_experiment")
+    assert experiments is not None
+    assert experiments.isVisible()
+    assert [experiments.itemText(i) for i in range(experiments.count())] == [
+        "experiment_first",
+        "experiment_second",
+    ]
+
+    plot_window.update_plot()
+    assert _plotted_observations(plot_window).equals(_summary_observation(1.0))
+
+    experiments.setCurrentIndex(1)
+    experiments.activated.emit(1)
+    assert _plotted_observations(plot_window).equals(_summary_observation(5.0))
+
+
+def test_that_experiments_with_the_same_observations_give_no_experiment_to_select(
+    qtbot: QtBot, mock_plot_api: MagicMock
+):
+    plot_window = _plot_window_with_observed_summary_key_in_two_experiments(
+        qtbot, mock_plot_api, _summary_observation(1.0)
+    )
+
+    experiments = plot_window.findChild(QComboBox, name="observations_experiment")
+    assert experiments is not None
+    assert not experiments.isVisible()
+
+
+def test_that_each_ensemble_gets_the_observations_of_its_own_experiment(
+    qtbot: QtBot, mock_plot_api: MagicMock, monkeypatch: pytest.MonkeyPatch
+):
+    plot_window = _plot_window_with_observed_summary_key_in_two_experiments(
+        qtbot, mock_plot_api, _summary_observation(5.0)
+    )
+    plot_widget = cast(PlotWidget, plot_window._central_tab.currentWidget())
+    monkeypatch.setattr(plot_widget._plotter, "plot", MagicMock())
+
+    plot_window.update_plot()
+
+    plot_context = plot_widget._plotter.plot.call_args.args[1]
+    assert {
+        ensemble_id: observations.loc["OBS", 0]
+        for ensemble_id, observations in plot_context.observations_by_ensemble.items()
+    } == {"first": 1.0, "second": 5.0}

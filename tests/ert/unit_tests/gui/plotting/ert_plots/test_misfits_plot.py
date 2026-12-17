@@ -1,5 +1,6 @@
 from datetime import datetime
 from itertools import starmap
+from unittest.mock import MagicMock
 
 import pandas as pd
 import polars as pl
@@ -39,6 +40,42 @@ def test_that_misfits_plot_is_empty_when_observations_are_missing(
 
     assert len(figure.axes) == 1
     assert figure.axes[0].texts[0].get_text() == "No observations available"
+
+
+def test_that_misfits_are_calculated_from_the_observations_of_each_ensemble(
+    make_ensemble, make_plot_context, make_key_def, monkeypatch
+):
+    ensembles = [make_ensemble("first"), make_ensemble("second")]
+    plot_context = make_plot_context(ensembles)
+    plot_context.observations_by_ensemble = {
+        "first": pd.DataFrame(
+            {0: [1.0, 10.0, "2023-01-01"]}, index=["STD", "OBS", "key_index"]
+        ),
+        "second": pd.DataFrame(
+            {0: [1.0, 14.0, "2023-01-01"]}, index=["STD", "OBS", "key_index"]
+        ),
+    }
+    response = pd.DataFrame(
+        {"2023-01-01": [12.0]}, index=pd.Index([0], name="Realization")
+    )
+    plot_misfits = MagicMock()
+    monkeypatch.setattr(MisfitsPlot, "_plot_misfits", plot_misfits)
+
+    MisfitsPlot().plot(
+        Figure(),
+        plot_context,
+        dict.fromkeys(ensembles, response),
+        observation_data=plot_context.observations_by_ensemble["first"],
+        std_dev_images={},
+        obs_loc=None,
+        key_def=make_key_def(data_origin="summary"),
+    )
+
+    data_with_misfits = plot_misfits.call_args.args[1]
+    assert {
+        ensemble_name: df["misfit"].to_list()
+        for (ensemble_name, _), df in data_with_misfits.items()
+    } == {"first": [4.0], "second": [-4.0]}
 
 
 def test_that_misfit_conversion_for_summary_casts_key_index_to_datetime():

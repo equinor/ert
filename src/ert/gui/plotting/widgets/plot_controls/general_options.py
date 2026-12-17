@@ -1,9 +1,11 @@
 import logging
 from collections.abc import Callable
+from typing import cast
 
 from PyQt6.QtCore import QObject
 from PyQt6.QtCore import pyqtSignal as Signal
 from PyQt6.QtWidgets import (
+    QComboBox,
     QDialog,
     QHBoxLayout,
     QInputDialog,
@@ -91,10 +93,26 @@ class GeneralPlotOptions(QObject):
                 connection_point=connection_point,
                 observation_checkbox=self._toggle_observations,
             )
+            self._observations_experiment_container = QWidget()
+            observations_experiment_layout = QVBoxLayout(
+                self._observations_experiment_container
+            )
+            observations_experiment_layout.setContentsMargins(0, 0, 0, 0)
+            observations_experiment_layout.setSpacing(2)
+            observations_experiment_layout.addWidget(QLabel("Observations from:"))
+            self._observations_experiment = QComboBox()
+            self._observations_experiment.setObjectName("observations_experiment")
+            self._observations_experiment.setToolTip(
+                "The selected ensembles belong to experiments with different "
+                "observations. Select the experiment to show observations from."
+            )
+            self._observations_experiment.activated.connect(connection_point)
+            observations_experiment_layout.addWidget(self._observations_experiment)
             widgets.extend(
                 [
                     self._toggle_history,
                     self._toggle_observations,
+                    self._observations_experiment_container,
                     self._observations_color_edit,
                 ]
             )
@@ -160,6 +178,21 @@ class GeneralPlotOptions(QObject):
     def log_checkbox_state(self) -> bool:
         return self._toggle_log_scale.isChecked()
 
+    def select_observations_experiment(self, experiments: dict[str, str]) -> str | None:
+        """Offers the experiments, given as names by id, to show observations
+        from, and returns the id of the selected one. The current selection is
+        kept if it is still offered.
+        """
+        if self._is_everest:
+            return None
+        selected = self._observations_experiment.currentData()
+        self._observations_experiment.clear()
+        for experiment_id, name in experiments.items():
+            self._observations_experiment.addItem(name, experiment_id)
+        index = self._observations_experiment.findData(selected)
+        self._observations_experiment.setCurrentIndex(max(index, 0))
+        return cast("str | None", self._observations_experiment.currentData())
+
     def update_plot_context(
         self,
         plot_context: PlotContext,
@@ -183,6 +216,11 @@ class GeneralPlotOptions(QObject):
 
         self._toggle_history.setVisible(history_data_available)
         self._toggle_observations.setVisible(show_observations)
+        self._observations_experiment_container.setVisible(
+            show_observations
+            and self.observations_checkbox_state
+            and self._observations_experiment.count() > 1
+        )
         self._observations_color_edit.setVisible(
             show_observations and self.observations_checkbox_state
         )

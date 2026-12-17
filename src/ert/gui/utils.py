@@ -34,6 +34,13 @@ def truncate_experiment_name(name: str) -> str:
     return truncate_string(name, LONGEST_DEFAULT_EXPERIMENT_NAME)
 
 
+def first_experiment_and_number_of_others(experiment_names: list[str]) -> str:
+    first = truncate_experiment_name(min(experiment_names))
+    if len(experiment_names) == 1:
+        return first
+    return f"{first} +{len(experiment_names) - 1}"
+
+
 def log_once(
     signal: pyqtBoundSignal,
     logger: logging.Logger,
