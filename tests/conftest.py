@@ -2,11 +2,12 @@ import gc
 import logging
 import os
 from datetime import UTC, datetime
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import pytest
 
-from ert.plugins import ErtRuntimePlugins
+from tests.site_config_patch import patch_site_config_with_no_queue_options
 
 
 @pytest.fixture
@@ -170,12 +171,16 @@ def use_site_configurations_with_no_site_logging():
 
 
 @pytest.fixture
-def use_site_configurations_with_no_queue_options():
-    def ErtRuntimePluginsWithNoQueueOptions(**kwargs):
-        return ErtRuntimePlugins(**(kwargs | {"queue_options": None}))
+def use_site_configurations_with_no_queue_options(monkeypatch: pytest.MonkeyPatch):
+    no_queue_options_dir = (
+        Path(__file__).parent / "ert_server_no_queue_options_site_config"
+    )
+    monkeypatch.setenv(
+        "PYTHONPATH",
+        os.pathsep.join(
+            filter(None, [str(no_queue_options_dir), os.environ.get("PYTHONPATH")])
+        ),
+    )
 
-    with patch(
-        "ert.plugins.plugin_manager.ErtRuntimePlugins",
-        ErtRuntimePluginsWithNoQueueOptions,
-    ):
+    with patch_site_config_with_no_queue_options():
         yield
