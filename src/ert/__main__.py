@@ -68,11 +68,14 @@ def run_ert_cli(
     run_cli(args, runtime_plugins)
 
 
-def run_ert_storage(args: Namespace, _: ErtRuntimePlugins | None = None) -> None:
+def run_ert_storage(
+    args: Namespace, runtime_plugins: ErtRuntimePlugins | None = None
+) -> None:
     _raise_keyboard_interrupt_on_sigterm_and_sigint()
+    ert_config = ErtConfig.with_plugins(runtime_plugins or get_site_plugins())
     with ErtServerController.start_server(
         verbose=True,
-        project=Path(ErtConfig.from_file(args.config).ens_path),
+        project=Path(ert_config.from_file(args.config).ens_path),
         parent_pid=os.getpid(),
     ) as server:
         server.wait()
@@ -128,8 +131,8 @@ def run_gui_wrapper(args: Namespace, runtime_plugins: ErtRuntimePlugins) -> None
     run_gui(args, runtime_plugins)
 
 
-def run_lint_wrapper(args: Namespace, _: ErtRuntimePlugins) -> None:
-    lint_file(args.config)
+def run_lint_wrapper(args: Namespace, runtime_plugins: ErtRuntimePlugins) -> None:
+    lint_file(args.config, runtime_plugins)
 
 
 def run_auth_command(
