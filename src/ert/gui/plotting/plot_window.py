@@ -647,13 +647,27 @@ class PlotWindow(QMainWindow):
 
             std_dev_images: dict[str, npt.NDArray[np.float32]] = {}
             obs_loc: ObservationPlotLocations | None = None
+            observation_locations_by_experiment: dict[
+                str, ObservationPlotLocations | None
+            ] = {}
             if isinstance(key_def.parameter, Field):
                 plot_widget.showLayerWidget.emit(True)
                 layers = key_def.parameter.ertbox_params.nz
                 plot_widget.updateLayerWidget.emit(layers)
+                experiment_ids = {
+                    ensemble.experiment_id for ensemble in selected_ensembles
+                }
                 obs_loc = transform_observation_locations(
-                    self._api.observation_locations(), key_def.parameter.ertbox_params
+                    self._api.observation_locations(experiment_ids),
+                    key_def.parameter.ertbox_params,
                 )
+                observation_locations_by_experiment = {
+                    experiment_id: transform_observation_locations(
+                        self._api.observation_locations([experiment_id]),
+                        key_def.parameter.ertbox_params,
+                    )
+                    for experiment_id in experiment_ids
+                }
                 if layer is None:
                     plot_widget.resetLayerWidget.emit()
                     layer = 0
@@ -691,6 +705,11 @@ class PlotWindow(QMainWindow):
                 key,
                 layer,
             )
+            plot_context.observation_locations_by_ensemble = {
+                ensemble.id: observation_locations_by_experiment[ensemble.experiment_id]
+                for ensemble in selected_ensembles
+                if ensemble.experiment_id in observation_locations_by_experiment
+            }
             plot_context.observations_by_ensemble = {
                 ensemble.id: observations_by_experiment[ensemble.experiment_id]
                 for ensemble in selected_ensembles

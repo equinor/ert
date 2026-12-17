@@ -19,6 +19,7 @@ def plot_context():
         )
     ]
     context.history_data = None
+    context.observation_locations_by_ensemble = {}
     context.layer = 0
     context.plotConfig.return_value = PlotConfig(title="StdDev Plot")
     return context
@@ -54,6 +55,42 @@ def test_stddev_plot_shows_boxplot(plot_context: PlotContext):
         annotation[0].get_text()
         == f"Min: {min_value:.2f}\nMean: {mean_value:.2f}\nMax: {max_value:.2f}"
     )
+
+
+def test_that_stddev_plot_shows_the_observation_locations_of_each_ensemble(
+    plot_context: PlotContext,
+):
+    ensembles = [
+        EnsembleObject(name, name, False, "experiment", "2012-12-10T00:00:00")
+        for name in ("first", "second")
+    ]
+    plot_context.ensembles.return_value = ensembles
+    plot_context.observation_locations_by_ensemble = {
+        "first": ObservationPlotLocations(
+            x=np.array([1], dtype=np.float32), y=np.array([2], dtype=np.float32)
+        ),
+        "second": None,
+    }
+    figure = Figure()
+
+    StdDevPlot().plot(
+        figure,
+        plot_context,
+        {},
+        {},
+        dict.fromkeys(("first", "second"), np.ones((5, 5))),
+        ObservationPlotLocations(
+            x=np.array([3], dtype=np.float32), y=np.array([4], dtype=np.float32)
+        ),
+    )
+
+    assert {
+        axes.get_title().split(" : ")[1].split()[0]: [
+            collection.get_offsets().tolist() for collection in axes.collections
+        ]
+        for axes in figure.axes
+        if axes.get_title()
+    } == {"first": [[[0.5, 1.5]]], "second": []}
 
 
 def test_that_stddev_plot_does_not_crash_and_returns_early_when_no_ensembles():

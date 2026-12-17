@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from itertools import chain
@@ -426,10 +426,9 @@ class PlotApi:
                 df[col] = df[col].astype(float)
         return df
 
-    def observation_locations(self) -> pd.DataFrame:
+    def observation_locations(self, experiment_ids: Iterable[str]) -> pd.DataFrame:
         all_observations_list = []
-        for experiment in self._client.experiments():
-            experiment_id = str(experiment["id"])
+        for experiment_id in experiment_ids:
             observations = self._client.experiment_observations(experiment_id)
 
             try:

@@ -19,9 +19,11 @@ from PyQt6.QtWidgets import (
 )
 from pytestqt.qtbot import QtBot
 
+from ert.config import Field
 from ert.config.breakthrough_config import BreakthroughConfig
 from ert.config.distribution import RawSettings
 from ert.config.gen_kw_config import DataSource, GenKwConfig
+from ert.field_utils import ErtboxParameters, FieldFileFormat
 from ert.gui.plotting.ert_plots.histogram import HistogramPlot
 from ert.gui.plotting.ert_plots.maps import MISFIT_MAP_TITLE
 from ert.gui.plotting.models import DataTypeSeparator
@@ -1967,3 +1969,57 @@ def test_that_each_ensemble_gets_the_observations_of_its_own_experiment(
         ensemble_id: observations.loc["OBS", 0]
         for ensemble_id, observations in plot_context.observations_by_ensemble.items()
     } == {"first": 1.0, "second": 5.0}
+
+
+def test_that_each_ensemble_gets_the_observation_locations_of_its_own_experiment(
+    qtbot: QtBot, mock_plot_api: MagicMock, monkeypatch: pytest.MonkeyPatch
+):
+    ensembles = [
+        EnsembleObject(
+            name,
+            name,
+            False,
+            f"experiment_{name}",
+            "2026-01-01T00:00:00",
+            experiment_id=f"experiment_id_{name}",
+        )
+        for name in ("first", "second")
+    ]
+    mock_plot_api.responses_api_key_defs = []
+    mock_plot_api.parameters_api_key_defs = [
+        PlotApiKeyDefinition(
+            key="PORO",
+            observations=False,
+            dimensionality=3,
+            metadata={"data_origin": "field"},
+            parameter=Field(
+                name="PORO",
+                ertbox_params=ErtboxParameters(2, 2, 1),
+                file_format=FieldFileFormat.ROFF_BINARY,
+                forward_init=False,
+                forward_init_file="init.roff",
+                output_file="output.roff",
+                grid_file="grid.roff",
+                update_strategy="global",
+            ),
+        )
+    ]
+    mock_plot_api.get_all_ensembles.return_value = ensembles
+    mock_plot_api.observation_locations.side_effect = sorted
+    monkeypatch.setattr(
+        "ert.gui.plotting.plot_window.transform_observation_locations",
+        lambda locations, _: locations,
+    )
+    plot_window = PlotWindow(config_file="", ens_path=Path(), parent=None)
+    qtbot.addWidget(plot_window)
+    plot_window._ensemble_selection_widget.select_all_ensembles()
+    plot_widget = cast(PlotWidget, plot_window._central_tab.currentWidget())
+    monkeypatch.setattr(plot_widget._plotter, "plot", MagicMock())
+
+    plot_window.update_plot()
+
+    plot_context = plot_widget._plotter.plot.call_args.args[1]
+    assert plot_context.observation_locations_by_ensemble == {
+        "first": ["experiment_id_first"],
+        "second": ["experiment_id_second"],
+    }

@@ -75,9 +75,8 @@ def test_that_transform_observation_locations_handles_different_cases(
         assert np.array_equal(result.y, expected_y)
 
 
-def test_that_observation_locations_are_merged_across_experiments():
+def test_that_observation_locations_of_the_given_experiments_are_merged():
     client = MagicMock()
-    client.experiments.return_value = [{"id": "a"}, {"id": "b"}]
     client.experiment_observations.side_effect = lambda experiment_id: (
         [
             {"east": [1.0, 2.0], "north": [3.0, 4.0], "radius": [None, 5.0]},
@@ -89,7 +88,7 @@ def test_that_observation_locations_are_merged_across_experiments():
     api = PlotApi.__new__(PlotApi)
     api._client = client
 
-    first = api.observation_locations()
+    first = api.observation_locations(["a", "b"])
 
     assert first["east"].tolist() == [2.0, 6.0]
     assert first["north"].tolist() == [4.0, 7.0]

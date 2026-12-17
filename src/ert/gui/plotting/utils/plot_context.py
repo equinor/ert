@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from ert.gui.plotting.plot_api import EnsembleObject
 
     from .plot_config import PlotConfig
+    from .plot_types import ObservationPlotLocations
 
 
 class PlotType(StrEnum):
@@ -49,6 +50,9 @@ class PlotContext:
         self._plot_config = plot_config
         self.history_data: DataFrame | None = None
         self.observations_by_ensemble: dict[str, DataFrame] = {}
+        self.observation_locations_by_ensemble: dict[
+            str, ObservationPlotLocations | None
+        ] = {}
         self._layer: int | None = layer
         self._colorbar_range: tuple[float, float] | None = None
 
