@@ -45,6 +45,8 @@ def test_that_building_response_key_definitions_for_many_gen_data_keys_is_fast(
     client = MagicMock()
     client.experiments.return_value = [
         {
+            "name": "experiment",
+            "ensemble_ids": ["ensemble"],
             "responses": {"gen_data": gen_data_config.model_dump(mode="json")},
             "observations": {},
         }

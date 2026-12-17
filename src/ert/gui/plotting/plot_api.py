@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cached_property, lru_cache
@@ -19,6 +20,7 @@ from resfo_utilities import history_key
 from ert.config import ParameterConfig
 from ert.config.known_response_types import KnownResponseTypes
 from ert.config.response_config import ResponseConfig
+from ert.gui.utils import truncate_experiment_name
 from ert.services.ert_client import ErtClient
 from ert.storage.local_experiment import _parameters_adapter as parameter_config_adapter
 from ert.storage.local_experiment import _responses_adapter as response_config_adapter
@@ -51,6 +53,20 @@ class PlotApiKeyDefinition(NamedTuple):
     filter_on: dict[Any, Any] | None = None
     parameter: ParameterConfig | None = None
     response: ResponseConfig | None = None
+    ensemble_ids: frozenset[str] | None = None
+    experiment_names: str | None = None
+
+    @property
+    def display_name(self) -> str:
+        """The key, followed by the experiments it belongs to when another
+        definition in the key list has the same key.
+        """
+        if self.experiment_names is None:
+            return self.key
+        return f"{self.key} ({self.experiment_names})"
+
+    def is_defined_for(self, ensemble_id: str) -> bool:
+        return self.ensemble_ids is None or ensemble_id in self.ensemble_ids
 
 
 class PlotApi:
@@ -146,14 +162,43 @@ class PlotApi:
 
     @cached_property
     def responses_api_key_defs(self) -> list[PlotApiKeyDefinition]:
-        key_defs: dict[str, PlotApiKeyDefinition] = {}
+        """The response keys of all experiments.
 
-        def update_keydef(plot_key_def: PlotApiKeyDefinition) -> None:
-            # Only replace existing key definition if the new has observations
-            if plot_key_def.key not in key_defs or plot_key_def.observations:
-                key_defs[plot_key_def.key] = plot_key_def
+        Experiments that define a key in the same way share one definition,
+        which lists the ensembles of those experiments. Experiments that define
+        a key differently, e.g. as different response types, get one definition
+        each, named after the experiments.
+        """
+        key_defs: dict[tuple[Any, ...], PlotApiKeyDefinition] = {}
+        experiment_names: dict[tuple[Any, ...], list[str]] = {}
+
+        def is_finalized(key_def: PlotApiKeyDefinition) -> bool:
+            return key_def.response is None or key_def.response.are_keys_finalized()
+
+        def update_keydef(key_def: PlotApiKeyDefinition) -> None:
+            definition = (
+                key_def.key,
+                key_def.metadata["data_origin"],
+                key_def.dimensionality,
+                tuple(sorted((key_def.filter_on or {}).items())),
+            )
+            existing = key_defs.get(definition)
+            if existing is None:
+                key_defs[definition] = key_def._replace(ensemble_ids=ensemble_ids)
+            else:
+                key_defs[definition] = existing._replace(
+                    observations=existing.observations or key_def.observations,
+                    response=(
+                        existing.response
+                        if is_finalized(existing)
+                        else key_def.response
+                    ),
+                    ensemble_ids=(existing.ensemble_ids or frozenset()) | ensemble_ids,
+                )
+            experiment_names.setdefault(definition, []).append(experiment["name"])
 
         for experiment in self._client.experiments():
+            ensemble_ids = frozenset(experiment["ensemble_ids"])
             for response_type, metadata in experiment["responses"].items():
                 response_config: KnownResponseTypes = (
                     response_config_adapter.validate_python(metadata)
@@ -209,7 +254,20 @@ class PlotApi:
                     )
                 )
 
-        return list(key_defs.values())
+        definitions_per_key = Counter(
+            key_def.key for key_def in key_defs.values() if is_finalized(key_def)
+        )
+        return [
+            key_def._replace(
+                experiment_names=", ".join(
+                    truncate_experiment_name(name)
+                    for name in experiment_names[definition]
+                )
+            )
+            if definitions_per_key[key_def.key] > 1
+            else key_def
+            for definition, key_def in key_defs.items()
+        ]
 
     def data_for_response(
         self,

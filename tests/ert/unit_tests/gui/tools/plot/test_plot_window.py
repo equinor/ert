@@ -1808,3 +1808,50 @@ def test_that_cross_plot_tab_is_enabled_only_for_observed_seismic_keys(
         ),
         timeout=5000,
     )
+
+
+def test_that_responses_are_only_requested_for_ensembles_that_define_the_selected_key(
+    qtbot: QtBot, mock_plot_api: MagicMock
+):
+    ensembles = [
+        EnsembleObject(name, name, False, f"experiment_{name}", "2026-01-01T00:00:00")
+        for name in ("with_key", "without_key")
+    ]
+    mock_plot_api.responses_api_key_defs = [
+        PlotApiKeyDefinition(
+            "FOPR",
+            metadata={"data_origin": "summary"},
+            observations=True,
+            dimensionality=2,
+            response=MagicMock(type="summary"),
+            ensemble_ids=frozenset({"with_key"}),
+        )
+    ]
+    mock_plot_api.parameters_api_key_defs = []
+    mock_plot_api.data_for_response.return_value = pd.DataFrame(
+        {pd.Timestamp("2023-01-01"): [1.0, 2.0]},
+        index=pd.Index([0, 1], name="Realization"),
+    )
+    mock_plot_api.has_history_data.return_value = True
+    mock_plot_api.history_data.return_value = pd.DataFrame()
+    mock_plot_api.observations_for_key.return_value = pd.DataFrame()
+    mock_plot_api.get_all_ensembles.return_value = ensembles
+
+    plot_window = PlotWindow(config_file="", ens_path=Path(), parent=None)
+    qtbot.addWidget(plot_window)
+    plot_window._ensemble_selection_widget.select_all_ensembles()
+    assert plot_window._ensemble_selection_widget.get_selected_ensembles() == ensembles
+    for mocked_request in (
+        mock_plot_api.data_for_response,
+        mock_plot_api.observations_for_key,
+        mock_plot_api.history_data,
+    ):
+        mocked_request.reset_mock()
+
+    plot_window.update_plot()
+
+    mock_plot_api.data_for_response.assert_called_once_with(
+        ensemble_id="with_key", response_key="FOPR", filter_on=None
+    )
+    mock_plot_api.observations_for_key.assert_called_once_with(["with_key"], "FOPR")
+    mock_plot_api.history_data.assert_called_once_with("FOPR", ["with_key"])
