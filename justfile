@@ -63,15 +63,20 @@ pack-updated-screenshots:
 ert-gui-tests:
     pytest {{pytest_args}} tests/ert/ui_tests/gui -m "not (mpl_image_compare or screenshot_test)"
 
-ert-cli-tests shard="1/1":
-    pytest {{pytest_args}} --session-timeout=4800 --shard {{shard}} tests/ert/ui_tests/cli
+ert-cli-tests:
+    pytest {{pytest_args}} --session-timeout=4800 tests/ert/ui_tests/cli
+
+ert-sharded-tests *args:
+    rstest {{pytest_args}} -n 2 tests/ert/performance_tests tests/ert/ui_tests \
+    -m "not (memory_test or limit_memory or mpl_image_compare or screenshot_test)" \
+    {{args}}
 
 ert-memory-tests:
     pytest {{pytest_args}} tests/ert -m "memory_test"
     pytest {{pytest_args}} tests/ert -m "limit_memory" --memray
 
 ert-unit-tests:
-    pytest {{pytest_args}} -n 4 --dist loadgroup --benchmark-disable tests/ert/unit_tests tests/ert/performance_tests -m "not (memory_test or limit_memory)"
+    pytest {{pytest_args}} -n 4 --dist loadgroup --benchmark-disable tests/ert/unit_tests -m "not (memory_test or limit_memory)"
 
 ert-doc-tests:
     pytest {{pytest_args}} --doctest-modules src/ --ignore src/ert/server

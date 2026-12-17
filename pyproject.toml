@@ -124,6 +124,7 @@ dev = [
     "pytest-xdist",
     "resdata",
     "resfo-utilities[testing]>=1.1.0",
+    "rstest",
     "rust-just",
     "scikit-image",
     "sphinx",
