@@ -984,6 +984,30 @@ def test_that_a_key_defined_alike_by_experiments_is_listed_once_without_their_na
 
 
 def test_that_a_key_defined_as_different_response_types_names_its_first_experiment():
+    seismic = SeismicConfig(
+        keys=["AMPLITUDE"], input_files=["AMPLITUDE.csv"], has_finalized_keys=True
+    )
+    api = _plot_api_for_experiments(
+        _experiment("second", ["ens_2"], _summary("AMPLITUDE")),
+        _experiment("first", ["ens_1"], _summary("AMPLITUDE")),
+        _experiment("third", ["ens_3"], seismic),
+    )
+
+    assert {
+        key_def.display_name: (key_def.metadata["data_origin"], key_def.ensemble_ids)
+        for key_def in api.responses_api_key_defs
+    } == {
+        "AMPLITUDE (first +1)": ("summary", {"ens_1", "ens_2"}),
+        "AMPLITUDE (third)": ("seismic", {"ens_3"}),
+    }
+
+
+def test_that_everest_keys_defined_as_different_response_types_are_not_named(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        "ert.gui.plotting.plot_api.is_everest_application", lambda: True
+    )
     objectives = EverestObjectivesConfig(
         keys=["distance"],
         input_files=["distance"],
@@ -1001,16 +1025,15 @@ def test_that_a_key_defined_as_different_response_types_names_its_first_experime
         lower_bounds=[None],
     )
     api = _plot_api_for_experiments(
-        _experiment("second", ["ens_2"], objectives),
         _experiment("first", ["ens_1"], objectives),
-        _experiment("third", ["ens_3"], constraints),
+        _experiment("second", ["ens_2"], constraints),
     )
 
-    assert {
-        key_def.display_name: (key_def.metadata["data_origin"], key_def.ensemble_ids)
+    assert [
+        (key_def.display_name, key_def.metadata["data_origin"], key_def.ensemble_ids)
         for key_def in api.responses_api_key_defs
-    } == {
-        "distance (first +1)": ("everest_objectives", {"ens_1", "ens_2"}),
-        "distance (third)": ("everest_constraints", {"ens_3"}),
-        "total objective value": ("everest_batch_objectives", {"ens_1", "ens_2"}),
-    }
+    ] == [
+        ("distance", "everest_objectives", {"ens_1"}),
+        ("total objective value", "everest_batch_objectives", {"ens_1"}),
+        ("distance", "everest_constraints", {"ens_2"}),
+    ]

@@ -20,7 +20,7 @@ from resfo_utilities import history_key
 from ert.config import ParameterConfig
 from ert.config.known_response_types import KnownResponseTypes
 from ert.config.response_config import ResponseConfig
-from ert.gui.utils import truncate_experiment_name
+from ert.gui.utils import is_everest_application, truncate_experiment_name
 from ert.services.ert_client import ErtClient
 from ert.storage.local_experiment import _parameters_adapter as parameter_config_adapter
 from ert.storage.local_experiment import _responses_adapter as response_config_adapter
@@ -174,7 +174,8 @@ class PlotApi:
         Experiments that define a key in the same way share one definition,
         which lists the ensembles of those experiments. Experiments that define
         a key differently, e.g. as different response types, get one definition
-        each, named after the experiments.
+        each, named after the experiments. In Everest they are not named, as its
+        key list has a section per response type that tells them apart.
         """
         key_defs: dict[tuple[Any, ...], PlotApiKeyDefinition] = {}
         experiment_names: dict[tuple[Any, ...], list[str]] = {}
@@ -270,7 +271,7 @@ class PlotApi:
                     experiment_names[definition]
                 )
             )
-            if definitions_per_key[key_def.key] > 1
+            if definitions_per_key[key_def.key] > 1 and not is_everest_application()
             else key_def
             for definition, key_def in key_defs.items()
         ]
