@@ -1,8 +1,10 @@
+import csv
+from io import StringIO
 from typing import TYPE_CHECKING
 
 import polars as pl
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QStandardItem, QStandardItemModel
+from PyQt6.QtGui import QKeyEvent, QKeySequence, QStandardItem, QStandardItemModel
 from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
@@ -18,6 +20,31 @@ if TYPE_CHECKING:
     from ert.config import DesignMatrix
 
 
+class _DesignMatrixTable(QTableView):
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.matches(QKeySequence.StandardKey.Copy):
+            self._copy_selection()
+            event.accept()
+        else:
+            super().keyPressEvent(event)
+
+    def _copy_selection(self) -> None:
+        selected = self.selectedIndexes()
+        clipboard = QApplication.clipboard()
+        if not selected or clipboard is None:
+            return
+
+        cells = {(index.row(), index.column()): index.data() for index in selected}
+        rows = sorted({row for row, _ in cells})
+        columns = sorted({column for _, column in cells})
+        with StringIO() as output:
+            writer = csv.writer(output, delimiter="\t", lineterminator="\n")
+            writer.writerows(
+                [cells.get((row, column), "") for column in columns] for row in rows
+            )
+            clipboard.setText(output.getvalue().removesuffix("\n"))
+
+
 class DesignMatrixPanel(QDialog):
     def __init__(
         self,
@@ -29,7 +56,7 @@ class DesignMatrixPanel(QDialog):
 
         self.setWindowTitle(f"Design matrix parameters from {origin}")
 
-        table_view = QTableView(self)
+        table_view = _DesignMatrixTable(self)
         table_view.setEditTriggers(QTableView.EditTrigger.NoEditTriggers)
 
         self.model = self.create_model(design_matrix_df)
