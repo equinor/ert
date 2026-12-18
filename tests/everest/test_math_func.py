@@ -1,12 +1,15 @@
 from pathlib import Path
+from queue import SimpleQueue
 
 import pytest
 import yaml
 
 from ert.base_model_context import use_runtime_plugins
 from ert.config import ConfigWarning
+from ert.ensemble_evaluator import WarningEvent
 from ert.ensemble_evaluator.config import EvaluatorServerConfig
 from ert.plugins import get_site_plugins
+from ert.run_models.event import EverestBatchResultEvent, StatusEvents
 from ert.run_models.everest_run_model import EverestRunModel
 from ert.storage import open_storage
 from ert.utils import makedirs_if_needed
@@ -360,11 +363,14 @@ def test_that_math_func_violating_input_constraints_has_a_result(
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
 @pytest.mark.xdist_group("math_func/config_minimal.yml")
 @pytest.mark.parametrize(
-    ("unsuccessful_batch", "expected_simulations"),
-    [(None, []), (1, ["batch_1", "batch_2"])],
+    ("unsuccessful_batch", "expected_simulations", "expected_replayed"),
+    [
+        (None, [], {(0, True), (1, True), (2, True)}),
+        (1, ["batch_1", "batch_2"], {(0, True), (1, False), (2, False)}),
+    ],
 )
 def test_that_continue_from_replays_the_leading_successful_batches(
-    unsuccessful_batch, expected_simulations, cached_example
+    unsuccessful_batch, expected_simulations, expected_replayed, cached_example
 ):
     cached_path, config_file, _, _ = cached_example("math_func/config_minimal.yml")
     config_yaml = yaml.safe_load(Path(config_file).read_text("utf-8"))
@@ -393,12 +399,25 @@ def test_that_continue_from_replays_the_leading_successful_batches(
     Path("config.yml").write_text(yaml.dump(new_config_dict), encoding="utf-8")
     new_config = EverestConfig.load_file("config.yml")
     site_plugins = get_site_plugins()
+    status_queue: SimpleQueue[StatusEvents] = SimpleQueue()
     with use_runtime_plugins(site_plugins):
-        run_model = EverestRunModel.create(new_config, runtime_plugins=site_plugins)
+        run_model = EverestRunModel.create(
+            new_config, runtime_plugins=site_plugins, status_queue=status_queue
+        )
     try:
         run_model.run_experiment(EvaluatorServerConfig())
     finally:
         run_model._storage.close()
+
+    events = []
+    while not status_queue.empty():
+        events.append(status_queue.get_nowait())
+    assert not any(isinstance(event, WarningEvent) for event in events)
+    assert {
+        (event.batch, event.replayed)
+        for event in events
+        if isinstance(event, EverestBatchResultEvent)
+    } == expected_replayed
 
     with open_storage(new_config.storage_dir, mode="r") as storage:
         new_objectives = {
@@ -447,16 +466,25 @@ def test_that_continue_from_evaluates_batches_when_replay_data_differs(
     Path("config.yml").write_text(yaml.dump(new_config_dict), encoding="utf-8")
     new_config = EverestConfig.load_file("config.yml")
     site_plugins = get_site_plugins()
+    status_queue: SimpleQueue[StatusEvents] = SimpleQueue()
     with use_runtime_plugins(site_plugins):
-        run_model = EverestRunModel.create(new_config, runtime_plugins=site_plugins)
+        run_model = EverestRunModel.create(
+            new_config, runtime_plugins=site_plugins, status_queue=status_queue
+        )
     try:
         run_model.run_experiment(EvaluatorServerConfig())
     finally:
         run_model._storage.close()
 
-    assert "the requested model realizations differ from the stored batch" in (
-        caplog.text
-    )
+    warning = "the requested model realizations differ from the stored batch"
+    assert warning in caplog.text
+    warnings = []
+    while not status_queue.empty():
+        event = status_queue.get_nowait()
+        if isinstance(event, WarningEvent):
+            warnings.append(event.msg)
+    assert len(warnings) == 1
+    assert warning in warnings[0]
     simulation_dir = Path(new_config.simulation_dir)
     assert sorted(path.name for path in simulation_dir.iterdir()) == [
         "batch_0",
