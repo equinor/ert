@@ -74,10 +74,6 @@ def plotCross(
         axes.set_axis_off()
         return
 
-    # Manual removal of duplicates to reduce size of observation data due to issue
-    # https://github.com/equinor/ert/issues/14466
-    observation_data = observation_data.T.drop_duplicates().T
-
     all_obs: list[np.ndarray] = []
     all_resp: list[np.ndarray] = []
 
@@ -88,12 +84,15 @@ def plotCross(
     ):
         config.set_current_color(color_index)
 
-        if data.empty:
+        observations_of_ensemble = plot_context.observations_by_ensemble.get(
+            ensemble.id, observation_data
+        )
+        if data.empty or observations_of_ensemble.empty:
             continue
 
         obs_values, resp_values = _match_obs_to_responses(
             data,
-            obs_data=observation_data,
+            obs_data=observations_of_ensemble,
             key_def=key_def,
             response_type=response_type,
         )

@@ -139,11 +139,17 @@ class MisfitsPlot:
             return
 
         response_type = key_def.metadata["data_origin"]
-        data_with_misfits = wide_pandas_to_long_polars_with_misfits(
-            {(eo.name, eo.id): df for eo, df in ensemble_to_data_map.items()},
-            observation_data,
-            response_type,
-        )
+        data_with_misfits: dict[tuple[str, str], pl.DataFrame] = {}
+        for ensemble, df in ensemble_to_data_map.items():
+            observations_of_ensemble = plot_context.observations_by_ensemble.get(
+                ensemble.id, observation_data
+            )
+            if not observations_of_ensemble.empty:
+                data_with_misfits |= wide_pandas_to_long_polars_with_misfits(
+                    {(ensemble.name, ensemble.id): df},
+                    observations_of_ensemble,
+                    response_type,
+                )
 
         if all(df.is_empty() for df in data_with_misfits.values()):
             self._show_no_data(figure, "No misfit data available")

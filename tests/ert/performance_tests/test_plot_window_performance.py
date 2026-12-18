@@ -25,11 +25,12 @@ def test_that_building_observation_locations_for_many_observations_is_fast(
         for _ in range(num_observations)
     ]
     client = MagicMock()
-    client.experiments.return_value = [{"id": str(i)} for i in range(num_experiments)]
     client.experiment_observations.return_value = observations
     api = PlotApi(Path(), ert_client=client)
 
-    locations = benchmark(api.observation_locations)
+    locations = benchmark(
+        api.observation_locations, [str(i) for i in range(num_experiments)]
+    )
 
     assert len(locations) == num_experiments * num_observations
 
@@ -45,6 +46,8 @@ def test_that_building_response_key_definitions_for_many_gen_data_keys_is_fast(
     client = MagicMock()
     client.experiments.return_value = [
         {
+            "name": "experiment",
+            "ensemble_ids": ["ensemble"],
             "responses": {"gen_data": gen_data_config.model_dump(mode="json")},
             "observations": {},
         }

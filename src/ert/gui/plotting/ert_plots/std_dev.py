@@ -68,9 +68,12 @@ class StdDevPlot:
 
                     im = ax_heat.imshow(data, cmap="viridis", aspect="equal")
 
-                    if obs_loc is not None:
-                        xs = obs_loc.x - 0.5
-                        ys = obs_loc.y - 0.5
+                    locations = plot_context.observation_locations_by_ensemble.get(
+                        ensemble.id, obs_loc
+                    )
+                    if locations is not None:
+                        xs = locations.x - 0.5
+                        ys = locations.y - 0.5
 
                         ax_heat.scatter(
                             xs,

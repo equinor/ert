@@ -118,43 +118,38 @@ def test_that_plot_cross_skips_ensembles_when_no_responses_match_observation_key
     assert fig.axes[0].get_lines() == []
 
 
-def test_that_plot_cross_drops_duplicate_observation_points(
+def test_that_plot_cross_matches_each_ensemble_with_its_own_observations(
     make_ensemble, make_plot_context
 ):
     fig = plt.figure()
     ensemble1 = make_ensemble("ensemble1", "id1")
-    plot_context = make_plot_context([ensemble1])
+    ensemble2 = make_ensemble("ensemble2", "id2")
+    plot_context = make_plot_context([ensemble1, ensemble2])
     ensemble_data = pd.DataFrame([[1, 2]], columns=["1,1", "2,2"])
     ensemble_data.index.name = "realization"
-    ensemble_to_data_map = {
-        ensemble1: ensemble_data,
+    plot_context.observations_by_ensemble = {
+        "id1": pd.DataFrame(
+            [[10, 20], [1.0, 2.0], ["1,1", "2,2"]],
+            index=["OBS", "STD", "key_index"],
+        ),
+        "id2": pd.DataFrame(
+            [[30, 40], [1.0, 2.0], ["1,1", "2,2"]],
+            index=["OBS", "STD", "key_index"],
+        ),
     }
-    observation_data = pd.DataFrame(
-        [[10, 20, 10], [1.0, 2.0, 1.0], ["1,1", "2,2", "1,1"]],
-        index=["OBS", "STD", "key_index"],
-    )
 
     plotCross(
         fig,
         plot_context,
-        ensemble_to_data_map=ensemble_to_data_map,
-        observation_data=observation_data,
+        ensemble_to_data_map={ensemble1: ensemble_data, ensemble2: ensemble_data},
+        observation_data=plot_context.observations_by_ensemble["id1"],
         key_def=make_plot_api(),
         response_type="seismic",
     )
 
-    lines = fig.axes[0].get_lines()
-    assert len(lines) == 2
-    line = lines[0]
-    assert np.array_equal(line.get_xdata(), np.array([10.0, 20.0]))
-    assert np.array_equal(line.get_ydata(), np.array([1.0, 2.0]))
-
-    config = plot_context.plotConfig()
-    style = config.distribution_style()
-    assert line.get_color() == style.color
-    assert line.get_alpha() == style.alpha
-    assert "experiment : ensemble1" in config.legend_labels()
-    assert line in config.legend_items()
+    first, second, _identity_line = fig.axes[0].get_lines()
+    assert np.array_equal(first.get_xdata(), np.array([10.0, 20.0]))
+    assert np.array_equal(second.get_xdata(), np.array([30.0, 40.0]))
 
 
 def test_that_plot_cross_matches_responses_within_seismic_tolerance(

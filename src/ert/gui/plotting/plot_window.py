@@ -56,7 +56,10 @@ from ert.gui.plotting.utils.plot_maps import (
 )
 from ert.gui.plotting.widgets.plot_controls.map_overlay_options import MapOverlayOptions
 from ert.gui.plotting.widgets.plot_side_panel import PlotSidePanel
-from ert.gui.utils import is_everest_application
+from ert.gui.utils import (
+    first_experiment_and_number_of_others,
+    is_everest_application,
+)
 from ert.server.common import get_storage_api_version
 from ert.services import ServerBootFail
 from ert.utils import log_duration
@@ -527,6 +530,11 @@ class PlotWindow(QMainWindow):
             selected_ensembles = (
                 self._ensemble_selection_widget.get_selected_ensembles()
             )
+            ensembles_with_key = [
+                ensemble
+                for ensemble in selected_ensembles
+                if key_def.is_defined_for(ensemble.id)
+            ]
             ensemble_to_data_map: dict[EnsembleObject, pd.DataFrame] = {}
             field_layer = layer if layer is not None else 0
 
@@ -550,7 +558,9 @@ class PlotWindow(QMainWindow):
             ) -> tuple[EnsembleObject, pd.DataFrame | BaseException | None]:
                 try:  # ruff: ignore[too-many-statements-in-try-clause]
                     data = None
-                    if is_gradient_plot:
+                    if ensemble not in ensembles_with_key:
+                        data = pd.DataFrame()
+                    elif is_gradient_plot:
                         data = self._api.data_for_gradient(ensemble.id, key)
                     elif is_waterfall_plot and key_def.parameter is not None:
                         data = self._api.data_for_waterfall(
@@ -622,25 +632,42 @@ class PlotWindow(QMainWindow):
                         log_scale_valid_values = False
                         break
 
-            observations = pd.DataFrame()
-            if key_def.observations and selected_ensembles:
+            observations_by_experiment: dict[str, pd.DataFrame] = {}
+            if key_def.observations and ensembles_with_key:
                 try:
-                    observations = self._api.observations_for_key(
-                        [ensembles.id for ensembles in selected_ensembles],
+                    observations_by_experiment = self._api.observations_by_experiment(
+                        [ensemble.id for ensemble in ensembles_with_key],
                         key_def.key,
                     )
                 except BaseException as e:
                     handle_exception(e)
+            observations = self._select_observations(
+                observations_by_experiment, ensembles_with_key
+            )
 
             std_dev_images: dict[str, npt.NDArray[np.float32]] = {}
             obs_loc: ObservationPlotLocations | None = None
+            observation_locations_by_experiment: dict[
+                str, ObservationPlotLocations | None
+            ] = {}
             if isinstance(key_def.parameter, Field):
                 plot_widget.showLayerWidget.emit(True)
                 layers = key_def.parameter.ertbox_params.nz
                 plot_widget.updateLayerWidget.emit(layers)
+                experiment_ids = {
+                    ensemble.experiment_id for ensemble in selected_ensembles
+                }
                 obs_loc = transform_observation_locations(
-                    self._api.observation_locations(), key_def.parameter.ertbox_params
+                    self._api.observation_locations(experiment_ids),
+                    key_def.parameter.ertbox_params,
                 )
+                observation_locations_by_experiment = {
+                    experiment_id: transform_observation_locations(
+                        self._api.observation_locations([experiment_id]),
+                        key_def.parameter.ertbox_params,
+                    )
+                    for experiment_id in experiment_ids
+                }
                 if layer is None:
                     plot_widget.resetLayerWidget.emit()
                     layer = 0
@@ -664,10 +691,10 @@ class PlotWindow(QMainWindow):
                 except BaseException as e:
                     handle_exception(e)
 
-            plot_config = PlotConfig(title=key_def.key)
+            plot_config = PlotConfig(title=key_def.display_name)
             if selected_tab == STATISTICS:
                 self._statistics_options.update_plot_context(plot_config)
-            plot_config.set_title(self._titles.get(key_def.key, key_def.key))
+            plot_config.set_title(self._titles.get(key_def.key, key_def.display_name))
             plot_config.set_x_label(self._x_labels.get(key_def.key))
             plot_config.set_y_label(self._y_labels.get(key_def.key))
 
@@ -678,6 +705,16 @@ class PlotWindow(QMainWindow):
                 key,
                 layer,
             )
+            plot_context.observation_locations_by_ensemble = {
+                ensemble.id: observation_locations_by_experiment[ensemble.experiment_id]
+                for ensemble in selected_ensembles
+                if ensemble.experiment_id in observation_locations_by_experiment
+            }
+            plot_context.observations_by_ensemble = {
+                ensemble.id: observations_by_experiment[ensemble.experiment_id]
+                for ensemble in selected_ensembles
+                if ensemble.experiment_id in observations_by_experiment
+            }
 
             if (
                 plot_widget.name == MAPS
@@ -747,12 +784,12 @@ class PlotWindow(QMainWindow):
             if (
                 plot_widget.name == MAPS
                 and plot_context.polygon_outline
-                and selected_ensembles
+                and ensembles_with_key
             ):
                 try:
                     plot_context.observation_boundaries = (
                         self._api.observation_boundaries(
-                            selected_ensembles[0].id, key_def.key
+                            ensembles_with_key[0].id, key_def.key
                         )
                     )
                 except BaseException as e:
@@ -766,7 +803,7 @@ class PlotWindow(QMainWindow):
                 try:
                     plot_context.history_data = self._api.history_data(
                         key,
-                        [e.id for e in plot_context.ensembles()],
+                        [e.id for e in ensembles_with_key],
                     )
                 except BaseException as e:
                     handle_exception(e)
@@ -798,6 +835,50 @@ class PlotWindow(QMainWindow):
                 obs_loc,
                 key_def,
             )
+
+    def _select_observations(
+        self,
+        observations_by_experiment: dict[str, pd.DataFrame],
+        ensembles: list[EnsembleObject],
+    ) -> pd.DataFrame:
+        """The observations to show together with the responses. If the
+        experiments of the ensembles have different observations, the user
+        selects which experiment to show observations from. Experiments with
+        the same observations are offered as one.
+        """
+        experiments_with_same_observations: list[dict[str, str]] = []
+        for experiment_id, experiment_name in {
+            ensemble.experiment_id: ensemble.experiment_name for ensemble in ensembles
+        }.items():
+            observations = observations_by_experiment.get(experiment_id)
+            if observations is None or observations.empty:
+                continue
+            for experiments in experiments_with_same_observations:
+                if observations.equals(
+                    observations_by_experiment[next(iter(experiments))]
+                ):
+                    experiments[experiment_id] = experiment_name
+                    break
+            else:
+                experiments_with_same_observations.append(
+                    {experiment_id: experiment_name}
+                )
+        if not experiments_with_same_observations:
+            return pd.DataFrame()
+
+        selected_experiment = self._general_options.select_observations_experiment(
+            {
+                next(iter(experiments)): first_experiment_and_number_of_others(
+                    list(experiments.values())
+                )
+                for experiments in experiments_with_same_observations
+            }
+            if len(experiments_with_same_observations) > 1
+            else {}
+        )
+        return observations_by_experiment[
+            selected_experiment or next(iter(experiments_with_same_observations[0]))
+        ]
 
     def getSelectedKey(self) -> PlotApiKeyDefinition | None:
         return self._data_type_keys_widget.getSelectedItem()
