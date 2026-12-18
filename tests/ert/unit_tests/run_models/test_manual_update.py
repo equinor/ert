@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+from polars.testing import assert_frame_equal
 
 from ert.config import ErtConfig, GenKwConfig, LocalizationType
 from ert.ensemble_evaluator import EvaluatorServerConfig
@@ -22,17 +23,20 @@ from ert.storage import Storage, open_storage
 
 @pytest.mark.slow
 @pytest.mark.parametrize("mode", [MANUAL_UPDATE_MODE, MANUAL_ENIF_UPDATE_MODE])
-def test_that_manual_update_from_ensemble_experiment_supports_all_update_modes(
+def test_that_manual_updates_preserve_fixed_parameter_values_from_the_prior(
     copy_poly_case, mode
 ):
     config_file = Path("poly.ert")
+    fixed_prior = Path("fixed_prior")
+    fixed_prior.write_text("fixed CLAMPED_NORMAL 0 1 -1 1\n", encoding="utf-8")
 
     Path("some_template.txt").write_text("<IENS>", encoding="utf-8")
 
     run_template = "RUN_TEMPLATE some_template.txt TEMPLATE_FILE:poly.tmpl"
-    with Path(config_file).open("a", encoding="utf-8") as fh:
+    with config_file.open("a", encoding="utf-8") as fh:
         fh.write(f"\n{run_template}\n")
-        fh.write("\nNUM_REALIZATIONS 2\n")
+        fh.write("NUM_REALIZATIONS 2\nRANDOM_SEED 1234\n")
+        fh.write("GEN_KW FIXED fixed_prior UPDATE:FALSE\n")
 
     ert_config = ErtConfig.from_file("poly.ert")
 
@@ -53,10 +57,11 @@ def test_that_manual_update_from_ensemble_experiment_supports_all_update_modes(
         previous_ensemble = next(iter(previous_experiment.ensembles))
         assert previous_ensemble is not None
         ensemble_id_to_update = str(previous_ensemble.id)
+        fixed_values = previous_ensemble.load_scalar_keys(["fixed"], transformed=True)
 
-    # Construct the ManualUpdate runmodel with the previous ensemble
+    fixed_prior.write_text("fixed TRUNCATED_NORMAL 0 1 -1 1\n", encoding="utf-8")
     manual_update_model = create_model(
-        ert_config,
+        ErtConfig.from_file("poly.ert"),
         args=Namespace(
             mode=mode,
             ensemble_id=ensemble_id_to_update,
@@ -74,7 +79,9 @@ def test_that_manual_update_from_ensemble_experiment_supports_all_update_modes(
     with open_storage(manual_update_model.storage_path, mode="r") as storage:
         manual_update_exp = storage.get_experiment_by_name("my manual update")
         posterior_ens = manual_update_exp.get_ensemble_by_name("updated_ens1")
-        assert posterior_ens is not None
+        assert_frame_equal(
+            posterior_ens.load_scalar_keys(["fixed"], transformed=True), fixed_values
+        )
 
 
 @pytest.mark.parametrize(

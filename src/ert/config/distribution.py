@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal, Self, TypeVar, override
 
 import numpy as np
 from pydantic import BaseModel, Field, field_validator, model_validator
-from scipy.special import betaincinv, ndtr
+from scipy.special import betaincinv, log_ndtr, ndtr, ndtri_exp
 
 from .parsing import ConfigValidationError, ConfigWarning, ErrorInfo
 
@@ -185,8 +185,10 @@ class LogNormalSettings(TransSettingsValidation):
         return np.exp(x * self.std + self.mean)
 
 
-class TruncNormalSettings(TransSettingsValidation):
-    name: Literal["truncated_normal"] = "truncated_normal"
+class _BoundedNormalSettings(TransSettingsValidation):
+    model_config = {"allow_inf_nan": False}
+
+    name: str
     mean: float = 0.0
     std: float = 1.0
     min: float = 0.0
@@ -196,9 +198,8 @@ class TruncNormalSettings(TransSettingsValidation):
     @classmethod
     def std_must_be_positive(cls, value: float) -> float:
         if value <= 0:
-            raise ConfigValidationError(
-                f"Negative STD {value} for truncated normal distribution"
-            )
+            name = cls.model_fields["name"].default
+            raise ConfigValidationError(f"Negative STD {value} for {name} distribution")
         return value
 
     @model_validator(mode="after")
@@ -206,9 +207,95 @@ class TruncNormalSettings(TransSettingsValidation):
         if not (self.min < self.max):
             raise ConfigValidationError(
                 f"Minimum {self.min} must be strictly less than"
-                f" the maximum {self.max} for truncated_normal distribution"
+                f" the maximum {self.max} for {self.name} distribution"
             )
         return self
+
+
+class TruncNormalSettings(_BoundedNormalSettings):
+    name: Literal["truncated_normal"] = "truncated_normal"
+
+    @property
+    def _standardized_limits(self) -> tuple[float, float]:
+        return (self.min - self.mean) / self.std, (self.max - self.mean) / self.std
+
+    @staticmethod
+    def _log_cdf_limits(a: float, b: float) -> tuple[float, float]:
+        # Reflect right-tail intervals so both CDFs don't round to one.
+        if a > 0:
+            a, b = -b, -a
+        return log_ndtr(a), log_ndtr(b)
+
+    @model_validator(mode="after")
+    def valid_standardized_limits(self) -> Self:
+        a, b = self._standardized_limits
+        if not math.isfinite(a) or not math.isfinite(b):
+            raise ConfigValidationError(
+                f"Truncated normal limits {self.min} and {self.max} overflow "
+                f"when standardized with mean {self.mean} "
+                f"and standard deviation {self.std}"
+            )
+        # Reserve at least three significant digits for the difference in float64.
+        lower, upper = self._log_cdf_limits(a, b)
+        if math.isclose(lower, upper, rel_tol=1e-12):
+            raise ConfigValidationError(
+                f"Truncated normal limits {self.min} and {self.max} have "
+                f"indistinguishable probabilities for mean {self.mean} "
+                f"and standard deviation {self.std}"
+            )
+        return self
+
+    def transform_numpy(self, x: np.ndarray) -> np.ndarray:
+        """Map latent x to the truncated normal quantile at u = Phi(x).
+
+        Let Z be standard normal, Phi its CDF and Phi^-1 its inverse CDF.
+        For 0 < p < 1, P(Phi(Z) <= p) = P(Z <= Phi^-1(p)) = p.
+        Thus u is uniform for prior draws x. After an update x need not
+        be standard normal, but we use the same map.
+
+        Standardize each limit as (limit - mean) / std to get a and b.
+        Truncation keeps mass M = Phi(b) - Phi(a). For a <= z <= b,
+        the truncated CDF is the fraction of that mass below z:
+            F(z) = P(a <= Z <= z) / M = (Phi(z) - Phi(a)) / M.
+
+        Setting F(z) = u splits M into u * M below z and (1 - u) * M above.
+        Add back the excluded tails and use symmetry, 1 - Phi(t) = Phi(-t):
+            Phi(z)  = Phi(a) + u * M
+            Phi(-z) = Phi(-b) + (1 - u) * M = Phi(-b) + Phi(-x) * M.
+
+        An update can push x into either tail. At x = 8.3, ndtr(x) rounds
+        to 1, losing the upper tail. Invert the smaller tail directly and
+        work in log space because ndtr(-40) underflows to 0.
+
+        For the inversion, see Botev and L'Ecuyer (2017), Sec. 2, Eqs. (2)-(3):
+        https://doi.org/10.4108/eai.25-10-2016.2266879
+        """
+        a, b = self._standardized_limits
+        x = np.asarray(x, dtype=np.float64)
+
+        # Reflection preserves the mass: Phi(-a) - Phi(-b) = M.
+        lower, upper = self._log_cdf_limits(a, b)
+        # M = exp(upper) * (1 - exp(lower - upper)).
+        # expm1(t) computes exp(t) - 1 accurately near zero.
+        log_mass = upper + math.log(-math.expm1(lower - upper))
+
+        # log_ndtr(t) = log(Phi(t)); logaddexp(log(p), log(q)) = log(p + q).
+        # NaN marks a missing value; logaddexp would warn about it.
+        with np.errstate(invalid="ignore"):
+            log_below = np.logaddexp(log_ndtr(a), log_ndtr(x) + log_mass)
+            log_above = np.logaddexp(log_ndtr(-b), log_ndtr(-x) + log_mass)
+
+        # The smaller tail is at most 1/2. Rounding above it can flip the sign.
+        log_tail = np.minimum(log_below, log_above)
+        z = ndtri_exp(np.minimum(log_tail, -math.log(2)))
+        # ndtri_exp(log(p)) = Phi^-1(p), which gives -z for the upper tail.
+        z = np.where(log_below <= log_above, z, -z)
+        # Rounding can leave the result just outside the limits.
+        return np.clip(self.mean + self.std * z, self.min, self.max)
+
+
+class ClampedNormalSettings(_BoundedNormalSettings):
+    name: Literal["clamped_normal"] = "clamped_normal"
 
     def transform_numpy(self, x: np.ndarray) -> np.ndarray:
         return np.clip(x * self.std + self.mean, self.min, self.max)
@@ -442,6 +529,7 @@ DistributionSettings = Annotated[
     | ConstSettings
     | NormalSettings
     | TruncNormalSettings
+    | ClampedNormalSettings
     | ErrfSettings
     | DerrfSettings
     | TriangularSettings
@@ -455,6 +543,7 @@ DISTRIBUTION_CLASSES: dict[str, type[DistributionSettings]] = {
     "UNIFORM": UnifSettings,
     "LOGUNIF": LogUnifSettings,
     "TRUNCATED_NORMAL": TruncNormalSettings,
+    "CLAMPED_NORMAL": ClampedNormalSettings,
     "RAW": RawSettings,
     "CONST": ConstSettings,
     "DUNIF": DUnifSettings,
