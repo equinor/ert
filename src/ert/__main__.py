@@ -508,7 +508,6 @@ def get_ert_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
             type=valid_port_range,
             required=False,
             help="Inclusive START-END port range for the ERT server "
-            "(not the ensemble evaluator), e.g. 51850-51870 "
             "(default: 51850-51870)",
             default=ERT_SERVER_PORT_RANGE,
         )
