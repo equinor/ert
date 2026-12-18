@@ -140,6 +140,39 @@ def test_that_shutdown_closes_the_shared_client(server, monkeypatch):
     assert SharedClient._instance is None
 
 
+@pytest.mark.script(
+    """\
+fd = int(os.environ["ERT_COMM_FD"])
+os.write(fd, b'{"authtoken": "test123", "urls": ["url"]}')
+os.close(fd)
+"""
+)
+def test_that_shutdown_clears_the_singleton_and_lock_when_closing_the_client_fails(
+    server_script, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(
+        ert_server_controller, "_ERT_SERVER_EXECUTABLE_FILE", server_script
+    )
+    monkeypatch.setattr(
+        ErtServerController, "_drain_status_events_before_shutdown", lambda self: None
+    )
+    monkeypatch.setattr(
+        SharedClient, "close_client", MagicMock(side_effect=RuntimeError("boom"))
+    )
+    controller = ErtServerController.start_server(tmp_path).__enter__()
+    server_process = controller._thread_that_starts_server_process
+    assert server_process is not None
+    try:
+        with pytest.raises(RuntimeError, match="boom"):
+            controller.shutdown()
+
+        assert ErtServerController._instance is None
+        assert controller._server_lock is None
+        assert not (tmp_path / ert_server_controller._ERT_SERVER_LOCK_FILE).exists()
+    finally:
+        server_process.shutdown()
+
+
 @pytest.mark.slow
 @pytest.mark.script(
     """\

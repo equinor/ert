@@ -426,20 +426,21 @@ class ErtServerController:
         if self._thread_that_starts_server_process is None:
             return -1
 
-        self._drain_status_events_before_shutdown()
+        try:
+            self._drain_status_events_before_shutdown()
 
-        from .shared_client import SharedClient  # ruff: ignore[import-outside-top-level]
+            from .shared_client import (  # ruff: ignore[import-outside-top-level]
+                SharedClient,
+            )
 
-        SharedClient.close_client()
-
-        self.__class__._instance = None
-        error_code = self._thread_that_starts_server_process.shutdown()
-        self._thread_that_starts_server_process = None
-        if self._server_lock is not None:
-            _release_server_lock(self._server_lock)
-            self._server_lock = None
-
-        return error_code
+            SharedClient.close_client()
+            return self._thread_that_starts_server_process.shutdown()
+        finally:
+            self.__class__._instance = None
+            self._thread_that_starts_server_process = None
+            if self._server_lock is not None:
+                _release_server_lock(self._server_lock)
+                self._server_lock = None
 
     def _drain_status_events_before_shutdown(self) -> None:
         """Gives the server a chance to pass queued status events to the
