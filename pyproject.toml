@@ -21,12 +21,12 @@ classifiers = [
     "Environment :: Other Environment",
     "Intended Audience :: Science/Research",
     "Natural Language :: English",
-    "Programming Language :: Python",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
-    "Topic :: Scientific/Engineering",
+    "Programming Language :: Python",
     "Topic :: Scientific/Engineering :: Physics",
+    "Topic :: Scientific/Engineering",
 ]
 dynamic = ["version"]
 dependencies = [
@@ -46,6 +46,7 @@ dependencies = [
     "lark",
     "lxml",
     "matplotlib>=3.11.1",
+    "natsort>=8.4.0",
     "networkx",
     "numpy",
     "openpyxl",
@@ -61,15 +62,18 @@ dependencies = [
     "pyarrow", # extra dependency for pandas (parquet)
     "pydantic > 2",
     "pyqt6 < 6.10.0",  # rhel8 https://www.riverbankcomputing.com/pipermail/pyqt/2025-October/046342.html
+    "python-calamine>=0.8.2",
     "pyyaml",
     "pyzmq",
     "requests",
+    "resfo-utilities>=1.1.0",
     "resfo>=5.0.0",
     "ropt-dakota>=0.30,<0.31",
     "ropt>=0.30,<0.31",
     "ruamel.yaml",
     "scipy >= 1.10.1",
     "seaborn",
+    "shapely>=2.1.2",
     "surfio>=0.0.11",
     "tables", # extra dependency for pandas (hdf5)
     "tabulate",
@@ -79,15 +83,11 @@ dependencies = [
     "websockets",
     "xarray",
     "xtgeo >= 3.3.0",
-    "resfo-utilities>=1.1.0",
-    "natsort>=8.4.0",
-    "shapely>=2.1.2",
-    "python-calamine>=0.8.2",
 ]
 
 [project.scripts]
-ert = "ert.__main__:main"
 "fm_dispatch.py" = "_ert.forward_model_runner.fm_dispatch:main"
+ert = "ert.__main__:main"
 everest = "everest.bin.main:start_everest"
 everserver = "everest.everserver.server:main"
 fmudesign = "fmudesign.fmudesignrunner:main"
@@ -99,7 +99,9 @@ Repository = "https://github.com/equinor/ert"
 dev = [
     "furo",
     "gaussianfft",
+    "httpx2>=2.16.0",
     "hypothesis!=6.102.0,!=6.112.3,>=6.85",
+    "json-schema-for-humans",
     "jsonpath_ng",
     "jupyter",
     "jupytext",
@@ -107,9 +109,11 @@ dev = [
     "minires",
     "nbsphinx",
     "oil_reservoir_synthesizer",
+    "pytest",
     "pytest-asyncio",
     "pytest-benchmark",
     "pytest-cov",
+    "pytest-durations",
     "pytest-memray",
     "pytest-mock",
     "pytest-mpl",
@@ -118,36 +122,32 @@ dev = [
     "pytest-snapshot",
     "pytest-timeout",
     "pytest-xdist",
-    "pytest-durations",
-    "pytest",
     "resdata",
+    "resfo-utilities[testing]>=1.1.0",
     "rust-just",
     "scikit-image",
     "sphinx",
     "sphinx-argparse",
-    "sphinx-autobuild",
     "sphinx-autoapi",
+    "sphinx-autobuild",
     "sphinx-copybutton",
     "sphinxcontrib.datatemplates",
-    "json-schema-for-humans",
     "xlsxwriter>=3.2.3",
-    "resfo-utilities[testing]>=1.1.0",
-    "httpx2>=2.16.0",
 ]
 style = ["pre-commit"]
 types = [
     "mypy",
-    "types-lxml",
-    "types-requests",
     "types-PyYAML",
     "types-decorator",
     "types-docutils",
-    "types-tqdm",
+    "types-lxml",
+    "types-networkx",
     "types-openpyxl",
     "types-psutil",
-    "types-tabulate",
-    "types-networkx",
+    "types-requests",
     "types-shapely",
+    "types-tabulate",
+    "types-tqdm",
 ]
 
 [tool.setuptools]
@@ -157,9 +157,9 @@ platforms = ["all"]
 [tool.setuptools.package-data]
 ert = [
     "gui/resources/**/*",
-    "resources/**/*",
     "logging/logger.conf",
     "logging/storage_log.conf",
+    "resources/**/*",
 ]
 everest = ["data/**/*", "*.tmpl", "everserver/jobs/everserver"]
 "fmudesign.examples" = ["*.xlsx", "*.yml", "*.yaml", "*.toml"]
@@ -172,26 +172,26 @@ addopts = "-ra --strict-markers --dist loadgroup"
 norecursedirs = [
     "*.egg",
     ".*",
-    "snapshots",
     "baseline",
-    "tests/everest/test_data",
-    "tests/ert/unit_tests/scheduler/bin",
+    "snapshots",
     "tests/ert/unit_tests/gui/tools/file",
+    "tests/ert/unit_tests/scheduler/bin",
+    "tests/everest/test_data",
 ]
 markers = [
-    "memory_test",
     "creates_tmpdir",
-    "snapshot_test",
+    "fuzzing",
+    "high_utilization",
+    "memory_test",
     "out_of_memory",
     "requires_eclipse",
     "requires_window_manager",
     "screenshot_test",
     "script",
-    "slow",
-    "unreliable",
-    "high_utilization",
     "skip_mac_ci",
-    "fuzzing"
+    "slow",
+    "snapshot_test",
+    "unreliable",
 ]
 log_cli = "false"
 asyncio_mode = "auto"
@@ -217,13 +217,9 @@ line-length = 88
 select = [
     "A",     # flake8-builtins
     "AIR",
-    "missing-type-function-argument",
-    "missing-return-type-special-method",
     "ASYNC", # flake8-async
     "B",     # flake-8-bugbear
     "C4",    # flake8-comprehensions
-    "unnecessary-multiline-docstring",
-    "new-line-after-last-paragraph",
     "DJ",
     "DTZ",
     "E",     # pycodestyle
@@ -231,7 +227,6 @@ select = [
     "F",     # pyflakes
     "FA",
     "FAST",
-    "boolean-default-value-positional-argument",
     "FIX",
     "FLY",
     "FURB",  # refurb
@@ -251,8 +246,6 @@ select = [
     "PLW",
     "PT",    # pytest
     "PTH",
-    "path-constructor-current-directory",
-    "builtin-open",
     "PYI",
     "Q",
     "RET",
@@ -262,13 +255,20 @@ select = [
     "SIM",   # flake-8-simplify
     "SLOT",
     "TD",
-    "banned-api", # (bare os.chdir in tests)
     "TID",
-    "useless-try-except",
-    "try-consider-else",
     "UP",    # pyupgrade
     "W",     # pycodestyle
-    "YTT"
+    "YTT",
+    "banned-api", # (bare os.chdir in tests)
+    "boolean-default-value-positional-argument",
+    "builtin-open",
+    "missing-return-type-special-method",
+    "missing-type-function-argument",
+    "new-line-after-last-paragraph",
+    "path-constructor-current-directory",
+    "try-consider-else",
+    "unnecessary-multiline-docstring",
+    "useless-try-except",
 ]
 preview = true
 ignore = [
@@ -294,14 +294,14 @@ external = ["DC"]
 
 [tool.ruff.lint.extend-per-file-ignores]
 "tests/*" = [
-    "global-statement",
-    "unused-async",
     "assignment-in-assert",
     "asyncio-dangling-task",
-    "invalid-envvar-default",
-    "used-dummy-variable",
-    "implicit-class-var-in-dataclass",
     "blocking-path-method-in-async-function",
+    "global-statement",
+    "implicit-class-var-in-dataclass",
+    "invalid-envvar-default",
+    "unused-async",
+    "used-dummy-variable",
 ]
 "tests/**/test_*.py" = [
     "missing-return-type-undocumented-public-function",
@@ -384,8 +384,8 @@ exclude-newer = "7 days"
 
 [tool.uv.exclude-newer-package]
 carolina = false # Developed by Equinor
-iterative_ensemble_smoother = false # Developed by Equinor
 graphite-maps = false # Developed by Equinor
+iterative_ensemble_smoother = false # Developed by Equinor
 oil_reservoir_synthesizer = false # Developed by Equinor
 probabilit = false # Developed by Equinor
 pytest-xdist = false # Needed until 2026-12-18
