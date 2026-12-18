@@ -364,7 +364,7 @@ class DesignMatrix:
                             size=size,
                             parameters=case,
                         )
-                        if self.seedvalues:
+                        if self.seedvalues and "RMS_SEED" not in temp_case.sensvalues:
                             temp_case.sensvalues["RMS_SEED"] = self.seedvalues[:size]
                         sensitivity.add_case(temp_case)
                 case "dist":
