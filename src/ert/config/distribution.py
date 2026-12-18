@@ -213,6 +213,11 @@ class TruncNormalSettings(TransSettingsValidation):
     def transform_numpy(self, x: np.ndarray) -> np.ndarray:
         return np.clip(x * self.std + self.mean, self.min, self.max)
 
+    def probability_on_limits(self) -> float:
+        below_min = ndtr((self.min - self.mean) / self.std)
+        above_max = ndtr((self.mean - self.max) / self.std)
+        return float(below_min + above_max)
+
 
 class RawSettings(TransSettingsValidation):
     name: Literal["raw"] = "raw"
@@ -455,6 +460,7 @@ DISTRIBUTION_CLASSES: dict[str, type[DistributionSettings]] = {
     "UNIFORM": UnifSettings,
     "LOGUNIF": LogUnifSettings,
     "TRUNCATED_NORMAL": TruncNormalSettings,
+    "CLAMPED_NORMAL": TruncNormalSettings,
     "RAW": RawSettings,
     "CONST": ConstSettings,
     "DUNIF": DUnifSettings,

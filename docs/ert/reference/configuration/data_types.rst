@@ -122,7 +122,26 @@ Histogram from values sampled from a lognormal variable specified with log-mean 
 TRUNCATED_NORMAL: Truncated Normal Distribution
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The ``TRUNCATED_NORMAL`` keyword is utilized to assign a truncated normal distribution to a variable.
+.. warning::
+   No config change is needed to adopt the corrected distribution.
+   In a future release, new experiments using ``TRUNCATED_NORMAL`` will sample
+   the normal distribution conditioned on the value being within the limits.
+   Between the limits it has the shape of the normal distribution,
+   and the probability of a value exactly at either limit is zero.
+   This is the distribution fmudesign samples for ``normal`` with four parameters.
+
+   Use ``CLAMPED_NORMAL`` only if you want to retain today's behaviour:
+   values outside the interval are set to the nearest limit,
+   so several realizations can get exactly the value of min or max.
+
+   ERT warns once per parameter file that uses ``TRUNCATED_NORMAL``.
+   For parameters where at least 1% of realizations are expected to be clamped,
+   the warning also gives that percentage.
+   When little of the normal distribution lies outside the interval,
+   the two distributions are similar,
+   but an update that moves a parameter towards a limit can amplify the difference.
+
+The ``TRUNCATED_NORMAL`` keyword currently assigns a normal distribution clamped to an interval to a variable.
 This distribution works as follows:
 
    1. Draw a random variable :math:`X \sim N(\mu,\sigma)`.
@@ -148,6 +167,41 @@ Example
    VAR TRUNCATED_NORMAL 2 0.7 0 4
 
 .. image:: fig/truncated_ok.png
+
+CLAMPED_NORMAL: Clamped Normal Distribution
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The ``CLAMPED_NORMAL`` keyword assigns a normal distribution clamped to an interval to a variable.
+This distribution works as follows:
+
+   1. Draw a random variable :math:`X \sim N(\mu,\sigma)`.
+   2. Clamp :math:`X` to the interval [min, max].
+
+Values drawn outside the interval are set to the nearest limit,
+so several realizations can get exactly the value of min or max.
+
+Syntax
+~~~~~~
+::
+
+  VAR CLAMPED_NORMAL <mean> <standard_deviation> <min> <max>
+
+Parameters
+~~~~~~~~~~
+- **<mean>**: The mean of the normal distribution before clamping.
+- **<standard_deviation>**: The standard deviation of the normal distribution before clamping.
+- **<min>**: The lower limit.
+- **<max>**: The upper limit.
+
+Example
+~~~~~~~
+With limits one standard deviation from the mean,
+about 16% of the realizations get the value of each limit:
+::
+
+   VAR CLAMPED_NORMAL 0 1 -1 1
+
+.. image:: fig/clamped_normal.png
 
 UNIFORM: Uniform Distribution
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

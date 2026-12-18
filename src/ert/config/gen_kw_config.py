@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -15,7 +15,12 @@ from pydantic import ValidationError
 
 from ert.config._get_update_from_options import get_update_from_options
 
-from .distribution import DISTRIBUTION_CLASSES, DistributionSettings, get_distribution
+from .distribution import (
+    DISTRIBUTION_CLASSES,
+    DistributionSettings,
+    TruncNormalSettings,
+    get_distribution,
+)
 from .parameter_config import (
     LocalizationType,
     ParameterCardinality,
@@ -95,6 +100,35 @@ class _ParsedGenKwConfig:
     template_context: Any = None
     output_context: Any = None
     source_context: Any = None
+
+
+def _announce_truncated_normal_change(
+    parameter_file: str, truncated_normal_parameters: Iterable[GenKwConfig]
+) -> None:
+    shares_on_limits = {
+        parameter.name: parameter.distribution.probability_on_limits()
+        for parameter in truncated_normal_parameters
+        if isinstance(parameter.distribution, TruncNormalSettings)
+    }
+    if not shares_on_limits:
+        return
+
+    affected = ", ".join(
+        f"{name} {share:.0%}"
+        for name, share in shares_on_limits.items()
+        if share >= 0.01
+    )
+    message = (
+        "No config change is needed to adopt the corrected distribution. In a future "
+        "release, new experiments using TRUNCATED_NORMAL will sample the normal "
+        "distribution conditioned on the value being within the limits. Values "
+        "will no longer pile up at either limit. Use CLAMPED_NORMAL in "
+        f"{parameter_file} only if you want ERT to keep setting out-of-range "
+        "values to the nearest limit."
+    )
+    if affected:
+        message += f" Expected share of realizations clamped to a limit: {affected}."
+    ConfigWarning.deprecation_warn(message, parameter_file)
 
 
 class GenKwConfig(ParameterConfig):
@@ -197,7 +231,7 @@ class GenKwConfig(ParameterConfig):
             )
         # "CONST" not in params and parsed.option.update
         try:
-            return [
+            parameters = [
                 cls(
                     name=params[0],
                     group=gen_kw_key,
@@ -217,6 +251,18 @@ class GenKwConfig(ParameterConfig):
             ) from e
         except ValidationError as e:
             raise ConfigValidationError.from_pydantic(e, parsed.source_context) from e
+
+        _announce_truncated_normal_change(
+            parsed.parameter_file_context,
+            [
+                parameter
+                for params, parameter in zip(
+                    distributions_spec, parameters, strict=True
+                )
+                if params[1] == "TRUNCATED_NORMAL"
+            ],
+        )
+        return parameters
 
     @classmethod
     def _parse_from_config_list(

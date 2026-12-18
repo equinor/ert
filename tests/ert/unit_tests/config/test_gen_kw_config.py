@@ -2,6 +2,7 @@ import json
 import math
 import re
 import threading
+import warnings
 from itertools import permutations
 from pathlib import Path
 from textwrap import dedent
@@ -50,7 +51,7 @@ number_regex = r"[-+]?(?:\d*\.\d+|\d+)"
         ),
         ("UNIFORM 0 1", False, r"KW_NAME:MY_KEYWORD " + number_regex),
         (
-            "TRUNCATED_NORMAL 1 0.25 0 10",
+            "CLAMPED_NORMAL 1 0.25 0 10",
             False,
             r"KW_NAME:MY_KEYWORD " + number_regex,
         ),
@@ -134,9 +135,9 @@ async def test_gen_kw_is_log_or_not(
         ("NORMAL", "0", "1", None),
         ("NORMAL", "-1", "1", None),
         ("NORMAL", "0", "-1", ["STD"]),
-        ("TRUNCATED_NORMAL", "-1", "1", None),
-        ("TRUNCATED_NORMAL", "0", "1", None),
-        ("TRUNCATED_NORMAL", "0", "-1", ["STD"]),
+        ("CLAMPED_NORMAL", "-1", "1", None),
+        ("CLAMPED_NORMAL", "0", "1", None),
+        ("CLAMPED_NORMAL", "0", "-1", ["STD"]),
     ],
 )
 def test_gen_kw_distribution_errors(tmpdir, distribution, mean, std, error):
@@ -144,7 +145,7 @@ def test_gen_kw_distribution_errors(tmpdir, distribution, mean, std, error):
         with Path("template.txt").open("w", encoding="utf-8") as fh:
             fh.writelines("MY_KEYWORD <MY_KEYWORD>")
 
-        if distribution == "TRUNCATED_NORMAL":
+        if distribution == "CLAMPED_NORMAL":
             distribution_line = f"MY_KEYWORD {distribution} {mean} {std} -1 1"
         else:
             distribution_line = f"MY_KEYWORD {distribution} {mean} {std}"
@@ -166,6 +167,55 @@ def test_gen_kw_distribution_errors(tmpdir, distribution, mean, std, error):
                     GenKwConfig.from_config_list(config_list)
         else:
             GenKwConfig.from_config_list(config_list)
+
+
+def test_that_clamped_normal_sets_values_outside_the_limits_to_the_nearest_limit():
+    (parameter,) = GenKwConfig.from_config_list(
+        ["GROUP", ("priors.txt", "A CLAMPED_NORMAL 0 1 -1 1"), {}]
+    )
+
+    samples = parameter.transform_numpy(np.array([-2.0, 0.5, 2.0]))
+
+    assert samples.tolist() == [-1, 0.5, 1]
+
+
+def test_that_truncated_normal_with_values_on_its_limits_announces_its_change():
+    priors = dedent(
+        """\
+        BOTH_TAILS TRUNCATED_NORMAL 0 1 -2.5 2.5
+        ON_LIMIT TRUNCATED_NORMAL 0 1 -5 0
+        DISTANT TRUNCATED_NORMAL 0 1 -3 3
+        """
+    )
+
+    with pytest.warns(ConfigWarning, match="Use CLAMPED_NORMAL.*only") as announcements:
+        GenKwConfig.from_config_list(["GROUP", ("priors.txt", priors), {}])
+
+    (announcement,) = announcements
+    message = str(announcement.message)
+    assert "BOTH_TAILS 1%" in message
+    assert "ON_LIMIT 50%" in message
+    assert "DISTANT" not in message
+
+
+def test_that_truncated_normal_with_distant_limits_still_announces_the_change():
+    with pytest.warns(
+        ConfigWarning, match="No config change is needed"
+    ) as announcements:
+        GenKwConfig.from_config_list(
+            ["GROUP", ("priors.txt", "A TRUNCATED_NORMAL 0 1 -3 3"), {}]
+        )
+
+    (announcement,) = announcements
+    assert "priors.txt" in str(announcement.message)
+
+
+def test_that_clamped_normal_with_values_on_its_limits_gives_no_warning():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        GenKwConfig.from_config_list(
+            ["GROUP", ("priors.txt", "A CLAMPED_NORMAL 0 1 -1 1"), {}]
+        )
 
 
 def test_that_high_mean_stddev_lognormal_gives_warning():
