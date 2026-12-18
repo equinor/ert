@@ -8,6 +8,8 @@ was passed the parameters correctly in the runpath.
 from __future__ import annotations
 
 from abc import abstractmethod
+from collections.abc import Generator
+from contextlib import ExitStack, chdir, nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum, auto
@@ -30,12 +32,14 @@ from resfo_utilities.testing import summaries
 if Version(version("resdata")).major < 7:
     import cwrap
 
+from ert.__main__ import valid_port_range
 from ert.field_utils import FieldFileFormat, Shape, read_field, save_field
 from ert.field_utils.field_file_format import ROFF_FORMATS
 from ert.mode_definitions import ENSEMBLE_EXPERIMENT_MODE
+from ert.services import ErtServerController
 from tests.ert.grid_generator import field_egrids, xtgeo_box_grids
 
-from .run_cli import run_cli_with_pm
+from .run_cli import TEST_SERVER_PORT_RANGE, run_cli_with_pm
 
 names = st.text(
     min_size=1,
@@ -286,7 +290,7 @@ class FieldParameter(Parameter):
         if self.forward_init:
             decl += f" FORWARD_INIT:True INIT_FILES:{self.out_filename} "
         else:
-            decl += f" INIT_FILES:%d{self.in_filename} "
+            decl += f" INIT_FILES:<CONFIG_PATH>/%d{self.in_filename} "
         if self.min is not None:
             decl += f" MIN:{self.min} "
         if self.max is not None:
@@ -389,7 +393,8 @@ class SurfaceParameter(Parameter):
             )
         return (
             f"SURFACE {self.name} OUTPUT_FILE:{self.filename}"
-            f" INIT_FILES:%d{self.filename} BASE_SURFACE:BASE{self.filename}"
+            f" INIT_FILES:<CONFIG_PATH>/%d{self.filename}"
+            f" BASE_SURFACE:BASE{self.filename}"
         )
 
     def create_file(self, io_source: IoProvider, num_realizations: int):
@@ -414,6 +419,28 @@ class SurfaceParameter(Parameter):
                 values,
                 atol=5e-5,
             )
+
+
+@pytest.fixture(scope="module")
+def shared_server_storage(tmp_path_factory: pytest.TempPathFactory) -> Generator[Path]:
+    storage_path = tmp_path_factory.mktemp("parameter_server")
+    with ExitStack() as stack:
+        with chdir(storage_path):
+            server = stack.enter_context(
+                ErtServerController.init_service(
+                    project=storage_path,
+                    ports=valid_port_range(TEST_SERVER_PORT_RANGE),
+                )
+            )
+            assert server.wait_until_ready()
+
+        def reuse_server(*, project: Path, ports: tuple[int, int] | None = None):
+            assert project == storage_path
+            return nullcontext(server)
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(ErtServerController, "init_service", reuse_server)
+            yield storage_path
 
 
 @settings(max_examples=30)
@@ -442,6 +469,7 @@ def test_that_parameters_are_placed_in_the_runpath_as_expected(
     grid_format: Literal["grid", "egrid"],
     summary,
     tmp_path_factory: pytest.TempPathFactory,
+    shared_server_storage: Path,
     num_realizations: int,
     parameters: list[Parameter],
 ):
@@ -450,11 +478,15 @@ def test_that_parameters_are_placed_in_the_runpath_as_expected(
     with pytest.MonkeyPatch.context() as patch:
         patch.chdir(tmp_path)
         GRID_NAME = "GRID"
-        contents = config_contents.format(
-            grid_name=GRID_NAME,
-            grid_format=grid_format,
-            num_realizations=num_realizations,
-        ) + "\n".join(p.configuration() for p in parameters)
+        contents = (
+            config_contents.format(
+                grid_name=GRID_NAME,
+                grid_format=grid_format,
+                num_realizations=num_realizations,
+            )
+            + f"\nENSPATH {shared_server_storage}\n"
+            + "\n".join(p.configuration() for p in parameters)
+        )
         note(f"config file: {contents}")
         Path("config.ert").write_text(contents, encoding="utf-8")
         io_source.write_grid_file(GRID_NAME, grid_format)
@@ -469,7 +501,13 @@ def test_that_parameters_are_placed_in_the_runpath_as_expected(
         unsmry.to_file("ECLBASE.UNSMRY")
 
         run_cli_with_pm(
-            [ENSEMBLE_EXPERIMENT_MODE, "--disable-monitoring", "config.ert"]
+            [
+                ENSEMBLE_EXPERIMENT_MODE,
+                "--disable-monitoring",
+                "--experiment-name",
+                tmp_path.name,
+                "config.ert",
+            ]
         )
 
         mask = np.logical_not(

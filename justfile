@@ -64,7 +64,7 @@ ert-gui-tests:
     pytest {{pytest_args}} tests/ert/ui_tests/gui -m "not (mpl_image_compare or screenshot_test)"
 
 ert-cli-tests:
-    pytest {{pytest_args}} tests/ert/ui_tests/cli
+    pytest {{pytest_args}} -n auto tests/ert/ui_tests/cli
 
 ert-memory-tests:
     pytest {{pytest_args}} tests/ert -m "memory_test"

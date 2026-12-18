@@ -5,18 +5,39 @@ from typing import Any
 
 from ert.__main__ import ert_parser
 from ert.cli.main import run_cli as cli_runner
+from ert.mode_definitions import (
+    ENIF_MODE,
+    ENSEMBLE_EXPERIMENT_MODE,
+    ES_MDA_MODE,
+    TEST_RUN_MODE,
+    WORKFLOW_MODE,
+)
 from ert.plugins.plugin_manager import ErtRuntimePlugins, get_site_plugins
+
+TEST_SERVER_PORT_RANGE = "20000-21999"
+
+
+def _with_test_ports(args: tuple[str, ...] | list[str]) -> list[str]:
+    if args and args[0] in {
+        ENIF_MODE,
+        ENSEMBLE_EXPERIMENT_MODE,
+        ES_MDA_MODE,
+        TEST_RUN_MODE,
+        WORKFLOW_MODE,
+    }:
+        return [args[0], "--ports", TEST_SERVER_PORT_RANGE, *args[1:]]
+    return list(args)
 
 
 def run_cli(*args):
     parser = ArgumentParser(prog="test_main")
-    parsed = ert_parser(parser, args)
+    parsed = ert_parser(parser, _with_test_ports(args))
     return cli_runner(parsed)
 
 
 def run_cli_with_pm(args: list[Any], runtime_plugins: ErtRuntimePlugins | None = None):
     parser = ArgumentParser(prog="test_main")
-    parsed = ert_parser(parser, args)
+    parsed = ert_parser(parser, _with_test_ports(args))
     if runtime_plugins:
         res = cli_runner(parsed, runtime_plugins)
     else:

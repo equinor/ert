@@ -7,6 +7,8 @@ from ert.__main__ import ert_parser
 from ert.cli.main import ErtCliError, run_cli
 from ert.mode_definitions import ENIF_MODE, ES_MDA_MODE
 
+from .run_cli import TEST_SERVER_PORT_RANGE
+
 
 @pytest.mark.usefixtures("copy_poly_case")
 @pytest.mark.parametrize("mode", [ENIF_MODE, ES_MDA_MODE])
@@ -23,6 +25,8 @@ def test_that_cli_update_runs_reject_configs_without_updatable_parameters(mode):
         parser,
         [
             mode,
+            "--ports",
+            TEST_SERVER_PORT_RANGE,
             "--disable-monitoring",
             "poly.ert",
         ],

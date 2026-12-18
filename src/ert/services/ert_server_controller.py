@@ -22,6 +22,7 @@ from typing import Any, Protocol, TypedDict, cast
 import requests
 from filelock import FileLock, Timeout
 
+from ert.shared.constants import ERT_SERVER_PORT_RANGE
 from ert.trace import get_traceparent
 
 logger = logging.getLogger(__name__)
@@ -314,6 +315,7 @@ class ErtServerController:
         connection_info: ErtServerConnectionInfo | None = None,
         verbose: bool = False,
         logging_config: str | None = None,  # Only used from everserver
+        ports: tuple[int, int] = ERT_SERVER_PORT_RANGE,
     ) -> None:
         self._storage_path = storage_path
         self._connection_info_future: Future[ErtServerConnectionInfo] = Future()
@@ -334,6 +336,8 @@ class ErtServerController:
             "--project",
             storage_path,
         ]
+
+        run_ert_server_main_cmd += ["--ports", f"{ports[0]}-{ports[1] - 1}"]
 
         if logging_config is not None:
             run_ert_server_main_cmd += ["--logging-config", logging_config]
@@ -372,6 +376,7 @@ class ErtServerController:
     def init_service(
         cls,
         project: Path,
+        ports: tuple[int, int] = ERT_SERVER_PORT_RANGE,
         timeout: int = 0,
         logging_config: str | None = None,
     ) -> ErtServerContext:
@@ -379,7 +384,10 @@ class ErtServerController:
             raise ServerAlreadyRunningError("Server already running")
         try:
             return cls.start_server(
-                project=project, timeout=timeout, logging_config=logging_config
+                project=project,
+                timeout=timeout,
+                logging_config=logging_config,
+                ports=ports,
             )
         except PermissionError as pe:
             logger.error(
@@ -491,6 +499,7 @@ class ErtServerController:
         verbose: bool = False,
         timeout: int | None = None,
         logging_config: str | None = None,
+        ports: tuple[int, int] = ERT_SERVER_PORT_RANGE,
     ) -> ErtServerContext:
         if cls._instance is not None:
             raise RuntimeError("Server already running")
@@ -506,6 +515,7 @@ class ErtServerController:
                 verbose=verbose,
                 timeout=timeout or 120,
                 logging_config=logging_config,
+                ports=ports,
             )
         except BaseException:
             _release_server_lock(server_lock)
