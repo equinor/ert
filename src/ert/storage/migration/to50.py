@@ -35,9 +35,7 @@ def _group_blobs_by_type(collection_dir: Path) -> None:
                 uri = metadata["uri"]
                 blob_type = metadata["blob_info"]["blob_type"]
             except (json.JSONDecodeError, UnicodeError, KeyError, TypeError) as err:
-                logger.warning(
-                    "Skipping malformed blob metadata %s: %s", sidecar, err
-                )
+                logger.warning("Skipping malformed blob metadata %s: %s", sidecar, err)
                 continue
             if (
                 not isinstance(uri, str)

@@ -2,6 +2,7 @@ import datetime as dt
 import io
 import json
 import re
+from pathlib import Path
 
 import pandas as pd
 import polars as pl
@@ -17,6 +18,9 @@ from ert.config.summary_config import SummaryConfig
 from ert.server.common import get_storage_api_version
 from ert.server.endpoints.observations import _get_observations
 from ert.storage import open_storage
+from ert.storage.blob_data import BlobType
+from ert.storage.local_ensemble import BatchDataframes
+from ert.storage.local_storage import LocalStorage
 from tests.ert.defaults_generator import (
     create_breakthrough_observation,
     create_general_observation,
@@ -65,6 +69,62 @@ def test_get_ensemble(poly_example_tmp_dir, server_client):
     assert ensemble_json["experiment_id"] == experiment_json[0]["id"]
     assert ensemble_json["userdata"]["name"] in {"iter-0", "iter-1"}
     assert ensemble_json["userdata"]["experiment_name"] == experiment_json[0]["name"]
+
+
+@pytest.mark.parametrize(
+    ("has_objectives", "has_gradient"),
+    [(True, False), (False, True), (True, True), (False, False)],
+    ids=["objectives-only", "gradient-only", "both", "neither"],
+)
+def test_that_ensemble_flags_use_only_everest_batch_metadata(
+    tmp_path, monkeypatch, server_app, has_objectives, has_gradient
+):
+    storage_path = tmp_path / "storage"
+    with open_storage(storage_path, mode="w") as storage:
+        experiment = storage.create_experiment(name="test-experiment")
+        ensemble = storage.create_ensemble(
+            experiment, ensemble_size=1, iteration=0, name="batch_0"
+        )
+        dataframes: BatchDataframes = {"batch_constraints": pl.DataFrame({"x": [1]})}
+        if has_objectives:
+            dataframes["batch_objectives"] = pl.DataFrame({"x": [1]})
+        if has_gradient:
+            dataframes["batch_objective_gradient"] = pl.DataFrame({"x": [1]})
+        ensemble.save_batch_dataframes(dataframes)
+        ensemble.save_blob(
+            AnalysisCompleteEvent(
+                data=DataSection(header=["key"], data=[("OBS",)]),
+                update_algorithm="ensemble_smoother",
+            )
+        )
+        ensemble_id = ensemble.id
+        blob_dir = ensemble._path / "blobs"
+        expected_reads = set((blob_dir / BlobType.EVEREST_BATCH_DATA).glob("*.json"))
+
+    read_bytes = Path.read_bytes
+    blob_reads = []
+
+    def track_blob_reads(path):
+        if path.is_relative_to(blob_dir):
+            blob_reads.append(path)
+        return read_bytes(path)
+
+    def reject_blob_payload(*args, **kwargs):
+        pytest.fail("The ensemble endpoint must not read blob payloads")
+
+    monkeypatch.setattr(Path, "read_bytes", track_blob_reads)
+    monkeypatch.setattr(LocalStorage, "load_blob", reject_blob_payload)
+    monkeypatch.setattr(pl, "read_parquet", reject_blob_payload)
+    monkeypatch.setenv("ERT_STORAGE_ENS_PATH", str(storage_path))
+    with TestClient(server_app) as client:
+        response = client.get(f"/ensembles/{ensemble_id}")
+
+    assert response.status_code == 200
+    userdata = response.json()["userdata"]
+    assert userdata["has_func_eval"] is has_objectives
+    assert userdata["has_gradient"] is has_gradient
+    assert set(blob_reads) == expected_reads
+    assert len(blob_reads) == len(expected_reads)
 
 
 @pytest.mark.slow
