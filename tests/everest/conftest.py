@@ -19,6 +19,8 @@ from ert.run_models import StatusEvents
 from ert.run_models.event import status_event_from_json
 from ert.run_models.everest_run_model import EverestRunModel
 from ert.services import SharedClient
+from ert.storage import open_storage
+from ert.storage.local_experiment import ExperimentType
 from everest.config import (
     EverestConfig,
 )
@@ -241,6 +243,18 @@ def cached_example(pytestconfig, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
         copy_index += 1
         shutil.copytree(result_path, copied_path)
         monkeypatch.chdir(copied_path)
+        cached_config = EverestConfig.load_file(str(copied_path / config_file))
+        with open_storage(cached_config.storage_dir, mode="w") as storage:
+            for experiment in storage.experiments:
+                if (
+                    experiment.experiment_type == ExperimentType.EVEREST
+                    and not (experiment.mount_point / "everest_config.json").exists()
+                ):
+                    recorded_config = cached_config.model_dump(mode="json")
+                    random_seed = experiment.experiment_config.get("random_seed")
+                    assert random_seed is not None
+                    recorded_config["environment"]["random_seed"] = random_seed
+                    experiment.save_everest_config(recorded_config)
 
         return (
             str(copied_path),
