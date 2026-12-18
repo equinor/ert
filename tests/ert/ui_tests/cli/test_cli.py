@@ -43,7 +43,33 @@ from ert.services import ErtClient, ErtServerController
 from ert.services.ert_server_controller import ErtServerContext
 from ert.storage import open_storage
 
-from .run_cli import read_server_log, run_cli
+from . import run_cli as cli_test_helper
+from .run_cli import TEST_SERVER_PORT_RANGE, read_server_log, run_cli
+
+
+@pytest.mark.parametrize("with_plugins", [False, True])
+@pytest.mark.parametrize(
+    ("extra_args", "expected_ports"),
+    [
+        ([], (20000, 22000)),
+        (["--ports", "30000-30001"], (30000, 30002)),
+    ],
+)
+def test_that_cli_test_helpers_apply_default_ports_and_preserve_explicit_ports(
+    tmp_path, monkeypatch, with_plugins, extra_args, expected_ports
+):
+    config = tmp_path / "test.ert"
+    config.touch()
+    runner = Mock()
+    monkeypatch.setattr(cli_test_helper, "cli_runner", runner)
+    args = [TEST_RUN_MODE, *extra_args, str(config)]
+
+    if with_plugins:
+        cli_test_helper.run_cli_with_pm(args)
+    else:
+        cli_test_helper.run_cli(*args)
+
+    assert runner.call_args.args[0].ports == expected_ports
 
 
 def test_test_run_on_lsf_configuration_works_with_no_errors(tmp_path):
@@ -185,7 +211,7 @@ def test_that_sigint_to_cli_process_group_cancels_the_forward_model(tmp_path: Pa
     processes: list[Process] = []
     with output.open("w+", encoding="utf-8") as log:
         cli = Popen(
-            ["ert", TEST_RUN_MODE, "test.ert"],
+            ["ert", TEST_RUN_MODE, "--ports", TEST_SERVER_PORT_RANGE, "test.ert"],
             cwd=tmp_path,
             stdout=log,
             stderr=log,

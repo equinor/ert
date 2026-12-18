@@ -4,6 +4,8 @@ import signal
 from pathlib import Path
 from textwrap import dedent
 
+from .run_cli import TEST_SERVER_PORT_RANGE
+
 
 def create_ert_config(path: Path):
     ert_config_path = path / "ert_config.ert"
@@ -42,7 +44,12 @@ async def test_that_forward_model_subprocesses_live_on_after_ert_dies(tmp_path: 
     create_ert_config(tmp_path)
 
     ert_process = await asyncio.create_subprocess_exec(
-        "ert", "test_run", "ert_config.ert", cwd=tmp_path
+        "ert",
+        "test_run",
+        "--ports",
+        TEST_SERVER_PORT_RANGE,
+        "ert_config.ert",
+        cwd=tmp_path,
     )
     check_path_retry, check_path_max_retries = 0, 200
     expected_path = tmp_path / "test_out/realization-0/iter-0/forward_model_pid"
