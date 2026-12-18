@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import logging
 import uuid
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -10,7 +11,12 @@ import polars as pl
 import polars.testing
 import pytest
 
+from ert.analysis._enif_update import enif_update
+from ert.analysis.event import AnalysisEvent, AnalysisMatrixEvent
 from ert.analysis.waterfall_data import compute_waterfall_data
+from ert.config import GenDataConfig, GenKwConfig, SummaryConfig
+from ert.config.distribution import NormalSettings
+from ert.storage import open_storage
 from ert.storage.blob_data import BlobStorageData, MatrixStorageData
 
 
@@ -174,8 +180,17 @@ def test_that_contributions_sum_to_posterior_value(k_blob_ensemble):
     assert prior_val + contributions_sum == pytest.approx(posterior_val, rel=1e-6)
 
 
-def test_that_observation_contributions_preserve_direct_k_innovation_values():
-    n_real = 3
+@pytest.mark.parametrize(
+    "prior_values, expected_scale",
+    [
+        pytest.param(np.array([0.0, 2.0, 4.0]), np.sqrt(8.0 / 3.0), id="varying"),
+        pytest.param(np.tile([1e15 - 2.0, 1e15 + 2.0], 25), 1.0, id="near_constant"),
+    ],
+)
+def test_that_observation_contributions_use_the_enif_parameter_scale(
+    prior_values, expected_scale
+):
+    n_real = prior_values.size
     k_row = np.array([2.0, -1.0, 0.5])
     observation_values = np.array([10.0, 20.0, 30.0])
     simulated = np.tile([9.0, 22.0, 29.0], (n_real, 1)).T
@@ -193,7 +208,7 @@ def test_that_observation_contributions_preserve_direct_k_innovation_values():
             **real_cols,
         }
     )
-    prior.load_parameters_numpy.return_value = np.array([[0.0], [2.0], [4.0]])
+    prior.load_parameters_numpy.return_value = prior_values[:, np.newaxis]
 
     ensemble = MagicMock()
     ensemble.id = uuid.uuid4()
@@ -201,7 +216,7 @@ def test_that_observation_contributions_preserve_direct_k_innovation_values():
     ensemble.load_blob_metadata.return_value = [_make_k_blob({"PARAM": 1})]
     ensemble.load_blob.return_value = _dense_k_bytes(k_row[np.newaxis, :])
     ensemble.experiment.observation_keys = ["OBS_A", "OBS_B", "OBS_C"]
-    ensemble.load_parameters_numpy.return_value = np.array([[5.0], [7.0], [9.0]])
+    ensemble.load_parameters_numpy.return_value = (prior_values + 8.0)[:, np.newaxis]
     ensemble._storage.get_ensemble.return_value = prior
 
     result = compute_waterfall_data(ensemble, "PARAM")
@@ -209,15 +224,15 @@ def test_that_observation_contributions_preserve_direct_k_innovation_values():
 
     assert contributions.filter(pl.col("name") == "FOPR:0")["value"][
         0
-    ] == pytest.approx(2.0)
+    ] == pytest.approx(2.0 * expected_scale)
     assert contributions.filter(pl.col("name") == "FOPR:1")["value"][
         0
-    ] == pytest.approx(2.0)
+    ] == pytest.approx(2.0 * expected_scale)
     assert contributions.filter(pl.col("name") == "FOPR:2")["value"][
         0
-    ] == pytest.approx(0.5)
+    ] == pytest.approx(0.5 * expected_scale)
     residual_value = contributions.filter(pl.col("name") == "Residual")["value"][0]
-    assert residual_value == pytest.approx(0.5)
+    assert residual_value == pytest.approx(8.0 - 4.5 * expected_scale)
 
 
 def _ensemble_with_observations(observations: pl.DataFrame) -> MagicMock:
@@ -381,7 +396,10 @@ def test_that_k_row_offset_selects_the_correct_parameter_row():
 
 
 def test_that_inactive_observations_are_excluded_by_status_filter():
-    """Rows with status != 'Active' are filtered out before contribution computation."""
+    """Rows with status != 'Active' are filtered out before contribution computation.
+
+    OBS_1 has a missing response in realization 0, so it gets MISSING_RESPONSE.
+    """
     # The K matrix is built from active observations only, so it has 1 column
     # matching the single active observation (OBS_0) that survives the filter.
     n_real = 4
@@ -395,8 +413,7 @@ def test_that_inactive_observations_are_excluded_by_status_filter():
             "index": ["0", "1"],
             "observation_key": ["OBS_0", "OBS_1"],
             "observations": [10.0, 20.0],
-            "status": ["Active", "Inactive"],
-            "0": [9.0, 19.0],
+            "0": [9.0, float("nan")],
             "1": [9.0, 19.0],
             "2": [9.0, 19.0],
             "3": [9.0, 19.0],
@@ -419,3 +436,334 @@ def test_that_inactive_observations_are_excluded_by_status_filter():
     ].to_list()
     assert "FOPR:1" not in observation_names
     assert "FOPR:0" in observation_names
+
+
+def test_that_enif_waterfall_scales_contributions_to_raw_parameter_units(
+    tmp_path: Path,
+):
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        param_a = GenKwConfig(
+            name="PARAM_A",
+            group="G",
+            distribution=NormalSettings(mean=100.0, std=50.0),
+            update_strategy="global",
+        )
+        param_b = GenKwConfig(
+            name="PARAM_B",
+            group="G",
+            distribution=NormalSettings(mean=0.0, std=0.01),
+            update_strategy="global",
+        )
+        gen_data = GenDataConfig(
+            keys=["RESP_Z", "RESP_A"],
+            input_files=["z.txt", "a.txt"],
+            has_finalized_keys=True,
+            report_steps_list=[None, None],
+        )
+        exp = storage.create_experiment(
+            name="enif_scale",
+            experiment_config={
+                "parameter_configuration": [
+                    param_a.model_dump(mode="json"),
+                    param_b.model_dump(mode="json"),
+                ],
+                "response_configuration": [gen_data.model_dump(mode="json")],
+                "observations": [
+                    {
+                        "type": "general_observation",
+                        "name": "OBS_Z",
+                        "data": "RESP_Z",
+                        "restart": 0,
+                        "index": 0,
+                        "value": 500.0,
+                        "error": 5.0,
+                    },
+                    {
+                        "type": "general_observation",
+                        "name": "OBS_A",
+                        "data": "RESP_A",
+                        "restart": 0,
+                        "index": 0,
+                        "value": 2.0,
+                        "error": 0.005,
+                    },
+                ],
+            },
+        )
+        n_real = 50
+        prior = storage.create_ensemble(exp.id, ensemble_size=n_real, name="prior")
+        rng = np.random.default_rng(123)
+        a_vals = rng.normal(100.0, 50.0, size=n_real)
+        b_vals = rng.normal(0.0, 0.01, size=n_real)
+        prior.save_parameters(
+            pl.DataFrame(
+                {
+                    "realization": list(range(n_real)),
+                    "PARAM_A": a_vals.tolist(),
+                    "PARAM_B": b_vals.tolist(),
+                }
+            )
+        )
+        for i in range(n_real):
+            prior.save_response(
+                "gen_data",
+                pl.DataFrame(
+                    {
+                        "response_key": ["RESP_Z", "RESP_A"],
+                        "report_step": pl.Series([0, 0], dtype=pl.UInt16),
+                        "index": pl.Series([0, 0], dtype=pl.UInt16),
+                        "values": pl.Series(
+                            [
+                                3.0 * a_vals[i] + rng.normal(0, 1.0),
+                                100.0 * b_vals[i] + rng.normal(0, 0.001),
+                            ],
+                            dtype=pl.Float32,
+                        ),
+                    }
+                ),
+                i,
+            )
+        posterior = storage.create_ensemble(
+            exp.id,
+            ensemble_size=n_real,
+            name="posterior",
+            iteration=1,
+            prior_ensemble=prior,
+        )
+
+        def save_matrix_blob(event: AnalysisEvent) -> None:
+            if isinstance(event, AnalysisMatrixEvent):
+                posterior.save_blob(event)
+
+        enif_update(
+            prior_storage=prior,
+            posterior_storage=posterior,
+            observations=["OBS_Z", "OBS_A"],
+            parameters=["PARAM_A", "PARAM_B"],
+            random_seed=42,
+            progress_callback=save_matrix_blob,
+        )
+
+        wf_a = compute_waterfall_data(posterior, "PARAM_A")
+        post_a = wf_a.filter(pl.col("type") == "posterior")["value"][0]
+        contrib_a = wf_a.filter(pl.col("name") == "RESP_Z:0, 0")["value"][0]
+        assert contrib_a == pytest.approx(post_a, rel=0.05)
+
+        wf_b = compute_waterfall_data(posterior, "PARAM_B")
+        post_b = wf_b.filter(pl.col("type") == "posterior")["value"][0]
+        contrib_b = wf_b.filter(pl.col("name") == "RESP_A:0, 0")["value"][0]
+        assert contrib_b == pytest.approx(post_b, rel=0.05)
+
+
+def test_that_enif_waterfall_sorts_observations_to_match_kalman_gain_columns(
+    tmp_path: Path,
+):
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        param_a = GenKwConfig(
+            name="PARAM_A",
+            group="G",
+            distribution=NormalSettings(mean=10.0, std=1.0),
+            update_strategy="global",
+        )
+        gen_data = GenDataConfig(
+            keys=["G_RESP"],
+            input_files=["g.txt"],
+            has_finalized_keys=True,
+            report_steps_list=[None],
+        )
+        summary = SummaryConfig(
+            input_files=["CASE.UNSMRY"],
+            keys=["FOPR"],
+            has_finalized_keys=True,
+        )
+        exp = storage.create_experiment(
+            name="enif_order",
+            experiment_config={
+                "parameter_configuration": [param_a.model_dump(mode="json")],
+                "response_configuration": [
+                    summary.model_dump(mode="json"),
+                    gen_data.model_dump(mode="json"),
+                ],
+                "observations": [
+                    {
+                        "type": "summary_observation",
+                        "name": "Z_SUM",
+                        "key": "FOPR",
+                        "date": "2020-01-02",
+                        "value": 100.0,
+                        "error": 1.0,
+                    },
+                    {
+                        "type": "general_observation",
+                        "name": "A_GEN",
+                        "data": "G_RESP",
+                        "restart": 0,
+                        "index": 0,
+                        "value": 10.0,
+                        "error": 1.0,
+                    },
+                ],
+            },
+        )
+        n_real = 40
+        prior = storage.create_ensemble(exp.id, ensemble_size=n_real, name="prior")
+        rng = np.random.default_rng(7)
+        a_vals = rng.normal(10.0, 1.0, size=n_real)
+        prior.save_parameters(
+            pl.DataFrame(
+                {"realization": list(range(n_real)), "PARAM_A": a_vals.tolist()}
+            )
+        )
+        for i in range(n_real):
+            prior.save_response(
+                "summary",
+                pl.DataFrame(
+                    {
+                        "response_key": ["FOPR"],
+                        "time": pl.Series(["2020-01-02"]).str.to_datetime(
+                            time_unit="ms"
+                        ),
+                        "values": pl.Series(
+                            [5.0 * a_vals[i] + rng.normal(0, 0.1)],
+                            dtype=pl.Float32,
+                        ),
+                    }
+                ),
+                i,
+            )
+            prior.save_response(
+                "gen_data",
+                pl.DataFrame(
+                    {
+                        "response_key": ["G_RESP"],
+                        "report_step": pl.Series([0], dtype=pl.UInt16),
+                        "index": pl.Series([0], dtype=pl.UInt16),
+                        "values": pl.Series([rng.normal(0, 1.0)], dtype=pl.Float32),
+                    }
+                ),
+                i,
+            )
+        posterior = storage.create_ensemble(
+            exp.id,
+            ensemble_size=n_real,
+            name="posterior",
+            iteration=1,
+            prior_ensemble=prior,
+        )
+
+        def save_matrix_blob(event: AnalysisEvent) -> None:
+            if isinstance(event, AnalysisMatrixEvent):
+                posterior.save_blob(event)
+
+        enif_update(
+            prior_storage=prior,
+            posterior_storage=posterior,
+            observations=["Z_SUM", "A_GEN"],
+            parameters=["PARAM_A"],
+            random_seed=42,
+            progress_callback=save_matrix_blob,
+        )
+
+        wf = compute_waterfall_data(posterior, "PARAM_A")
+        post_val = wf.filter(pl.col("type") == "posterior")["value"][0]
+        fopr_val = wf.filter(pl.col("name").str.starts_with("FOPR:"))["value"][0]
+        noise_val = wf.filter(pl.col("name") == "G_RESP:0, 0")["value"][0]
+        assert fopr_val == pytest.approx(post_val, rel=0.05)
+        assert abs(noise_val) < 0.05 * abs(post_val)
+
+
+def test_that_enif_waterfall_excludes_observations_with_missing_responses(
+    tmp_path: Path,
+):
+    with open_storage(tmp_path / "storage", mode="w") as storage:
+        param_a = GenKwConfig(
+            name="PARAM_A",
+            group="G",
+            distribution=NormalSettings(mean=100.0, std=50.0),
+            update_strategy="global",
+        )
+        gen_data = GenDataConfig(
+            keys=["RESP_1", "RESP_2"],
+            input_files=["r1.txt", "r2.txt"],
+            has_finalized_keys=True,
+            report_steps_list=[None, None],
+        )
+        exp = storage.create_experiment(
+            name="enif_missing",
+            experiment_config={
+                "parameter_configuration": [param_a.model_dump(mode="json")],
+                "response_configuration": [gen_data.model_dump(mode="json")],
+                "observations": [
+                    {
+                        "type": "general_observation",
+                        "name": "OBS_1",
+                        "data": "RESP_1",
+                        "restart": 0,
+                        "index": 0,
+                        "value": 500.0,
+                        "error": 5.0,
+                    },
+                    {
+                        "type": "general_observation",
+                        "name": "OBS_2",
+                        "data": "RESP_2",
+                        "restart": 0,
+                        "index": 0,
+                        "value": 200.0,
+                        "error": 5.0,
+                    },
+                ],
+            },
+        )
+        n_real = 30
+        prior = storage.create_ensemble(exp.id, ensemble_size=n_real, name="prior")
+        rng = np.random.default_rng(123)
+        a_vals = rng.normal(100.0, 50.0, size=n_real)
+        prior.save_parameters(
+            pl.DataFrame(
+                {"realization": list(range(n_real)), "PARAM_A": a_vals.tolist()}
+            )
+        )
+        for i in range(n_real):
+            v2 = float("nan") if i == 0 else float(2.0 * a_vals[i] + rng.normal(0, 1.0))
+            prior.save_response(
+                "gen_data",
+                pl.DataFrame(
+                    {
+                        "response_key": ["RESP_1", "RESP_2"],
+                        "report_step": pl.Series([0, 0], dtype=pl.UInt16),
+                        "index": pl.Series([0, 0], dtype=pl.UInt16),
+                        "values": pl.Series(
+                            [3.0 * a_vals[i] + rng.normal(0, 1.0), v2],
+                            dtype=pl.Float32,
+                        ),
+                    }
+                ),
+                i,
+            )
+        posterior = storage.create_ensemble(
+            exp.id,
+            ensemble_size=n_real,
+            name="posterior",
+            iteration=1,
+            prior_ensemble=prior,
+        )
+
+        def save_matrix_blob(event: AnalysisEvent) -> None:
+            if isinstance(event, AnalysisMatrixEvent):
+                posterior.save_blob(event)
+
+        enif_update(
+            prior_storage=prior,
+            posterior_storage=posterior,
+            observations=["OBS_1", "OBS_2"],
+            parameters=["PARAM_A"],
+            random_seed=42,
+            progress_callback=save_matrix_blob,
+        )
+
+        wf = compute_waterfall_data(posterior, "PARAM_A")
+        assert not wf.is_empty()
+        contrib_names = wf.filter(pl.col("type") == "contribution")["name"].to_list()
+        assert "RESP_1:0, 0" in contrib_names
+        assert "RESP_2:0, 0" not in contrib_names
