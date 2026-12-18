@@ -279,13 +279,16 @@ class ManualUpdateConfig(UpdateRunModelConfig):
         shape_registry = prior_experiment_config.get("shape_registry")
         if shape_registry is None and self.shape_registry is not None:
             shape_registry = self.shape_registry.model_dump(mode="json")
+        parameter_configuration = prior_experiment_config.get("parameter_configuration")
+        if parameter_configuration is None:
+            parameter_configuration = [
+                param.model_dump(mode="json") for param in self.parameter_configuration
+            ]
         experiment_config: ExperimentConfig = {
             "ensemble_id": self.ensemble_id,
             "ert_templates": self.ert_templates,
             **self._update_experiment_config(),
-            "parameter_configuration": [
-                param.model_dump(mode="json") for param in self.parameter_configuration
-            ],
+            "parameter_configuration": parameter_configuration,
             "response_configuration": prior_experiment_config.get(
                 "response_configuration", []
             ),
