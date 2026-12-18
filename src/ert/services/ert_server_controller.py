@@ -22,6 +22,7 @@ from typing import Any, Protocol, TypedDict, cast
 import requests
 from filelock import FileLock, Timeout
 
+from ert.shared.constants import ERT_SERVER_PORT_RANGE
 from ert.trace import get_traceparent
 
 logger = logging.getLogger(__name__)
@@ -314,7 +315,7 @@ class ErtServerController:
         connection_info: ErtServerConnectionInfo | None = None,
         verbose: bool = False,
         logging_config: str | None = None,  # Only used from everserver
-        ports: range | None = None,
+        ports: tuple[int, int] = ERT_SERVER_PORT_RANGE,
     ) -> None:
         self._storage_path = storage_path
         self._connection_info_future: Future[ErtServerConnectionInfo] = Future()
@@ -336,6 +337,8 @@ class ErtServerController:
             storage_path,
         ]
 
+        run_ert_server_main_cmd += ["--ports", f"{ports[0]}-{ports[1] - 1}"]
+
         if logging_config is not None:
             run_ert_server_main_cmd += ["--logging-config", logging_config]
 
@@ -348,12 +351,6 @@ class ErtServerController:
 
         if verbose:
             run_ert_server_main_cmd.append("--verbose")
-
-        if ports is not None:
-            run_ert_server_main_cmd += [
-                "--ports",
-                "-".join([str(ports.start), str(ports.stop - 1)]),
-            ]
 
         self._thread_that_starts_server_process = _Proc(
             connection_info_path=Path(self._storage_path)
@@ -379,9 +376,9 @@ class ErtServerController:
     def init_service(
         cls,
         project: Path,
+        ports: tuple[int, int] = ERT_SERVER_PORT_RANGE,
         timeout: int = 0,
         logging_config: str | None = None,
-        ports: range | None = None,
     ) -> ErtServerContext:
         if cls._instance is not None:
             raise ServerAlreadyRunningError("Server already running")
@@ -502,7 +499,7 @@ class ErtServerController:
         verbose: bool = False,
         timeout: int | None = None,
         logging_config: str | None = None,
-        ports: range | None = None,
+        ports: tuple[int, int] = ERT_SERVER_PORT_RANGE,
     ) -> ErtServerContext:
         if cls._instance is not None:
             raise RuntimeError("Server already running")

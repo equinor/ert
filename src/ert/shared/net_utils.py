@@ -5,7 +5,7 @@ from functools import lru_cache
 
 from dns import exception, resolver, reversename
 
-from ert.shared.constants import PORT_RANGE
+from ert.shared.constants import EVALUATOR_SERVER_PORT_RANGE
 
 
 class PortAlreadyInUseException(Exception):
@@ -51,7 +51,9 @@ def get_machine_name() -> str:
 
 def find_available_socket(
     host: str | None = None,
-    port_range: range = range(PORT_RANGE[0], PORT_RANGE[1]),
+    port_range: range = range(
+        EVALUATOR_SERVER_PORT_RANGE[0], EVALUATOR_SERVER_PORT_RANGE[1]
+    ),
 ) -> socket.socket:
     """
     The default and recommended approach here is to return a bound socket to the

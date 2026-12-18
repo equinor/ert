@@ -434,7 +434,7 @@ def shared_server_storage(tmp_path_factory: pytest.TempPathFactory) -> Generator
             )
             assert server.wait_until_ready()
 
-        def reuse_server(*, project: Path, ports: range | None = None):
+        def reuse_server(*, project: Path, ports: tuple[int, int] | None = None):
             assert project == storage_path
             return nullcontext(server)
 

@@ -33,7 +33,7 @@ from ert.plugins import setup_site_logging
 from ert.services import ErtServerExit, raise_ert_server_exit_on_signal
 from ert.shared import __file__ as ert_shared_path
 from ert.shared import find_available_socket, get_machine_name
-from ert.shared.constants import LOCALHOST_IP
+from ert.shared.constants import ERT_SERVER_PORT_RANGE, LOCALHOST_IP
 from ert.trace import tracer
 from ert.utils import makedirs_if_needed
 
@@ -189,11 +189,9 @@ def run_server(
     if args.debug or debug:
         config_args.update(reload=True, reload_dirs=[Path(ert_shared_path).parent])
         os.environ["ERT_STORAGE_DEBUG"] = "1"
-    port_range = (
-        range(51850, 51870 + 1) if args.ports is None else valid_port_range(args.ports)
-    )
+
     sock: socket.socket = find_available_socket(
-        host=get_machine_name(), port_range=port_range
+        host=get_machine_name(), port_range=range(*args.ports)
     )
 
     # Appropriated from uvicorn.main:run
@@ -352,9 +350,9 @@ def add_parser_options(ap: ArgumentParser) -> None:
     ap.add_argument("--debug", action="store_true", default=False)
     ap.add_argument(
         "--ports",
-        type=str,
-        help="Range of ports to use, e.g., 8000-8010",
-        default=None,
+        type=valid_port_range,
+        help="Range of ports the server can choose from, e.g., 8000-8010",
+        default=ERT_SERVER_PORT_RANGE,
     )
 
 

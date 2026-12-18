@@ -53,8 +53,8 @@ from .run_cli import TEST_SERVER_PORT_RANGE, read_server_log, run_cli
 @pytest.mark.parametrize(
     ("extra_args", "expected_ports"),
     [
-        ([], range(20000, 22000)),
-        (["--ports", "30000-30001"], range(30000, 30002)),
+        ([], (20000, 22000)),
+        (["--ports", "30000-30001"], (30000, 30002)),
     ],
 )
 def test_that_cli_test_helpers_apply_default_ports_and_preserve_explicit_ports(
