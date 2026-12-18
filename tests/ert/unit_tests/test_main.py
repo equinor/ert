@@ -1,10 +1,11 @@
+from argparse import ArgumentTypeError
 from unittest.mock import Mock
 
 import pytest
 from packaging.version import Version
 
 import ert.shared
-from ert.__main__ import ert_parser
+from ert.__main__ import convert_port, ert_parser, valid_port_range
 from ert.mode_definitions import (
     ENSEMBLE_EXPERIMENT_MODE,
     ES_MDA_MODE,
@@ -39,6 +40,63 @@ def test_argparse_exec_test_run_valid_case():
     parsed = ert_parser(None, [TEST_RUN_MODE, "path/to/config.ert"])
     assert parsed.mode == TEST_RUN_MODE
     assert parsed.func.__name__ == "run_ert_cli"
+
+
+@pytest.mark.parametrize("value", ["-1", "65536"])
+def test_that_convert_port_rejects_values_outside_the_port_range(value: str):
+    with pytest.raises(ArgumentTypeError, match="valid port range 0-65535"):
+        convert_port(value)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("0-65535", (0, 65536)),
+        ("8000-8010", (8000, 8011)),
+        ("65535-65535", (65535, 65536)),
+    ],
+)
+def test_that_valid_port_range_returns_exclusive_upper_bound(
+    value: str, expected: tuple[int, int]
+):
+    assert valid_port_range(value) == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("8000", "Port range must contain two integers"),
+        ("8000-7999", r"Invalid port range \[8000,7999\]"),
+        ("65536-65536", "valid port range 0-65535"),
+        ("0-65536", "valid port range 0-65535"),
+    ],
+)
+def test_that_invalid_port_ranges_raise_argument_type_error(value: str, message: str):
+    with pytest.raises(ArgumentTypeError, match=message):
+        valid_port_range(value)
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("a-2", "invalid literal for int"),
+        ("1-b", "invalid literal for int"),
+        ("1-2-3", "too many values to unpack"),
+        ("-1-2", "too many values to unpack"),
+        ("1-", "invalid literal for int"),
+    ],
+)
+def test_that_malformed_port_ranges_raise_value_error(value: str, message: str):
+    with pytest.raises(ValueError, match=message):
+        valid_port_range(value)
+
+
+@pytest.mark.parametrize("value", ["8000", "8000-7999", "0-65536", "1-2-3"])
+def test_that_cli_rejects_invalid_port_ranges(value: str, capsys):
+    with pytest.raises(SystemExit) as exc_info:
+        ert_parser(None, [TEST_RUN_MODE, "--ports", value, "path/to/config.ert"])
+    assert exc_info.value.code == 2
+    assert "error:" in capsys.readouterr().err
 
 
 def test_argparse_exec_ensemble_experiment_valid_case():
