@@ -282,7 +282,7 @@ def test_that_observation_report_blob_writes_parquet_metadata_and_can_be_loaded(
         )
         ensemble.save_blob(event)
 
-        blob_dir = ensemble._path / "blobs"
+        blob_dir = ensemble._path / "blobs" / BlobType.OBSERVATION_REPORT
 
         assert blob_dir.is_dir(), "Expected blob directory to be created"
 
@@ -388,7 +388,9 @@ def test_that_observation_report_saved_without_status_fields_loads_as_completed(
             )
         )
 
-        (sidecar,) = (ensemble._path / "blobs").glob("*.json")
+        (sidecar,) = (ensemble._path / "blobs" / BlobType.OBSERVATION_REPORT).glob(
+            "*.json"
+        )
         metadata = json.loads(sidecar.read_text(encoding="utf-8"))
         # Older ert versions stored observation reports with only update_algorithm
         for field in ("summary", "status", "error_message"):
@@ -460,8 +462,8 @@ def test_that_save_blob_rejects_malformed_blob_events(
             ensemble.save_blob(blob_event)
 
         blob_dir = ensemble._path / "blobs"
-        assert not list(blob_dir.glob("*.blob"))
-        assert not list(blob_dir.glob("*.json"))
+        assert not list(blob_dir.rglob("*.blob"))
+        assert not list(blob_dir.rglob("*.json"))
 
 
 @pytest.mark.parametrize(
@@ -513,7 +515,12 @@ def test_that_load_blob_metadata_skips_malformed_metadata_and_logs_a_warning(
                 update_algorithm="ensemble_smoother",
             )
         )
-        metadata_path = ensemble._path / "blobs" / "malformed.blob.json"
+        metadata_path = (
+            ensemble._path
+            / "blobs"
+            / BlobType.OBSERVATION_REPORT
+            / "malformed.blob.json"
+        )
         metadata_path.write_bytes(metadata)
 
         real_glob = Path.glob
