@@ -78,7 +78,7 @@ class DataTypeKeysListModel(QAbstractItemModel):
                 return None
 
             if role == Qt.ItemDataRole.DisplayRole:
-                return item.key
+                return item.display_name
             if role == Qt.ItemDataRole.BackgroundRole and item.observations:
                 return self.HAS_OBSERVATIONS
             if (

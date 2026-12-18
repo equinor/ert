@@ -2,6 +2,7 @@ import unittest
 from datetime import date, datetime
 from pathlib import Path
 from textwrap import dedent
+from types import SimpleNamespace
 
 import httpx
 import numpy as np
@@ -12,7 +13,12 @@ import shapely
 from pandas.testing import assert_frame_equal
 from resfo_utilities import history_key
 
-from ert.config import EverestObjectivesConfig, GenKwConfig, SummaryConfig
+from ert.config import (
+    EverestConstraintsConfig,
+    EverestObjectivesConfig,
+    GenKwConfig,
+    SummaryConfig,
+)
 from ert.config._shapes import PolygonShapeConfig, ShapeRegistry
 from ert.config.seismic_config import SeismicConfig
 from ert.gui.plotting.plot_api import PlotApi, PlotApiKeyDefinition
@@ -54,6 +60,16 @@ def test_that_has_kalman_gain_requires_a_matrix_k_blob(
 @pytest.mark.slow
 def test_key_def_structure(api: PlotApi):
     key_defs = api.parameters_api_key_defs + api.responses_api_key_defs
+    ensemble_ids = frozenset(
+        {
+            "ens_id_1",
+            "ens_id_2",
+            "ens_id_3",
+            "ens_id_4",
+            "ens_id_5",
+            "ens_id_uninitialized",
+        }
+    )
     fopr = next(x for x in key_defs if x.key == "FOPR")
     fopr_expected = {
         "dimensionality": 2,
@@ -65,6 +81,7 @@ def test_key_def_structure(api: PlotApi):
             keys=["FOPR", "BPR:1,3,8", "WOPPER"],
             has_finalized_keys=True,
         ),
+        "ensemble_ids": ensemble_ids,
     }
     assert fopr == PlotApiKeyDefinition(**fopr_expected)
 
@@ -79,6 +96,7 @@ def test_key_def_structure(api: PlotApi):
             keys=["BPR:1,3,8", "FOPR", "WOPPER"],
             has_finalized_keys=True,
         ),
+        "ensemble_ids": ensemble_ids,
     }
     assert bpr == PlotApiKeyDefinition(**bpr_expected)
 
@@ -898,3 +916,124 @@ def test_that_data_for_controls_and_parameters_is_fetched_once_for_repeated_call
 
     assert api._cached_controls.cache_info() == expected_cache_info_controls
     assert api._cached_parameter.cache_info() == expected_cache_info_parameters
+
+
+def _plot_api_for_experiments(*experiments) -> PlotApi:
+    return PlotApi(
+        Path(), ert_client=SimpleNamespace(experiments=lambda: list(experiments))
+    )
+
+
+def _experiment(name, ensemble_ids, *response_configs, observations=None):
+    return {
+        "name": name,
+        "ensemble_ids": ensemble_ids,
+        "responses": {
+            config.type: config.model_dump(mode="json") for config in response_configs
+        },
+        "observations": observations or {},
+    }
+
+
+def _summary(*keys, has_finalized_keys=True):
+    return SummaryConfig(
+        keys=list(keys), input_files=["CASE"], has_finalized_keys=has_finalized_keys
+    )
+
+
+@pytest.mark.parametrize("evaluated_experiment_is_first", [True, False])
+def test_that_a_finalized_key_stays_finalized_when_another_experiment_declares_it(
+    evaluated_experiment_is_first,
+):
+    experiments = [
+        _experiment("evaluated", ["ens_1"], _summary("FOPR", "WOPR:OP1")),
+        _experiment(
+            "not_evaluated",
+            ["ens_2"],
+            _summary("FOPR", "WOPR:*", has_finalized_keys=False),
+        ),
+    ]
+    if not evaluated_experiment_is_first:
+        experiments.reverse()
+
+    (fopr,) = (
+        key_def
+        for key_def in _plot_api_for_experiments(*experiments).responses_api_key_defs
+        if key_def.key == "FOPR"
+    )
+
+    assert fopr.response.are_keys_finalized()
+    assert fopr.display_name == "FOPR"
+    assert fopr.ensemble_ids == {"ens_1", "ens_2"}
+
+
+def test_that_a_key_defined_alike_by_experiments_is_listed_once_without_their_names():
+    api = _plot_api_for_experiments(
+        _experiment("first", ["ens_1"], _summary("FOPR", "FOPT")),
+        _experiment("second", ["ens_2"], _summary("FOPR", "FGPR")),
+    )
+
+    assert {
+        key_def.display_name: key_def.ensemble_ids
+        for key_def in api.responses_api_key_defs
+    } == {
+        "FOPR": {"ens_1", "ens_2"},
+        "FOPT": {"ens_1"},
+        "FGPR": {"ens_2"},
+    }
+
+
+def test_that_a_key_defined_as_different_response_types_names_its_first_experiment():
+    seismic = SeismicConfig(
+        keys=["AMPLITUDE"], input_files=["AMPLITUDE.csv"], has_finalized_keys=True
+    )
+    api = _plot_api_for_experiments(
+        _experiment("second", ["ens_2"], _summary("AMPLITUDE")),
+        _experiment("first", ["ens_1"], _summary("AMPLITUDE")),
+        _experiment("third", ["ens_3"], seismic),
+    )
+
+    assert {
+        key_def.display_name: (key_def.metadata["data_origin"], key_def.ensemble_ids)
+        for key_def in api.responses_api_key_defs
+    } == {
+        "AMPLITUDE (first +1)": ("summary", {"ens_1", "ens_2"}),
+        "AMPLITUDE (third)": ("seismic", {"ens_3"}),
+    }
+
+
+def test_that_everest_keys_defined_as_different_response_types_are_not_named(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        "ert.gui.plotting.plot_api.is_everest_application", lambda: True
+    )
+    objectives = EverestObjectivesConfig(
+        keys=["distance"],
+        input_files=["distance"],
+        scales=[1.0],
+        weights=[1.0],
+        offsets=[0.0],
+        objective_types=["mean"],
+    )
+    constraints = EverestConstraintsConfig(
+        keys=["distance"],
+        input_files=["distance"],
+        scales=[1.0],
+        targets=[None],
+        upper_bounds=[0.0],
+        lower_bounds=[None],
+    )
+    api = _plot_api_for_experiments(
+        _experiment("first", ["ens_1"], objectives),
+        _experiment("second", ["ens_2"], constraints),
+    )
+
+    assert [
+        (key_def.display_name, key_def.metadata["data_origin"], key_def.ensemble_ids)
+        for key_def in api.responses_api_key_defs
+    ] == [
+        ("distance", "everest_objectives", {"ens_1"}),
+        ("total objective value", "everest_batch_objectives", {"ens_1"}),
+        ("distance", "everest_constraints", {"ens_2"}),
+    ]
