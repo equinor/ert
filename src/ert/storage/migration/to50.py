@@ -30,9 +30,15 @@ def _group_blobs_by_type(collection_dir: Path) -> None:
             continue
 
         for sidecar in blob_dir.glob("*.json"):
-            metadata = json.loads(sidecar.read_text(encoding="utf-8"))
-            uri = metadata["uri"]
-            blob_type = metadata["blob_info"]["blob_type"]
+            try:
+                metadata = json.loads(sidecar.read_text(encoding="utf-8"))
+                uri = metadata["uri"]
+                blob_type = metadata["blob_info"]["blob_type"]
+            except (json.JSONDecodeError, UnicodeError, KeyError, TypeError) as err:
+                logger.warning(
+                    "Skipping malformed blob metadata %s: %s", sidecar, err
+                )
+                continue
             if (
                 not isinstance(uri, str)
                 or not re.fullmatch(r"[0-9a-f]{8}\.blob", uri)
