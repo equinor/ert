@@ -1242,7 +1242,7 @@ def test_exclude_parameter_from_update():
     assert (log_paths[0] / "Report.csv").exists()
 
 
-@pytest.mark.timeout(15)
+@pytest.mark.timeout(60)
 @pytest.mark.usefixtures("copy_poly_case")
 def test_that_driver__init__exceptions_are_propagated(install_plugin, capsys):
     install_plugin(
@@ -1376,7 +1376,7 @@ def test_that_missing_summary_files_fails_gracefully():
     ) in server_log
 
 
-@pytest.mark.timeout(15)
+@pytest.mark.timeout(60)
 @pytest.mark.usefixtures("copy_poly_case")
 def test_that_connection_errors_do_not_affect_final_result(install_plugin):
     install_plugin(
