@@ -1,12 +1,15 @@
 """
 The following test generates different kind of parameters
-and places their configuration in the config file. Then an
-ensemble experiment is ran and we assert that each realization
-was passed the parameters correctly in the runpath.
+and places their configuration in the config file. Then the
+parameters are loaded into storage, the runpaths are created and
+we assert that each realization was passed the parameters correctly
+in the runpath.
 """
 
 from __future__ import annotations
 
+import asyncio
+import shutil
 from abc import abstractmethod
 from dataclasses import dataclass
 from datetime import datetime
@@ -32,10 +35,11 @@ if Version(version("resdata")).major < 7:
 
 from ert.field_utils import FieldFileFormat, Shape, read_field, save_field
 from ert.field_utils.field_file_format import ROFF_FORMATS
-from ert.mode_definitions import ENSEMBLE_EXPERIMENT_MODE
+from ert.storage import open_storage
+from ert.storage.local_ensemble import load_parameters_and_responses_from_runpath
 from tests.ert.grid_generator import field_egrids, xtgeo_box_grids
 
-from .run_cli import run_cli_with_pm
+from .create_runpath import _create_runpath
 
 names = st.text(
     min_size=1,
@@ -53,15 +57,10 @@ names = st.text(
 
 config_contents = """
 NUM_REALIZATIONS {num_realizations}
-QUEUE_SYSTEM LOCAL
-QUEUE_OPTION LOCAL MAX_RUNNING {num_realizations}
 
 ECLBASE ECLBASE
 SUMMARY FOPR
 GRID {grid_name}.{grid_format}
-
-FORWARD_MODEL COPY_FILE(<FROM>="../../../ECLBASE.UNSMRY",<TO>="ECLBASE.UNSMRY")
-FORWARD_MODEL COPY_FILE(<FROM>="../../../ECLBASE.SMSPEC",<TO>="ECLBASE.SMSPEC")
 """
 
 
@@ -243,6 +242,11 @@ class Parameter:
     def configuration(self) -> str:
         """The contents of the config file for the parameter"""
 
+    @property
+    @abstractmethod
+    def init_filename(self) -> str:
+        """The file a forward model step is expected to place in the runpath"""
+
     @abstractmethod
     def create_file(self, io_source: IoProvider, num_realizations: int):
         """Writes the parameter files with the given IoProvider"""
@@ -278,6 +282,10 @@ class FieldParameter(Parameter):
         return self.name.replace("/", "slash") + "." + self.outext
 
     @property
+    def init_filename(self):
+        return self.out_filename
+
+    @property
     def in_filename(self):
         return self.name.replace("/", "slash") + "." + self.inext
 
@@ -295,14 +303,6 @@ class FieldParameter(Parameter):
             decl += f" INIT_TRANSFORM:{self.input_transform.name} "
         if self.output_transform is not None:
             decl += f" OUTPUT_TRANSFORM:{self.output_transform.name} "
-
-        # If forward_init, a forward model step is expected to produce the
-        # init file. The following COPY_FILE is that forward model step.
-        if self.forward_init:
-            decl += (
-                "\nFORWARD_MODEL COPY_FILE("
-                f'<FROM>="../../../{self.out_filename}",<TO>=.)'
-            )
         return decl
 
     def create_file(self, io_source: IoProvider, num_realizations: int):
@@ -377,15 +377,16 @@ class SurfaceParameter(Parameter):
     def filename(self):
         return self.name.replace("/", "slash") + ".irap"
 
+    @property
+    def init_filename(self):
+        return self.filename
+
     def configuration(self):
         if self.forward_init:
             return (
                 f"SURFACE {self.name} OUTPUT_FILE:{self.filename} "
                 f"INIT_FILES:{self.filename} BASE_SURFACE:BASE{self.filename} "
-                "FORWARD_INIT:True\n"
-                # If forward_init, a forward model step is expected to produce the
-                # init file. The following COPY_FILE is that forward model step.
-                f'FORWARD_MODEL COPY_FILE(<FROM>="../../../{self.filename}",<TO>=.)'
+                "FORWARD_INIT:True"
             )
         return (
             f"SURFACE {self.name} OUTPUT_FILE:{self.filename}"
@@ -435,6 +436,7 @@ class SurfaceParameter(Parameter):
         max_size=3,
     ),
 )
+@pytest.mark.slow
 @pytest.mark.skip_mac_ci  # test is slow
 @pytest.mark.fuzzing
 def test_that_parameters_are_placed_in_the_runpath_as_expected(
@@ -462,15 +464,30 @@ def test_that_parameters_are_placed_in_the_runpath_as_expected(
         for p in parameters:
             p.create_file(io_source, num_realizations)
 
-        # A COPY_FILE forward model step copies in the summary files expected to be
-        # created for the SUMMARY keyword
         smspec, unsmry = summary
         smspec.to_file("ECLBASE.SMSPEC")
         unsmry.to_file("ECLBASE.UNSMRY")
 
-        run_cli_with_pm(
-            [ENSEMBLE_EXPERIMENT_MODE, "--disable-monitoring", "config.ert"]
-        )
+        with open_storage(tmp_path / "storage", mode="w") as storage:
+            _, ensemble = asyncio.run(
+                _create_runpath(storage, "config.ert", [True] * num_realizations)
+            )
+            # Stands in for the forward model, which would produce the
+            # forward init files and the summary files in the runpath
+            for iens in range(num_realizations):
+                runpath = Path(f"simulations/realization-{iens}/iter-0")
+                for p in parameters:
+                    if p.forward_init:
+                        shutil.copy(p.init_filename, runpath)
+                shutil.copy("ECLBASE.SMSPEC", runpath)
+                shutil.copy("ECLBASE.UNSMRY", runpath)
+            assert (
+                load_parameters_and_responses_from_runpath(
+                    "simulations/realization-<IENS>/iter-0",
+                    ensemble,
+                    list(range(num_realizations)),
+                )
+            ) == num_realizations
 
         mask = np.logical_not(
             np.array(io_source.actnum).reshape(io_source.dims, order="F")
