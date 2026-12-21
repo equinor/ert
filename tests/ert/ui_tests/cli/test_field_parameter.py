@@ -484,7 +484,7 @@ def test_field_param_update_using_heat_equation_zero_var_params_and_adaptive_loc
 
 
 @pytest.mark.usefixtures("copy_heat_equation")
-def test_foward_init_false():
+def test_forward_init_false():
     config = ErtConfig.from_file("config_forward_init_false.ert")
     run_cli(
         ES_MDA_MODE,
