@@ -7,7 +7,7 @@ snake_oil:
 heat_equation:
     ert gui test-data/ert/heat_equation/config.ert
 
-pytest_args := env("ERT_PYTEST_ARGS", "--quiet -n auto")
+pytest_args := env("ERT_PYTEST_ARGS", "--quiet")
 
 rapid-tests:
     OMP_NUM_THREADS=1 pytest -n auto --dist loadgroup tests/ert/unit_tests tests/everest \
@@ -67,7 +67,7 @@ ert-cli-tests:
     pytest {{pytest_args}} --session-timeout=4800 tests/ert/ui_tests/cli
 
 ert-sharded-tests *args:
-    rstest {{pytest_args}} -n 2 tests/ert/performance_tests tests/ert/ui_tests \
+    rstest {{pytest_args}} -n 4 tests/ert/performance_tests tests/ert/ui_tests \
     -m "not (memory_test or limit_memory or mpl_image_compare or screenshot_test)" \
     {{args}}
 
