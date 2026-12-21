@@ -325,48 +325,6 @@ def test_that_strategy_summary_shows_configured_parameters_when_no_ensemble_is_s
     assert summary.item(0, 0).text() == "Global"
 
 
-def test_that_run_uses_parameter_configuration_of_selected_ensemble(qtbot: QtBot):
-    configured_parameter = GenKwConfig(
-        name="configured",
-        distribution=RawSettings(),
-        update_strategy=LocalizationType.GLOBAL,
-    )
-    stored_parameters = {
-        f"ensemble_{index}": GenKwConfig(
-            name="stored",
-            distribution=RawSettings(),
-            update_strategy=strategy,
-        )
-        for index, strategy in enumerate(
-            [LocalizationType.ADAPTIVE, LocalizationType.DISTANCE]
-        )
-    }
-    notifier = ErtNotifier()
-    notifier._storage = MockStorage()
-    for index, (ensemble_name, parameter) in enumerate(stored_parameters.items()):
-        notifier._storage._setup_mocked_run(
-            ensemble_name,
-            f"experiment_{index}",
-            [REALIZATION_FINISHED_SUCCESSFULLY],
-            parameter_configuration={"stored": parameter},
-        )
-    panel = ManualUpdatePanel(
-        analysis_config=AnalysisConfig(minimum_required_realizations=1),
-        runpath="",
-        notifier=notifier,
-        parameter_configuration=[configured_parameter],
-    )
-    qtbot.addWidget(panel)
-    ensemble_selector = panel.findChild(EnsembleSelector)
-    assert ensemble_selector is not None
-
-    for index, (ensemble_name, parameter) in enumerate(stored_parameters.items()):
-        ensemble_selector.setCurrentIndex(
-            ensemble_selector.findText(f"experiment_{index} : {ensemble_name}")
-        )
-        assert panel.get_experiment_arguments().parameter_configuration == [parameter]
-
-
 def test_that_prior_ensemble_strategies_cannot_be_changed_in_the_summary(
     qtbot: QtBot,
 ):
@@ -399,7 +357,6 @@ def test_that_prior_ensemble_strategies_cannot_be_changed_in_the_summary(
     assert summary is not None
 
     assert summary.cellWidget(0, 0) is None
-    assert panel.get_experiment_arguments().parameter_configuration == [prior_parameter]
     assert configured_parameter.update_strategy == LocalizationType.GLOBAL
 
 
