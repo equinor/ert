@@ -64,6 +64,7 @@ from ert.services.ert_server_controller import ServerAlreadyRunningError
 from ert.storage import open_storage
 from tests.ert.conftest import _create_design_matrix
 from tests.ert.handle_runpath_dialog import handle_runpath_dialog
+from tests.ert.utils import local_max_running
 
 from .conftest import (
     get_child,
@@ -1473,9 +1474,9 @@ def test_that_esmda_from_gui_keeps_design_matrix_integers_with_sampled_priority(
     )
     Path("poly.ert").write_text(
         dedent(
-            """\
+            f"""\
             QUEUE_SYSTEM LOCAL
-            QUEUE_OPTION LOCAL MAX_RUNNING 2
+            QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}
             RUNPATH poly_out/realization-<IENS>/iter-<ITER>
             OBS_CONFIG observations
             NUM_REALIZATIONS 2

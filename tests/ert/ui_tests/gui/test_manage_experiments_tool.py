@@ -47,6 +47,7 @@ from tests.ert.ui_tests.cli.analysis.test_adaptive_localization import (
     run_cli_single_update_with_case,
 )
 from tests.ert.unit_tests.gui.experiments.conftest import make_workflow_event
+from tests.ert.utils import local_max_running
 
 
 def sample_parameters(config, notifier, experiment_name, ensemble_name):
@@ -334,9 +335,9 @@ if __name__ == "__main__":
     shutil.copy("poly_obs_data.txt", "poly_obs_data2.txt")
 
     Path("poly_localization_0.ert").write_text(
-        """
+        f"""
         QUEUE_SYSTEM LOCAL
-QUEUE_OPTION LOCAL MAX_RUNNING 2
+QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}
 
 RUNPATH poly_out/realization-<IENS>/iter-<ITER>
 

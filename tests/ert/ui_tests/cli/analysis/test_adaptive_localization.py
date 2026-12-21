@@ -12,6 +12,7 @@ from ert.mode_definitions import ES_MDA_MODE
 from ert.storage import open_storage
 from ert.storage.blob_data import BlobType
 from tests.ert.ui_tests.cli.run_cli import run_cli
+from tests.ert.utils import local_max_running
 
 random_seed_line = "RANDOM_SEED 1234\n\n"
 NUM_REALIZATIONS_TO_TEST = 25
@@ -161,9 +162,9 @@ if __name__ == "__main__":
     shutil.copy("poly_obs_data.txt", "poly_obs_data2.txt")
 
     Path("poly_localization_0.ert").write_text(
-        """
+        f"""
         QUEUE_SYSTEM LOCAL
-QUEUE_OPTION LOCAL MAX_RUNNING 2
+QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}
 
 RUNPATH poly_out/realization-<IENS>/iter-<ITER>
 

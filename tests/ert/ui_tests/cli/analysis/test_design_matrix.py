@@ -20,6 +20,7 @@ from ert.mode_definitions import (
 from ert.storage import open_storage
 from tests.ert.conftest import _create_design_matrix
 from tests.ert.ui_tests.cli.run_cli import read_server_log, run_cli
+from tests.ert.utils import local_max_running
 
 
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
@@ -104,8 +105,8 @@ def test_run_poly_example_with_design_matrix_and_genkw_merge(default_values):
 
     Path("poly.ert").write_text(
         dedent(
-            """\
-                QUEUE_OPTION LOCAL MAX_RUNNING 2
+            f"""\
+                QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}
                 RUNPATH poly_out/realization-<IENS>/iter-<ITER>
                 NUM_REALIZATIONS 10
                 MIN_REALIZATIONS 1
@@ -239,8 +240,8 @@ def test_run_poly_example_with_multiple_design_matrix_instances():
 
     Path("poly.ert").write_text(
         dedent(
-            """\
-                QUEUE_OPTION LOCAL MAX_RUNNING 2
+            f"""\
+                QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}
                 RUNPATH poly_out/realization-<IENS>/iter-<ITER>
                 NUM_REALIZATIONS 10
                 MIN_REALIZATIONS 1
@@ -369,8 +370,8 @@ def test_design_matrix_on_esmda(experiment_mode, ensemble_name, iterations):
 
     Path("poly.ert").write_text(
         dedent(
-            """\
-                QUEUE_OPTION LOCAL MAX_RUNNING 2
+            f"""\
+                QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}
                 RUNPATH poly_out/realization-<IENS>/iter-<ITER>
                 OBS_CONFIG observations
                 NUM_REALIZATIONS 10
@@ -482,7 +483,7 @@ def test_that_partial_genkw_overlap_with_sampled_priority_updates_dm_params(
     Path("poly.ert").write_text(
         dedent(
             f"""\
-                QUEUE_OPTION LOCAL MAX_RUNNING 2
+                QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}
                 RUNPATH poly_out/realization-<IENS>/iter-<ITER>
                 OBS_CONFIG observations
                 NUM_REALIZATIONS {num_realizations}

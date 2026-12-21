@@ -8,6 +8,7 @@ import xtgeo
 
 from ert.mode_definitions import ES_MDA_MODE
 from ert.storage import open_storage
+from tests.ert.utils import local_max_running
 
 from .run_cli import run_cli
 
@@ -21,7 +22,7 @@ def test_surface_param_update(tmpdir):
     with tmpdir.as_cwd():
         config = f"""
 NUM_REALIZATIONS {ensemble_size}
-QUEUE_OPTION LOCAL MAX_RUNNING 2
+QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}
 OBS_CONFIG observations
 SURFACE MY_PARAM OUTPUT_FILE:surf.irap INIT_FILES:surf.irap \
     BASE_SURFACE:surf.irap FORWARD_INIT:True
