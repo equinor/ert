@@ -63,8 +63,8 @@ pack-updated-screenshots:
 ert-gui-tests:
     pytest {{pytest_args}} tests/ert/ui_tests/gui -m "not (mpl_image_compare or screenshot_test)"
 
-ert-cli-tests workers=1:
-    pytest {{pytest_args}} -n {{workers}} tests/ert/ui_tests/cli
+ert-cli-tests workers="1":
+    pytest {{pytest_args}} -n {{workers}} --dist loadgroup -v --session-timeout=4800 tests/ert/ui_tests/cli
 
 ert-memory-tests:
     pytest {{pytest_args}} tests/ert -m "memory_test"

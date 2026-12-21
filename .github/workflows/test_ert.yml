@@ -89,7 +89,7 @@ jobs:
       run: |
         touch storage
         chmod 000 storage
-        uv run just ert-cli-tests
+        uv run just ert-cli-tests auto
         chmod 700 storage
         rm storage
 
