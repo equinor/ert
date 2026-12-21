@@ -1,11 +1,44 @@
 import os
 from argparse import ArgumentParser
+from collections.abc import Generator
+from contextlib import ExitStack, chdir, contextmanager, nullcontext
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 from ert.__main__ import ert_parser
 from ert.cli.main import run_cli as cli_runner
 from ert.plugins.plugin_manager import ErtRuntimePlugins, get_site_plugins
+from ert.services import ErtServerController
+from ert.services.ert_server_controller import ErtServerContext
+
+
+@contextmanager
+def running_server(storage_path: Path) -> Generator[ErtServerContext]:
+    with ExitStack() as stack:
+        with chdir(storage_path):
+            server = stack.enter_context(
+                ErtServerController.init_service(
+                    project=storage_path,
+                    ports=(20000, 22000),
+                )
+            )
+            assert server.wait_until_ready()
+        yield server
+
+
+@contextmanager
+def reusing_server(server: ErtServerContext, storage_path: Path) -> Generator[None]:
+    """Makes run_cli use the given server instead of starting its own."""
+
+    def reuse_server(*, project: Path, ports: range | None = None):
+        assert project == storage_path
+        return nullcontext(server)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(ErtServerController, "init_service", reuse_server)
+        yield
 
 
 def run_cli(*args):
