@@ -12,6 +12,7 @@ from hypothesis import given, note, settings
 from ert.cli.main import ErtCliError
 from ert.mode_definitions import ES_MDA_MODE
 from ert.storage import open_storage
+from tests.ert.utils import local_max_running
 
 from .run_cli import run_cli
 
@@ -84,7 +85,7 @@ distributions = st.one_of(
 config_contents = """\
 NUM_REALIZATIONS {num_realizations}
 QUEUE_SYSTEM LOCAL
-QUEUE_OPTION LOCAL MAX_RUNNING {num_realizations}
+QUEUE_OPTION LOCAL MAX_RUNNING {max_running}
 ENSPATH storage
 RANDOM_SEED 1234
 
@@ -174,6 +175,7 @@ def test_update_lowers_generalized_variance_or_deactivates_observations(
         patch.chdir(tmp_path)
         contents = config_contents.format(
             num_realizations=num_realizations,
+            max_running=local_max_running(),
         )
         note(f"config file: {contents}")
         Path("config.ert").write_text(contents, encoding="utf-8")

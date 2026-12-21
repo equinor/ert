@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import os
 import threading
 import time
 import uuid
@@ -46,6 +47,14 @@ from ert.ensemble_evaluator.snapshot import (
     RealizationSnapshot,
     _filter_nones,
 )
+
+
+def local_max_running() -> int:
+    """Calculate MAX_RUNNING for ert configs given possible parallelization at
+    at the pytest level and the number of available local CPU cores.
+    """
+    pytest_workers = int(os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1"))
+    return max(1, (os.cpu_count() or 1) // pytest_workers)
 
 
 def import_from_location(name, location):

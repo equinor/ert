@@ -16,6 +16,7 @@ from ert.run_models import EnsembleExperiment
 from ert.run_models.evaluate_ensemble import EvaluateEnsemble
 from ert.storage import Storage
 from ert.validation import rangestring_to_mask
+from tests.ert.utils import local_max_running
 
 from .conftest import _open_main_window as open_main_window
 from .conftest import get_child
@@ -43,9 +44,9 @@ def _open_main_window(
     fm_model.chmod(fm_model.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     Path("FORWARD_MODEL").write_text(f"EXECUTABLE {fm_model.name}", encoding="utf-8")
 
-    config = dedent("""
+    config = dedent(f"""
     QUEUE_SYSTEM LOCAL
-    QUEUE_OPTION LOCAL MAX_RUNNING 2
+    QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}
     MAX_SUBMIT 1
     NUM_REALIZATIONS 10
     MIN_REALIZATIONS 1

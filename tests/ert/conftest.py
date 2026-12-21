@@ -46,7 +46,7 @@ from ert.services import ert_client
 from ert.services.ert_client import ErtClient
 from ert.storage import open_storage
 
-from .utils import SOURCE_DIR
+from .utils import SOURCE_DIR, local_max_running
 
 st.register_type_strategy(Path, st.builds(Path, st.text().map(lambda x: "/tmp/" + x)))
 
@@ -262,7 +262,7 @@ def _create_design_matrix(filename, design_sheet_df, default_sheet_df=None):
 def copy_poly_case(copy_case):
     copy_case("poly_example")
     with Path("poly.ert").open("a", encoding="utf-8") as fh:
-        fh.write("QUEUE_OPTION LOCAL MAX_RUNNING 2\n")
+        fh.write(f"QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}\n")
 
 
 @pytest.fixture
@@ -278,7 +278,7 @@ def copy_poly_case_with_design_matrix(copy_case):
         Path("poly.ert").write_text(
             dedent(
                 f"""\
-                    QUEUE_OPTION LOCAL MAX_RUNNING 2
+                    QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}
                     RUNPATH poly_out/realization-<IENS>/iter-<ITER>
                     NUM_REALIZATIONS {num_realizations}
                     MIN_REALIZATIONS 1
@@ -328,21 +328,21 @@ def copy_poly_case_with_design_matrix(copy_case):
 def copy_snake_oil_field(copy_case):
     copy_case("snake_oil")
     with Path("snake_oil_field.ert").open("a", encoding="utf-8") as fh:
-        fh.write("QUEUE_OPTION LOCAL MAX_RUNNING 2\n")
+        fh.write(f"QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}\n")
 
 
 @pytest.fixture
 def copy_snake_oil_case(copy_case):
     copy_case("snake_oil")
     with Path("snake_oil.ert").open("a", encoding="utf-8") as fh:
-        fh.write("QUEUE_OPTION LOCAL MAX_RUNNING 2\n")
+        fh.write(f"QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}\n")
 
 
 @pytest.fixture
 def copy_heat_equation(copy_case):
     copy_case("heat_equation")
     with Path("config.ert").open("a", encoding="utf-8") as fh:
-        fh.write("QUEUE_OPTION LOCAL MAX_RUNNING 2\n")
+        fh.write(f"QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}\n")
 
 
 @pytest.fixture(scope="session")
@@ -355,7 +355,7 @@ def waterflood_case(tmp_path_factory, source_root: Path) -> Callable[[], Path]:
             ignore=shutil.ignore_patterns("storage"),
         )
         with (case / "config.ert").open("a", encoding="utf-8") as fh:
-            fh.write("QUEUE_OPTION LOCAL MAX_RUNNING 2\n")
+            fh.write(f"QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}\n")
         return case
 
     return _copy
@@ -478,7 +478,7 @@ def _run_heat_equation(
     shutil.copytree(source_root / "test-data" / "ert" / "heat_equation", "test_data")
     monkeypatch.chdir("test_data")
     with Path("config.ert").open("a", encoding="utf-8") as fh:
-        fh.write("QUEUE_OPTION LOCAL MAX_RUNNING 2\n")
+        fh.write(f"QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}\n")
     parser = ArgumentParser(prog="test_main")
     parsed = ert_parser(
         parser,
