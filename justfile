@@ -7,7 +7,7 @@ snake_oil:
 heat_equation:
     ert gui test-data/ert/heat_equation/config.ert
 
-pytest_args := env("ERT_PYTEST_ARGS", "--quiet")
+pytest_args := env("ERT_PYTEST_ARGS", "--quiet -n auto")
 
 rapid-tests:
     OMP_NUM_THREADS=1 pytest -n auto --dist loadgroup tests/ert/unit_tests tests/everest \
