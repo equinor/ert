@@ -39,6 +39,7 @@ from ert.run_models import EnsembleExperiment, MultipleDataAssimilation
 from ert.services import ErtServerController, SharedClient
 from ert.storage import Storage
 from tests.ert.handle_runpath_dialog import handle_runpath_dialog
+from tests.ert.utils import local_max_running
 
 DEFAULT_NUM_REALIZATIONS = 10
 ENSEMBLE_NAME = "iter"
@@ -99,7 +100,7 @@ def _new_poly_example(
                 # significant effect from update algorithms
                 print(f"NUM_REALIZATIONS {num_realizations}", end="\n")
             elif "MAX_RUNNING" in line:
-                print("MAX_RUNNING 2", end="\n")
+                print(f"MAX_RUNNING {local_max_running()}", end="\n")
             else:
                 print(line, end="")
 

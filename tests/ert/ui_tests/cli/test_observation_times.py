@@ -36,6 +36,7 @@ from tests.ert.unit_tests.config.observations_generator import (
     as_obs_config_content,
     summary_observations,
 )
+from tests.ert.utils import local_max_running
 
 from .run_cli import run_cli
 
@@ -91,7 +92,7 @@ def test_that_small_time_mismatches_in_summaries_are_ignored(
             f"""
             NUM_REALIZATIONS 2
             QUEUE_SYSTEM LOCAL
-            QUEUE_OPTION LOCAL MAX_RUNNING 2
+            QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}
             ECLBASE CASE
             SUMMARY FOPR
             MAX_SUBMIT 1
@@ -251,10 +252,10 @@ def _run_case_with_observations(
 ) -> None:
     Path("config.ert").write_text(
         dedent(
-            """
+            f"""
             NUM_REALIZATIONS 2
             QUEUE_SYSTEM LOCAL
-            QUEUE_OPTION LOCAL MAX_RUNNING 2
+            QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}
             ECLBASE CASE
             MAX_SUBMIT 1
             GEN_KW KW_NAME prior.txt

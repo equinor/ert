@@ -16,6 +16,7 @@ from ert.config import ErtConfig, ObservationSettings
 from ert.mode_definitions import ES_MDA_MODE
 from ert.storage import open_storage
 from ert.storage.blob_data import BlobType, MatrixStorageData
+from tests.ert.utils import local_max_running
 
 from .run_cli import run_cli
 
@@ -212,8 +213,9 @@ def test_field_parameter_persistence_to_grdecl(tmpdir):
     """
     with tmpdir.as_cwd():
         config = dedent(
-            """
+            f"""
             NUM_REALIZATIONS 5
+            QUEUE_OPTION LOCAL MAX_RUNNING {local_max_running()}
             RANDOM_SEED 1234
             OBS_CONFIG observations
             FIELD MY_PARAM PARAMETER my_param.grdecl \
