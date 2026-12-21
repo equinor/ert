@@ -1,4 +1,5 @@
 import json
+import logging
 
 import polars as pl
 import pytest
@@ -10,7 +11,7 @@ from ert.storage.migration.to50 import migrate
 
 
 @pytest.mark.parametrize(
-    ("collection", "info"),
+    ("source_dir", "blob_info"),
     [
         ("ensembles", EverestBatchData(dataframe_name="batch_objectives")),
         (
@@ -25,9 +26,9 @@ from ert.storage.migration.to50 import migrate
 )
 @pytest.mark.parametrize("data_already_moved", [False, True])
 def test_that_migration_groups_blobs_without_changing_uris(
-    tmp_path, collection, info, data_already_moved
+    tmp_path, source_dir, blob_info, data_already_moved
 ):
-    blob_dir = tmp_path / collection / "id" / "blobs"
+    blob_dir = tmp_path / source_dir / "id" / "blobs"
     blob_dir.mkdir(parents=True)
     uri = "1234abcd.blob"
     metadata = BlobStorageData(
@@ -35,11 +36,11 @@ def test_that_migration_groups_blobs_without_changing_uris(
         file_size=4,
         file_type="application/octet-stream",
         name="blob",
-        blob_info=info,
+        blob_info=blob_info,
     )
     sidecar = blob_dir / f"{uri}.json"
     sidecar.write_text(metadata.model_dump_json(), encoding="utf-8")
-    target_dir = blob_dir / info.blob_type
+    target_dir = blob_dir / blob_info.blob_type
     if data_already_moved:
         target_dir.mkdir()
         (target_dir / uri).write_bytes(b"data")
@@ -47,6 +48,7 @@ def test_that_migration_groups_blobs_without_changing_uris(
         (blob_dir / uri).write_bytes(b"data")
 
     migrate(tmp_path)
+    # Verify that rerunning the migration leaves migrated blobs unchanged.
     migrate(tmp_path)
 
     assert not sidecar.exists()
@@ -74,6 +76,48 @@ def test_that_migration_rejects_mismatched_metadata_uri(tmp_path):
         migrate(tmp_path)
 
     assert sidecar.exists()
+
+
+@pytest.mark.parametrize(
+    "malformed_metadata",
+    [
+        pytest.param(b"{", id="invalid-json"),
+        pytest.param(b"\xff", id="invalid-utf8"),
+        pytest.param(b'{"uri": "1234abcd.blob"}', id="missing-blob-info"),
+        pytest.param(b'{"uri": "1234abcd.blob", "blob_info": null}', id="null-info"),
+    ],
+)
+def test_that_migration_skips_malformed_metadata_and_migrates_other_blobs(
+    tmp_path, caplog, malformed_metadata
+):
+    blob_dir = tmp_path / "ensembles" / "id" / "blobs"
+    blob_dir.mkdir(parents=True)
+    malformed_sidecar = blob_dir / "1234abcd.blob.json"
+    malformed_sidecar.write_bytes(malformed_metadata)
+    malformed_blob = blob_dir / "1234abcd.blob"
+    malformed_blob.write_bytes(b"untouched")
+    valid_blob = blob_dir / "abcd1234.blob"
+    valid_blob.write_bytes(b"valid")
+    valid_sidecar = blob_dir / "abcd1234.blob.json"
+    metadata = BlobStorageData(
+        uri=valid_blob.name,
+        file_size=5,
+        file_type="application/octet-stream",
+        name="blob",
+        blob_info=EverestBatchData(dataframe_name="batch_objectives"),
+    )
+    valid_sidecar.write_text(metadata.model_dump_json(), encoding="utf-8")
+
+    with caplog.at_level(logging.WARNING, logger="ert.storage.migration.to50"):
+        migrate(tmp_path)
+
+    assert malformed_sidecar.read_bytes() == malformed_metadata
+    assert malformed_blob.read_bytes() == b"untouched"
+    assert f"Skipping malformed blob metadata {malformed_sidecar}" in caplog.text
+    target_dir = blob_dir / "everest_batch_data"
+    assert (target_dir / valid_blob.name).read_bytes() == b"valid"
+    assert (target_dir / valid_sidecar.name).exists()
+    assert not valid_sidecar.exists()
 
 
 def test_that_storage_migration_preserves_ensemble_and_experiment_blob_reads(tmp_path):

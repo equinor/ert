@@ -1038,6 +1038,8 @@ class LocalStorage(BaseMode):
 
     @staticmethod
     def _new_blob_uri(blob_dir: Path) -> str:
+        # Retry collisions so the short URI cannot overwrite
+        # an existing blob or sidecar.
         while True:
             uri = f"{uuid4().hex[:8]}.blob"
             if not any(

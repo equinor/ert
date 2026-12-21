@@ -26,8 +26,6 @@ Important Notes
 
 - We currently have no established way or practice for reverting storage migrations
 - The storage version and ERT version are not directly related
-- Storage version 50 groups ensemble and experiment blobs by type. Existing blob
-  URIs remain unchanged; older storage must be migrated before read-only access.
 
 Ruleset
 -------

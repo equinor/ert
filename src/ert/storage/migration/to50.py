@@ -20,11 +20,11 @@ _BLOB_TYPES = {
 }
 
 
-def _group_blobs_by_type(collection_dir: Path) -> None:
-    if not collection_dir.exists():
+def _group_blobs_by_type(owners_dir: Path) -> None:
+    if not owners_dir.exists():
         return
 
-    for owner_dir in collection_dir.iterdir():
+    for owner_dir in owners_dir.iterdir():
         blob_dir = owner_dir / "blobs"
         if not blob_dir.is_dir():
             continue
