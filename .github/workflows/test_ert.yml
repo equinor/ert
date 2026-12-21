@@ -104,6 +104,11 @@ jobs:
         for segment in "$RUNNER_TEMP"/rcache/segments/seg-*.json; do
           if [ -e "$segment" ]; then basename "$segment"; fi
         done | sort > "$RUNNER_TEMP/warm-segments"
+        # pytest-randomly picks a seed per process; shards must share one so
+        # that they collect, and thus partition, the tests identically.
+        if [ "${{ inputs.python-version }}" = "3.14" ]; then
+          export PYTEST_ADDOPTS="--randomly-seed=${{ github.run_id }}"
+        fi
         touch storage
         chmod 000 storage
         uv run just ert-sharded-tests \
