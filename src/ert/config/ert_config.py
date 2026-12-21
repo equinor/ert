@@ -1201,7 +1201,7 @@ class ErtConfig(BaseModel, extra="forbid"):
                 )
                 log_shape_registry(shape_registry)
                 if not obs_configs:
-                    raise ObservationConfigError.with_context(
+                    ConfigWarning.warn(
                         f"Empty observations file: {obs_config_file}",
                         obs_config_file,
                     )

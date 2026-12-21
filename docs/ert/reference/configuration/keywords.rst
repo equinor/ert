@@ -753,6 +753,8 @@ guidelines given in :ref:`Creating an observation file for use with ERT<Configur
 The OBS_CONFIG keyword is optional and is only required when assimilating observations
 in a history matching workflow.
 If ert is used purely for running forward models or sensitivity analysis, it can be omitted.
+If OBS_CONFIG is specified but contains no observations, ERT emits a warning and continues
+without observations.
 
 .. _runpath:
 
