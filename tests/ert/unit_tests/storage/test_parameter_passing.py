@@ -52,7 +52,11 @@ names = st.text(
 ).filter(
     # Names consisting only of dots (".", "..", ...) give file names such as
     # "..ext" which have no extension according to Path.suffix
-    lambda name: bool(Path(f"{name}.ext").suffix)
+    lambda name: (
+        bool(Path(f"{name}.ext").suffix)
+        # "--" starts a comment in the config file
+        and "--" not in name
+    )
 )
 
 config_contents = """
