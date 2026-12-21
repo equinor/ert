@@ -783,12 +783,21 @@ def test_that_error_types_are_not_allowed_in_general_observations(error_type):
         convert_history_to_summary("config.ert")
 
 
-def test_that_empty_observations_file_causes_exception():
-    with pytest.raises(
-        expected_exception=ConfigValidationError,
-        match="Empty observations file",
-    ):
-        ErtConfig.from_dict({"OBS_CONFIG": ("obs_conf", "")})
+@pytest.mark.parametrize(
+    "obs_config_content",
+    [
+        pytest.param("", id="empty"),
+        pytest.param("-- all observations are commented out\n", id="commented-only"),
+    ],
+)
+def test_that_observation_config_without_declarations_warns_and_loads(
+    obs_config_content,
+):
+    obs_config = parse_observations(obs_config_content, "obs_conf")
+    with pytest.warns(ConfigWarning, match="Empty observations file"):
+        ert_config = ErtConfig.from_dict({"OBS_CONFIG": ("obs_conf", obs_config)})
+
+    assert not ert_config.observation_declarations
 
 
 @pytest.mark.usefixtures("use_tmpdir")
