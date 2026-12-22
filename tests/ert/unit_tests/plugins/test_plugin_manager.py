@@ -7,7 +7,7 @@ from unittest.mock import Mock
 import pytest
 
 import ert.plugins.hook_implementations
-from ert import AuthProvider, EcosystemPlugin
+from ert import AuthProvider
 from ert.ensemble_evaluator.event import EndEvent
 from ert.plugins import ErtPluginManager, get_site_plugins, plugin
 from ert.plugins.plugin_manager import hook_implementation
@@ -332,7 +332,13 @@ def test_that_forward_model_step_is_registered(tmpdir):
 
 @pytest.mark.parametrize(
     "hook_name",
-    ["auth_provider", "get_ip_address", "on_status_event", "site_configurations"],
+    [
+        "auth_provider",
+        "ecosystem_plugin",
+        "get_ip_address",
+        "on_status_event",
+        "site_configurations",
+    ],
 )
 def test_that_second_implementation_of_single_implementation_hook_is_rejected(
     hook_name,
@@ -440,26 +446,6 @@ def test_that_ecosystem_plugins_are_installed_by_name_in_runtime_plugins(
     assert isinstance(
         runtime_plugins.installed_ecosystem_plugins["DUMMY_ECOSYSTEM"], DummyEcosystem
     )
-
-
-def test_that_installing_more_than_one_ecosystem_plugin_is_an_error():
-    class OtherEcosystem(EcosystemPlugin):
-        name: str = "OTHER_ECOSYSTEM"
-
-        def configure(self, config_dict):
-            pass
-
-    class OtherPlugins:
-        @staticmethod
-        @plugin(name="other")
-        def ecosystem_plugin():
-            return OtherEcosystem
-
-    pm = ErtPluginManager(plugins=[dummy_plugins, OtherPlugins])
-    with pytest.raises(
-        ValueError, match=r"Only one ecosystem plugin.*DummyEcosystem.*OtherEcosystem"
-    ):
-        _ = pm.ecosystem_plugin
 
 
 def test_that_site_plugins_hold_auth_provider_class_without_instantiating_it():

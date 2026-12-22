@@ -138,14 +138,8 @@ class ErtPluginManager(pluggy.PluginManager):
 
     @property
     def ecosystem_plugin(self) -> type[EcosystemPlugin] | None:
-        plugins = [resp.data for resp in self.hook.ecosystem_plugin()]
-        if len(plugins) > 1:
-            names = sorted(plugin.__name__ for plugin in plugins)
-            raise ValueError(
-                f"Only one ecosystem plugin can be installed, found {len(plugins)}: "
-                f"{names}"
-            )
-        return plugins[0] if plugins else None
+        responses = self.hook.ecosystem_plugin()
+        return responses[0].data if responses else None
 
     def get_auth_provider(self) -> type[AuthProvider] | None:
         responses = self.hook.auth_provider()

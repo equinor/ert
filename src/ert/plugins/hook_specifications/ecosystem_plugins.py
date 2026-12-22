@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, no_type_check
 
-from ert.plugins.plugin_manager import hook_specification
+from ert.plugins.plugin_manager import hook_specification, single_implementation
 
 if TYPE_CHECKING:
     from ert.config import EcosystemPlugin
@@ -10,6 +10,7 @@ if TYPE_CHECKING:
 
 
 @no_type_check
+@single_implementation
 @hook_specification
 def ecosystem_plugin() -> PluginResponse[type[EcosystemPlugin]]:
     """
