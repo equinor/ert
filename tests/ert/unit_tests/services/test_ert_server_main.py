@@ -29,7 +29,7 @@ def test_that_unexpected_server_crash_is_logged_with_traceback_and_reraised(
     monkeypatch.setattr(_ert_server_main, "run_server", MagicMock(side_effect=crash))
 
     with (
-        caplog.at_level(logging.ERROR, logger="ert.shared.storage.info"),
+        caplog.at_level(logging.ERROR, logger="ert.server.info"),
         pytest.raises(RuntimeError, match="no free port"),
     ):
         _ert_server_main.main()

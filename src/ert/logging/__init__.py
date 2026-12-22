@@ -11,7 +11,7 @@ from _ert import ansi
 from _ert.utils import file_safe_timestamp
 
 LOGGING_CONFIG = Path(__file__).parent.resolve() / "logger.conf"
-STORAGE_LOG_CONFIG = Path(__file__).parent.resolve() / "storage_log.conf"
+ERT_SERVER_LOG_CONFIG = Path(__file__).parent.resolve() / "ert_server_log.conf"
 
 _FORMATS_ANSI = {
     logging.FATAL: ansi.RED + "[FATAL]" + ansi.RESET + " {message}",

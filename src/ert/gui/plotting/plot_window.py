@@ -144,20 +144,20 @@ def handle_exception(e: BaseException) -> None:
     if isinstance(e, TimeoutError):
         e.args = (
             "Plot API request timed out. Please check your connection ",
-            "or the storage server status",
+            "or the ERT server status",
         )
         logger.exception(e)  # ruff: ignore[log-exception-outside-except-handler]
         open_error_dialog(type(e).__name__, str(e))
     elif isinstance(e, RequestError):
         e.args = (
             "An error occurred while making a request to the Plot API. ",
-            "Please check your connection or the storage server status",
+            "Please check your connection or the ERT server status",
             *e.args,
         )
         logger.exception(e)  # ruff: ignore[log-exception-outside-except-handler]
         open_error_dialog(type(e).__name__, "\n".join(map(str, e.args)))
     elif isinstance(e, ServerBootFail):
-        e.args = ("The storage server failed to start",)
+        e.args = ("The ERT server failed to start",)
         logger.exception(e)  # ruff: ignore[log-exception-outside-except-handler]
         open_error_dialog(type(e).__name__, str(e))
     else:

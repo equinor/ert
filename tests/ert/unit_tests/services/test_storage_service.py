@@ -45,16 +45,16 @@ def test_create_connection_string(monkeypatch):
 
 
 @pytest.mark.slow
-def test_that_storage_log_config_keeps_loggers_created_before_it_is_applied(
+def test_that_ert_server_log_config_keeps_loggers_created_before_it_is_applied(
     use_tmpdir, monkeypatch
 ):
     monkeypatch.delenv("ERT_LOG_DIR", raising=False)
     script = (
         "import logging, logging.config, yaml\n"
-        "from ert.logging import STORAGE_LOG_CONFIG\n"
+        "from ert.logging import ERT_SERVER_LOG_CONFIG\n"
         "logger = logging.getLogger('ert.storage.local_storage')\n"
         "logging.config.dictConfig("
-        "yaml.safe_load(STORAGE_LOG_CONFIG.read_text(encoding='utf-8')))\n"
+        "yaml.safe_load(ERT_SERVER_LOG_CONFIG.read_text(encoding='utf-8')))\n"
         "print(logger.disabled)\n"
     )
     result = subprocess.run(
@@ -299,9 +299,9 @@ def test_that_server_lock_file_is_deleted_when_the_server_fails_to_start(
 
 
 @pytest.mark.slow
-def test_storage_logging(use_tmpdir):
+def test_that_ert_server_writes_timestamped_log_file(use_tmpdir):
     """
-    This is a regression test for a bug where the storage service
+    This is a regression test for a bug where the ERT server
     would log everything twice
     """
 
@@ -310,16 +310,16 @@ def test_storage_logging(use_tmpdir):
         project=Path(),
         parent_pid=os.getpid(),
     ) as server:
-        assert server.wait_until_ready(), "StorageService failed to start"
+        assert server.wait_until_ready(), "ERT server failed to start"
 
-    logfiles = list(Path().glob("api-log-storage*.txt"))
+    logfiles = list(Path().glob("ert-server-log*.txt"))
     assert len(logfiles) == 1, "Expected exactly one log file"
     contents = logfiles[0].read_text(encoding="utf-8").splitlines()
 
     # check for duplicated log entries
     assert (
         sum(
-            "[INFO] ert.shared.storage.info: Starting ert server" in e for e in contents
+            "[INFO] ert.server.info: Starting ert server" in e for e in contents
         )
         == 1
     ), "Found duplicated log entries"

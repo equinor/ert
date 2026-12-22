@@ -27,7 +27,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from uvicorn.supervisors import ChangeReload
 
-from ert.logging import STORAGE_LOG_CONFIG
+from ert.logging import ERT_SERVER_LOG_CONFIG
 from ert.plugins import setup_site_logging
 from ert.services import ErtServerExit, raise_ert_server_exit_on_signal
 from ert.shared import __file__ as ert_shared_path
@@ -208,7 +208,7 @@ def run_server(
     connection_info = _create_connection_info(sock, authtoken, config.ssl_certfile)
     server = Server(config, json.dumps(connection_info))
 
-    logger = logging.getLogger("ert.shared.storage.info")
+    logger = logging.getLogger("ert.server.info")
     if args.verbose:
         handler = logging.StreamHandler(sys.stdout)
         handler.setLevel(logging.INFO)
@@ -217,7 +217,7 @@ def run_server(
         logger.addHandler(handler)
         if logger.level > logging.INFO:
             logger.setLevel(logging.INFO)
-    logger.info("Storage server is ready to accept requests. Listening on:")
+    logger.info("ERT server is ready to accept requests. Listening on:")
     for url in connection_info["urls"]:
         logger.info(f"  {url}")
         logger.info(f"\nOpenAPI Docs: {url}/docs")
@@ -253,7 +253,7 @@ def _join_terminate_thread(terminate_on_parent_death_thread: threading.Thread) -
     try:
         terminate_on_parent_death_thread.join()
     except ErtServerExit:
-        logger = logging.getLogger("ert.shared.storage.info")
+        logger = logging.getLogger("ert.server.info")
         logger.info(
             "Got ErtServerExit while joining terminate thread, "
             "as expected from ert_server_controller.py"
@@ -276,7 +276,7 @@ def main() -> None:
     }
 
     logging_conf = yaml.safe_load(
-        Path(args.logging_config or STORAGE_LOG_CONFIG).read_text(encoding="utf-8")
+        Path(args.logging_config or ERT_SERVER_LOG_CONFIG).read_text(encoding="utf-8")
     )
     logging.config.dictConfig(logging_conf)
     config_args.update(log_config=logging_conf)
@@ -305,7 +305,7 @@ def main() -> None:
     setup_site_logging(logging.getLogger())
     terminate_on_parent_death_thread.start()
     with tracer.start_as_current_span("run_storage_server", ctx):
-        logger = logging.getLogger("ert.shared.storage.info")
+        logger = logging.getLogger("ert.server.info")
         try:
             logger.info(f"Starting ert server, parent pid {args.parent_pid}")
             run_server(args, debug=False, uvicorn_config=uvicorn_config)

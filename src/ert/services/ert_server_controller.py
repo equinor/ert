@@ -237,7 +237,7 @@ class _Proc(threading.Thread):
 
     @property
     def logger(self) -> logging.Logger:
-        return logging.getLogger("ert.shared.storage")
+        return logging.getLogger("ert.server")
 
 
 _ERT_SERVER_CONNECTION_INFO_FILE = "ert_server_connection.json"
@@ -383,7 +383,7 @@ class ErtServerController:
             )
         except PermissionError as pe:
             logger.error(
-                f"{type(pe).__name__}: {pe}, cannot connect to storage service "
+                f"{type(pe).__name__}: {pe}, cannot connect to ERT server "
                 "due to permission issues.",
             )
             raise
@@ -414,12 +414,12 @@ class ErtServerController:
         logger.info(f"Attempted urls: {logs}")
 
         raise TimeoutError(
-            "None of the URLs provided for the ert storage server worked."
+            "None of the URLs provided for the ERT server worked."
         )
 
     @property
     def logger(self) -> logging.Logger:
-        return logging.getLogger("ert.shared.storage")
+        return logging.getLogger("ert.server")
 
     def shutdown(self) -> int:
         """Shutdown the server."""

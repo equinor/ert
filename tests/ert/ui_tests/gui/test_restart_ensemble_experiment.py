@@ -166,8 +166,8 @@ def test_that_reruns_start_only_failed_realizations(opened_main_window_poly, qtb
 
     def verify_logged_realization_status(realization_count: int, failed_count: int):
         log_dir = Path(os.environ.get("ERT_LOG_DIR", "."))
-        log_files = list(log_dir.glob("api-log-storage-*.txt"))
-        assert log_files, f"No storage server log found in {log_dir}"
+        log_files = list(log_dir.glob("ert-server-log-*.txt"))
+        assert log_files, f"No ERT server log found in {log_dir}"
         server_log = "\n".join(log_file.read_text() for log_file in log_files)
         expected_success = realization_count - failed_count
         assert f"number of realizations succeeding: {expected_success}" in server_log
