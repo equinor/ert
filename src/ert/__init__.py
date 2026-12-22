@@ -2,6 +2,10 @@
 
 from .config import (
     AuthProvider,
+    AuthProviderConfigError,
+    AuthProviderError,
+    AuthProviderLoginRequiredError,
+    AuthProviderUnavailableError,
     EcosystemPlugin,
     ErtScript,
     ErtScriptWorkflow,
@@ -18,6 +22,10 @@ from .workflow_runner import WorkflowRunner
 
 __all__ = [
     "AuthProvider",
+    "AuthProviderConfigError",
+    "AuthProviderError",
+    "AuthProviderLoginRequiredError",
+    "AuthProviderUnavailableError",
     "EcosystemPlugin",
     "ErtScript",
     "ErtScriptWorkflow",

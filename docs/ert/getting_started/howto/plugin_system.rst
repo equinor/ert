@@ -375,6 +375,13 @@ status, for an external authentication system.
 
 .. autofunction:: ert.plugins.hook_specifications.auth_provider.auth_provider
 
+Failures should be reported by raising :code:`ert.AuthProviderError`, or one of
+its subclasses :code:`ert.AuthProviderConfigError`,
+:code:`ert.AuthProviderLoginRequiredError` and
+:code:`ert.AuthProviderUnavailableError`. Plugins wrapping an external library
+should translate that library's errors into these. Any other exception is
+treated as an unexpected error and is logged with a traceback.
+
 Minimal example:
 
 .. code-block:: python

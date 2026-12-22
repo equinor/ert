@@ -10,9 +10,14 @@ import filelock
 import pytest
 
 import ert.__main__ as main
-from ert import AuthProvider
+from ert import (
+    AuthProvider,
+    AuthProviderConfigError,
+    AuthProviderError,
+    AuthProviderLoginRequiredError,
+)
 from ert.cli.main import ErtCliError
-from ert.plugins import ErtRuntimePlugins
+from ert.plugins import ErtPluginManager, ErtRuntimePlugins, get_site_plugins, plugin
 
 
 @pytest.mark.usefixtures("use_tmpdir")
@@ -25,6 +30,33 @@ def test_that_ert_auth_command_without_auth_provider_exits_with_message(
     monkeypatch.setattr(sys, "argv", ["ert", "auth", command])
     with pytest.raises(SystemExit, match="No auth provider is installed"):
         main.main()
+
+
+@pytest.mark.usefixtures("use_tmpdir")
+def test_that_ert_exits_with_auth_provider_hook_error_without_traceback(
+    monkeypatch, caplog
+):
+    message = "Authentication configuration is missing"
+
+    class MisconfiguredAuthPlugin:
+        @staticmethod
+        @plugin(name="misconfigured-auth")
+        def auth_provider() -> type[AuthProvider]:
+            raise AuthProviderConfigError(message)
+
+    plugin_manager = ErtPluginManager(plugins=[MisconfiguredAuthPlugin])
+    monkeypatch.setattr(logging.config, "dictConfig", MagicMock())
+    monkeypatch.setattr(
+        main, "get_site_plugins", lambda: get_site_plugins(plugin_manager)
+    )
+    monkeypatch.setattr(sys, "argv", ["ert", "auth", "login"])
+
+    with caplog.at_level(logging.DEBUG), pytest.raises(SystemExit) as exc_info:
+        main.main()
+
+    assert exc_info.value.code == message
+    assert "ERT crashed unexpectedly" not in caplog.text
+    assert "Traceback" not in caplog.text
 
 
 @pytest.mark.usefixtures("use_tmpdir")
@@ -96,6 +128,63 @@ def test_that_ert_auth_command_turns_auth_provider_exceptions_into_cli_errors(
         main.run_auth_command(
             command, Namespace(), ErtRuntimePlugins(auth_provider=FailingAuthProvider)
         )
+
+
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (AuthProviderError("try later"), "try later"),
+        (AuthProviderLoginRequiredError("log in first"), "log in first"),
+        (AuthProviderLoginRequiredError(), "AuthProviderLoginRequiredError"),
+    ],
+)
+def test_that_ert_auth_command_logs_auth_provider_errors_without_traceback(
+    caplog, error, reason
+):
+    class FailingAuthProvider(AuthProvider):
+        @override
+        def login(self) -> None:
+            raise error
+
+        @override
+        def logout(self) -> None:
+            raise error
+
+        @override
+        def is_logged_in(self) -> bool:
+            return False
+
+    expected_message = f"Login with FailingAuthProvider failed: {reason}"
+    with (
+        caplog.at_level(logging.ERROR),
+        pytest.raises(ErtCliError, match=expected_message),
+    ):
+        main.run_auth_command(
+            "login", Namespace(), ErtRuntimePlugins(auth_provider=FailingAuthProvider)
+        )
+    assert expected_message in caplog.text
+    assert "Traceback" not in caplog.text
+
+
+def test_that_ert_auth_command_logs_unexpected_exceptions_with_traceback(caplog):
+    class FailingAuthProvider(AuthProvider):
+        @override
+        def login(self) -> None:
+            raise RuntimeError("boom")
+
+        @override
+        def logout(self) -> None:
+            raise RuntimeError("boom")
+
+        @override
+        def is_logged_in(self) -> bool:
+            return False
+
+    with caplog.at_level(logging.ERROR), pytest.raises(ErtCliError):
+        main.run_auth_command(
+            "login", Namespace(), ErtRuntimePlugins(auth_provider=FailingAuthProvider)
+        )
+    assert "Traceback" in caplog.text
 
 
 @pytest.mark.usefixtures("use_tmpdir")

@@ -17,8 +17,7 @@ def auth_provider() -> PluginResponse[type[AuthProvider]]:
 
     The returned class must implement the login, logout and is_logged_in
     contracts described on its base class, and be constructible without
-    arguments. On failure, raise an exception with a message that is
-    meaningful to the user.
+    arguments.
 
     The auth provider only handles authentication state. Ert does not pass it,
     or any credentials, directly to other plugins, so plugins that call
@@ -26,5 +25,6 @@ def auth_provider() -> PluginResponse[type[AuthProvider]]:
 
     Only one implementation is allowed.
 
-    :return: A subclass of :code:`ert.AuthProvider`.
+    Returns:
+        The auth provider class.
     """
