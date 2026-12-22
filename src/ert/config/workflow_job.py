@@ -52,10 +52,9 @@ type ContentTypes = type[int | bool | float | str]
 def _validate_executable_shebang(executable: FileContextToken) -> None:
     executable_path = Path(shutil.which(executable.value) or executable.value)
 
-    if is_binary(executable_path):
-        return
-
     try:
+        if is_binary(executable_path, check_extensions=False):
+            return
         with executable_path.open("rb") as executable_file:
             first_line = executable_file.readline(4096)
     except OSError as err:
