@@ -23,6 +23,9 @@ _Short description of the approach_
 - [ ] **Bug fix**: Add regression test for the bug
 - [ ] **Bug fix**: Add backport label to latest release (format: 'backport release-branch-name')
 
+## External contributors
+- [ ] **External contributor**: I have read and understood the [AI Policy](https://github.com/equinor/ert/blob/main/CONTRIBUTING.md#ai-policy) and [Contributing guidelines](https://github.com/equinor/ert/blob/main/CONTRIBUTING.md)
+
 <!--
 Adding labels helps the maintainers when writing release notes. This is the [list of release note labels](https://github.com/equinor/ert/labels?q=release-notes).
 -->

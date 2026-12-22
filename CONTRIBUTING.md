@@ -226,3 +226,7 @@ noise in the review process.
 
 Avoid adding trivial documentation but where warranted, docstrings should follow the
 [google style guide](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings).
+
+## AI policy
+
+We have our AI policy in: [AI_POLICY.md](./AI_POLICY.md). Please read it before contributing to this project.
