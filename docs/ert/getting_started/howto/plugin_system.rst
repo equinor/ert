@@ -394,3 +394,15 @@ Minimal example:
    @ert.plugin(name="my_plugin")
    def auth_provider():
        return MyAuthProvider
+
+
+GUI startup messages
+~~~~~~~~~~~~~~~~~~~~
+Plugins can provide messages, e.g. maintenance announcements, that are shown
+in a dismissable banner, colored by severity, when the Ert GUI starts.
+
+.. autofunction:: ert.plugins.hook_specifications.gui_messages.gui_startup_messages
+.. autoclass:: ert.plugins.GuiMessage
+.. autoclass:: ert.plugins.MessageSeverity
+    :members:
+    :undoc-members:

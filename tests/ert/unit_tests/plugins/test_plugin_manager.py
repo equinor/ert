@@ -9,7 +9,13 @@ import pytest
 import ert.plugins.hook_implementations
 from ert import AuthProvider, EcosystemPlugin
 from ert.ensemble_evaluator.event import EndEvent
-from ert.plugins import ErtPluginManager, get_site_plugins, plugin
+from ert.plugins import (
+    ErtPluginManager,
+    GuiMessage,
+    MessageSeverity,
+    get_site_plugins,
+    plugin,
+)
 from ert.plugins.plugin_manager import hook_implementation
 from ert.run_models.event import EverestBatchResultEvent
 from ert.trace import trace, tracer
@@ -492,3 +498,19 @@ def test_that_site_plugins_hold_auth_provider_class_without_instantiating_it():
 def test_that_dummy_plugins_expose_the_dummy_auth_provider():
     pm = ErtPluginManager(plugins=[dummy_plugins])
     assert pm.get_auth_provider() is DummyAuthProvider
+
+
+def test_that_gui_startup_messages_are_sorted_and_failing_plugins_skipped(caplog):
+    class Plugins:
+        @plugin(name="working")
+        def gui_startup_messages() -> list[GuiMessage]:
+            return [GuiMessage("info"), GuiMessage("bad", MessageSeverity.CRITICAL)]
+
+    class FailingPlugin:
+        @plugin(name="failing")
+        def gui_startup_messages() -> list[GuiMessage]:
+            raise ConnectionError("feed unreachable")
+
+    pm = ErtPluginManager(plugins=[Plugins, FailingPlugin])
+    assert [m.text for m in pm.get_gui_startup_messages()] == ["bad", "info"]
+    assert "feed unreachable" in caplog.text
