@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING
 
 from PyQt6.QtWidgets import QMenu
 
 from ert.gui.icon_utils import load_icon
-from ert.gui.tools import Tool
 
 from .plugin_runner import PluginRunner
 
@@ -16,20 +15,14 @@ if TYPE_CHECKING:
     from .plugin_handler import PluginHandler
 
 
-class PluginsTool(Tool):
+class PluginsTool:
     def __init__(
         self,
         plugin_handler: PluginHandler,
         notifier: ErtNotifier,
         ert_config: ErtConfig,
     ) -> None:
-        enabled = len(plugin_handler) > 0
         self.notifier = notifier
-        super().__init__(
-            "Plugins",
-            load_icon("widgets.svg"),
-            enabled=enabled,
-        )
 
         # Qt connections do not keep the runners alive
         self.__plugins = {}
@@ -49,6 +42,5 @@ class PluginsTool(Tool):
     def get_menu(self) -> QMenu:
         return self.menu
 
-    @override
     def trigger(self) -> None:
         self.notifier.emitErtChange()  # plugin may have added new cases.
