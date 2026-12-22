@@ -47,6 +47,7 @@ def reusing_server(server: ErtServerContext, storage_path: Path) -> Generator[No
         patch.setattr(ErtServerController, "init_service", reuse_server)
         yield
 
+
 TEST_SERVER_PORT_RANGE = "20000-21999"
 
 

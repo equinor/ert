@@ -219,7 +219,7 @@ class ExperimentPanel(QWidget):
 
         has_observation_declarations = bool(config.observation_declarations)
         has_updatable_parameters = parameter_config.has_updatable_parameters(
-            config.ensemble_config.parameter_configs.values()
+            config.parameter_configurations_with_design_matrix
         )
 
         self.addExperimentConfigPanel(
