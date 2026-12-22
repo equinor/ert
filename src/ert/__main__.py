@@ -25,7 +25,7 @@ import ert.shared
 from _ert.threading import set_signal_handler
 from ert.base_model_context import use_runtime_plugins
 from ert.cli.main import ErtCliError, run_cli
-from ert.config import ConfigValidationError, ErtConfig, lint_file
+from ert.config import AuthProviderError, ConfigValidationError, ErtConfig, lint_file
 from ert.logging import LOGGING_CONFIG
 from ert.mode_definitions import (
     ENIF_MODE,
@@ -153,6 +153,10 @@ def run_lint_wrapper(args: Namespace, _: ErtRuntimePlugins) -> None:
     lint_file(args.config)
 
 
+def _failure_reason(err: Exception) -> str:
+    return str(err) or type(err).__name__
+
+
 def run_auth_command(
     command: Literal["login", "logout"],
     _: Namespace,
@@ -168,10 +172,15 @@ def run_auth_command(
         getattr(provider_class(), command)()
     except KeyboardInterrupt as err:
         raise ErtCliError(f"{action} cancelled") from err
+    except AuthProviderError as err:
+        message = f"{action} with {provider_name} failed: {_failure_reason(err)}"
+        logger.error(message)
+        raise ErtCliError(message) from err
     except Exception as err:
         logger.exception(f"{action} with {provider_name} failed")
-        reason = str(err) or type(err).__name__
-        raise ErtCliError(f"{action} with {provider_name} failed: {reason}") from err
+        raise ErtCliError(
+            f"{action} with {provider_name} failed: {_failure_reason(err)}"
+        ) from err
 
 
 class DeprecatedAction(argparse.Action):
@@ -622,7 +631,12 @@ def main() -> None:
     except ErtStoragePermissionError as err:
         logger.error(str(err))
         sys.exit(str(err))
-    except (ErtCliError, ErtStorageException, ServerAlreadyRunningError) as err:
+    except (
+        AuthProviderError,
+        ErtCliError,
+        ErtStorageException,
+        ServerAlreadyRunningError,
+    ) as err:
         span.set_status(Status(StatusCode.ERROR))
         span.record_exception(err)
         logger.debug(str(err))
