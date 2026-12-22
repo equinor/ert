@@ -42,7 +42,7 @@ def test_that_script_workflow_job_without_shebang_gives_validation_error():
         ErtConfig.from_file("test.ert")
 
 
-def test_that_workflow_job_executable_read_error_raises_contextual_config_error(
+def test_that_workflow_job_executable_read_error_raises_config_validation_error(
     tmp_path, monkeypatch
 ):
     executable = tmp_path / "executable"
@@ -57,7 +57,7 @@ def test_that_workflow_job_executable_read_error_raises_contextual_config_error(
 
     def fail_to_open_executable(path, *args, **kwargs):
         if path == executable:
-            raise PermissionError("test permission error")
+            raise OSError("test permission error")
         return original_open(path, *args, **kwargs)
 
     monkeypatch.setattr(Path, "open", fail_to_open_executable)
@@ -68,7 +68,7 @@ def test_that_workflow_job_executable_read_error_raises_contextual_config_error(
     ) as exc_info:
         workflow_job_from_file(str(workflow_job_file), origin="user")
 
-    assert isinstance(exc_info.value.__cause__, PermissionError)
+    assert isinstance(exc_info.value.__cause__, OSError)
 
 
 @pytest.mark.usefixtures("use_tmpdir")

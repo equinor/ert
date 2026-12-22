@@ -57,6 +57,8 @@ def _validate_executable_shebang(executable: FileContextToken) -> None:
             return
         with executable_path.open("rb") as executable_file:
             first_line = executable_file.readline(4096)
+    except PermissionError:
+        return
     except OSError as err:
         raise ConfigValidationError.with_context(
             f"Cannot read executable {executable_path!s} to validate its format.",
