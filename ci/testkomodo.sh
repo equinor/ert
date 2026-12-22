@@ -76,6 +76,7 @@ run_everest_eightcells_test() {
 start_tests() {
     export NO_PROXY=localhost,127.0.0.1
     export ERT_PYTEST_ARGS=--eclipse-simulator
+    export ERT_TESTS_MAX_RUNNING=1
 
     pushd "${CI_TEST_ROOT}"/tests/ert || exit 1
 
@@ -86,16 +87,16 @@ start_tests() {
       just -f "${CI_SOURCE_ROOT}"/justfile ert-gui-tests
       return $?
     elif [ "$CI_SUBSYSTEM_TEST" == "ert-cli-tests" ]; then
-      just -f "${CI_SOURCE_ROOT}"/justfile ert-cli-tests
+      just -f "${CI_SOURCE_ROOT}"/justfile ert-cli-tests 1
       return $?
     elif [ "$CI_SUBSYSTEM_TEST" == "ert-unit-tests" ]; then
-      just -f "${CI_SOURCE_ROOT}"/justfile ert-unit-tests
+      just -f "${CI_SOURCE_ROOT}"/justfile ert-unit-tests 1
       return $?
     elif [ "$CI_SUBSYSTEM_TEST" == "fmudesign" ]; then
-      just -f "${CI_SOURCE_ROOT}"/justfile fmudesign-tests
+      just -f "${CI_SOURCE_ROOT}"/justfile fmudesign-tests 1
       return $?
     elif [ "$CI_SUBSYSTEM_TEST" == "everest" ]; then
-      just -f "${CI_SOURCE_ROOT}"/justfile everest-tests
+      just -f "${CI_SOURCE_ROOT}"/justfile everest-tests 1
       return $?
     elif [ "$CI_SUBSYSTEM_TEST" == "everest-eightcells" ]; then
       run_everest_eightcells_test
