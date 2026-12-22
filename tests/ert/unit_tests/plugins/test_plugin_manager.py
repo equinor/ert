@@ -373,27 +373,23 @@ def test_that_has_status_event_listener_is_false_without_implementing_plugin():
     assert not ErtPluginManager(plugins=[]).has_status_event_listener
 
 
-def test_that_has_status_event_listener_is_true_with_implementing_plugin():
-    class EventListener:
-        @plugin(name="event_listener")
-        def on_status_event(experiment_run_id, event):
-            pass
-
-    assert ErtPluginManager(plugins=[EventListener]).has_status_event_listener
+def test_that_has_status_event_listener_is_true_with_dummy_plugins():
+    assert ErtPluginManager(plugins=[dummy_plugins]).has_status_event_listener
 
 
-def test_that_notify_status_event_passes_event_and_experiment_run_id_to_plugin():
-    received_events = []
-
-    class EventListener:
-        @plugin(name="event_listener")
-        def on_status_event(experiment_run_id, event):
-            received_events.append((experiment_run_id, event))
-
+def test_that_notify_status_event_passes_event_and_experiment_run_id_to_plugin(
+    caplog: pytest.LogCaptureFixture,
+):
+    pm = ErtPluginManager(plugins=[dummy_plugins])
     event = EndEvent(failed=False, msg="done")
-    ErtPluginManager(plugins=[EventListener]).notify_status_event(
-        experiment_run_id="e_id", event=event
-    )
+    with caplog.at_level(logging.DEBUG, logger=dummy_plugins.__name__):
+        pm.notify_status_event(experiment_run_id="e_id", event=event)
+
+    received_events = [
+        record.args
+        for record in caplog.records
+        if record.name == dummy_plugins.__name__
+    ]
     assert received_events == [("e_id", event)]
 
 
