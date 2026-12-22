@@ -120,7 +120,7 @@ dev = [
     "pytest-qt",
     "pytest-rerunfailures!=16.0",
     "pytest-snapshot",
-    "pytest-timeout",
+    "pytest-timeout>=2.3.0",
     "pytest-xdist",
     "resdata",
     "resfo-utilities[testing]>=1.1.0",
