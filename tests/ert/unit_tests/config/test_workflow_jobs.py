@@ -42,6 +42,35 @@ def test_that_script_workflow_job_without_shebang_gives_validation_error():
         ErtConfig.from_file("test.ert")
 
 
+def test_that_workflow_job_executable_read_error_raises_contextual_config_error(
+    tmp_path, monkeypatch
+):
+    executable = tmp_path / "executable"
+    executable.write_text("#!/usr/bin/env python\n", encoding="utf-8")
+    executable.chmod(0o755)
+    workflow_job_file = tmp_path / "WFJOB"
+    workflow_job_file.write_text(f"EXECUTABLE {executable}\n", encoding="utf-8")
+    monkeypatch.setattr(
+        "ert.config.workflow_job.is_binary", lambda _path, **_kwargs: False
+    )
+    original_open = Path.open
+
+    def fail_to_open_executable(path, *args, **kwargs):
+        if path == executable:
+            raise PermissionError("test permission error")
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", fail_to_open_executable)
+
+    with pytest.raises(
+        ConfigValidationError,
+        match="Cannot read executable",
+    ) as exc_info:
+        workflow_job_from_file(str(workflow_job_file), origin="user")
+
+    assert isinstance(exc_info.value.__cause__, PermissionError)
+
+
 @pytest.mark.usefixtures("use_tmpdir")
 def test_that_script_workflow_job_with_shebang_loads():
     executable = Path("wfjob.py").resolve()
