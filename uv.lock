@@ -1166,7 +1166,7 @@ dev = [
     { name = "pytest-qt" },
     { name = "pytest-rerunfailures", specifier = "!=16.0" },
     { name = "pytest-snapshot" },
-    { name = "pytest-timeout" },
+    { name = "pytest-timeout", specifier = ">=2.3.0" },
     { name = "pytest-xdist" },
     { name = "resdata" },
     { name = "resfo-utilities", extras = ["testing"], specifier = ">=1.1.0" },
