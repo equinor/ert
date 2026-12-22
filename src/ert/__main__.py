@@ -39,6 +39,7 @@ from ert.observation_converters import SupportedFormat, convert_observations
 from ert.plugins import ErtRuntimePlugins, get_site_plugins, setup_site_logging
 from ert.services import ErtServerController
 from ert.services.ert_server_controller import ServerAlreadyRunningError
+from ert.shared.constants import ERT_SERVER_PORT_RANGE
 from ert.shared.status.utils import get_ert_memory_usage
 from ert.storage import ErtStorageException, ErtStoragePermissionError
 from ert.trace import trace, tracer
@@ -97,6 +98,26 @@ def valid_file(fname: str) -> str:
     if not os.access(fname, os.R_OK):
         raise ArgumentTypeError(f"We do not have read permissions for file: {fname}")
     return fname
+
+
+def convert_port(val: str) -> int:
+    int_val = int(val)
+    if not 0 <= int_val <= 65535:
+        raise ArgumentTypeError(f"{int_val} is not in valid port range 0-65535")
+    return int_val
+
+
+def valid_port_range(user_input: str) -> tuple[int, int]:
+    if "-" not in user_input:
+        raise ArgumentTypeError("Port range must contain two integers separated by '-'")
+    a, b = user_input.split("-")
+
+    port_a, port_b = convert_port(a), convert_port(b)
+
+    if port_b < port_a:
+        raise ArgumentTypeError(f"Invalid port range [{a},{b}], {b} is < {a}")
+
+    return (port_a, port_b + 1)
 
 
 def valid_realizations(user_input: str) -> str:
@@ -482,6 +503,14 @@ def get_ert_parser(parser: ArgumentParser | None = None) -> ArgumentParser:
         workflow_parser,
     ]:
         cli_parser.set_defaults(func=run_ert_cli)
+        cli_parser.add_argument(
+            "--ports",
+            type=valid_port_range,
+            required=False,
+            help="Inclusive START-END port range for the ERT server "
+            "(default: 51850-51870)",
+            default=ERT_SERVER_PORT_RANGE,
+        )
         cli_parser.add_argument(
             "--verbose", action="store_true", help="Show verbose output.", default=False
         )

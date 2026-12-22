@@ -122,7 +122,9 @@ def _run_experiment_on_server(ert_config: ErtConfig, args: Namespace) -> None:
         LocalStorage.perform_migration(storage_path)
 
     try:
-        server_context = ErtServerController.init_service(project=storage_path)
+        server_context = ErtServerController.init_service(
+            project=storage_path, ports=args.ports
+        )
     except PermissionError as err:
         raise ErtCliError(f"Failed to start the ERT server: {err}") from err
 
