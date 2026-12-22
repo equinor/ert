@@ -105,10 +105,6 @@ def _cached[**P, T](
     return wrapper
 
 
-def _filter_params(filter_on: dict[str, Any] | None) -> dict[str, Any] | None:
-    return None if filter_on is None else {"filter_on": json.dumps(filter_on)}
-
-
 def _check_response(response: httpx.Response) -> httpx.Response:
     if response.status_code == httpx.codes.UNAUTHORIZED:
         raise httpx.RequestError(message=f"{response.text}")
@@ -304,7 +300,7 @@ class ErtClient:
             self._get(
                 f"/ensembles/{ensemble_id}/responses/{_escape(response_key)}",
                 headers=_PARQUET,
-                params=_filter_params(filter_on),
+                params={"filter_on": json.dumps(filter_on)},
             )
         )
 
@@ -347,7 +343,7 @@ class ErtClient:
             self._get(
                 f"/ensembles/{ensemble_id}/responses/"
                 f"{_escape(response_key)}/observations",
-                params=_filter_params(filter_on),
+                params={"filter_on": json.dumps(filter_on)},
             ).json()
         )
 
