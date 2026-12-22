@@ -383,7 +383,7 @@ class ErtServerController:
             )
         except PermissionError as pe:
             logger.error(
-                f"{type(pe).__name__}: {pe}, cannot connect to storage service "
+                f"{type(pe).__name__}: {pe}, cannot connect to ERT server "
                 "due to permission issues.",
             )
             raise
@@ -414,7 +414,7 @@ class ErtServerController:
         logger.info(f"Attempted urls: {logs}")
 
         raise TimeoutError(
-            "None of the URLs provided for the ert storage server worked."
+            "None of the URLs provided for the ERT server worked."
         )
 
     @property

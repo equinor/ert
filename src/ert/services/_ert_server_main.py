@@ -217,7 +217,7 @@ def run_server(
         logger.addHandler(handler)
         if logger.level > logging.INFO:
             logger.setLevel(logging.INFO)
-    logger.info("Storage server is ready to accept requests. Listening on:")
+    logger.info("ERT server is ready to accept requests. Listening on:")
     for url in connection_info["urls"]:
         logger.info(f"  {url}")
         logger.info(f"\nOpenAPI Docs: {url}/docs")

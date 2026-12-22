@@ -301,7 +301,7 @@ def test_that_server_lock_file_is_deleted_when_the_server_fails_to_start(
 @pytest.mark.slow
 def test_that_ert_server_writes_timestamped_log_file(use_tmpdir):
     """
-    This is a regression test for a bug where the storage service
+    This is a regression test for a bug where the ERT server
     would log everything twice
     """
 
@@ -310,7 +310,7 @@ def test_that_ert_server_writes_timestamped_log_file(use_tmpdir):
         project=Path(),
         parent_pid=os.getpid(),
     ) as server:
-        assert server.wait_until_ready(), "StorageService failed to start"
+        assert server.wait_until_ready(), "ERT server failed to start"
 
     logfiles = list(Path().glob("ert-server-log*.txt"))
     assert len(logfiles) == 1, "Expected exactly one log file"

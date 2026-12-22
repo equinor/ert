@@ -141,7 +141,7 @@ def run_gui(args: Namespace, plugins: ErtRuntimePlugins | None = None) -> int:
         except PermissionError as pe:
             print(f"Error: {pe}", file=sys.stderr)
             print(
-                "Cannot start or connect to storage service due to permission issues.",
+                "Cannot start or connect to ERT server due to permission issues.",
                 file=sys.stderr,
             )
             print(
@@ -152,7 +152,7 @@ def run_gui(args: Namespace, plugins: ErtRuntimePlugins | None = None) -> int:
         except ServerAlreadyRunningError as e:
             print(f"Error: {e}", file=sys.stderr)
             print(
-                "Cannot connect to storage service because it is already running.",
+                "Cannot connect to ERT server because it is already running.",
                 file=sys.stderr,
             )
         return -1
