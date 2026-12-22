@@ -5,6 +5,7 @@ from typing import override
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExporter
 
 from ert import AuthProvider, EcosystemPlugin, ErtScript, ForwardModelStepPlugin, plugin
+from ert.run_models.event import StatusEvents
 
 
 @plugin(name="dummy")
@@ -91,6 +92,13 @@ PLUGIN_IP_ADDRESS = "1.0.0.127"
 @plugin(name="dummy")
 def get_ip_address():
     return PLUGIN_IP_ADDRESS
+
+
+@plugin(name="dummy")
+def on_status_event(experiment_run_id: str, event: StatusEvents) -> None:
+    logging.getLogger(__name__).debug(
+        "Status event for experiment run %s: %s", experiment_run_id, event
+    )
 
 
 class DummyEcosystem(EcosystemPlugin):
