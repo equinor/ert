@@ -283,6 +283,15 @@ wheels = [
 ]
 
 [[package]]
+name = "binaryornot"
+version = "0.6.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/86/72/4755b85101f37707c71526a301c1203e413c715a0016ecb592de3d2dcfff/binaryornot-0.6.0.tar.gz", hash = "sha256:cc8d57cfa71d74ff8c28a7726734d53a851d02fad9e3a5581fb807f989f702f0", size = 478718, upload-time = "2026-03-08T16:26:28.804Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/cd/0c/31cfaa6b56fe23488ecb993bc9fc526c0d84d89607decdf2a10776426c2e/binaryornot-0.6.0-py3-none-any.whl", hash = "sha256:900adfd5e1b821255ba7e63139b0396b14c88b9286e74e03b6f51e0200331337", size = 14185, upload-time = "2026-03-08T16:26:27.466Z" },
+]
+
+[[package]]
 name = "bleach"
 version = "6.4.0"
 source = { registry = "https://pypi.org/simple" }
@@ -972,6 +981,7 @@ name = "ert"
 source = { editable = "." }
 dependencies = [
     { name = "anyio" },
+    { name = "binaryornot" },
     { name = "cryptography" },
     { name = "decorator" },
     { name = "dnspython" },
@@ -1087,6 +1097,7 @@ types = [
 [package.metadata]
 requires-dist = [
     { name = "anyio" },
+    { name = "binaryornot" },
     { name = "cryptography" },
     { name = "decorator" },
     { name = "dnspython", specifier = ">=2" },
