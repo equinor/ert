@@ -12,7 +12,6 @@ from ert.gui.experiments.sample_parameters_panel import (
     SampleParameters,
     SampleParametersPanel,
 )
-from ert.gui.main import GUILogHandler
 from ert.gui.tools.manage_experiments import ManageExperimentsPanel
 from ert.gui.tools.manage_experiments.storage_widget import StorageWidget
 from tests.ert.ui_tests.gui.conftest import get_child, start_utility_action
@@ -22,7 +21,7 @@ from tests.ert.ui_tests.gui.conftest import get_child, start_utility_action
 def poly_gui(qtbot):
     args = Mock()
     args.config = "poly.ert"
-    gui, *_ = ert.gui.main._start_initial_gui_window(args, GUILogHandler())
+    gui, *_ = ert.gui.main._start_initial_gui_window(args)
     qtbot.addWidget(gui)
     return gui
 

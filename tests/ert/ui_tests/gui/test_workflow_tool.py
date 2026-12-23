@@ -17,7 +17,6 @@ from ert.gui.experiments import ExperimentPanel
 from ert.gui.experiments.run_workflow_panel import RunWorkflow, RunWorkflowPanel
 from ert.gui.main import _setup_main_window
 from ert.gui.main_window import ErtMainWindow
-from ert.gui.tools.event_viewer import GUILogHandler
 from ert.plugins import ErtRuntimePlugins, get_site_plugins
 from ert.run_models import EnsembleExperiment
 from ert.storage import Storage
@@ -98,11 +97,7 @@ def test_that_run_workflow_runs_without_a_selected_ensemble(
 
     args_mock = Mock()
     args_mock.config = "config.ert"
-    # handler defined here to ensure lifetime until end of function, if inlined
-    # it will cause the following error:
-    # RuntimeError: wrapped C/C++ object of type GUILogHandler
-    handler = GUILogHandler()
-    gui = _setup_main_window(ert_config, args_mock, handler, ert_config.ens_path)
+    gui = _setup_main_window(ert_config, args_mock, ert_config.ens_path)
 
     monkeypatch.setattr(QMessageBox, "information", Mock())
     experiment_panel, workflow_panel = select_run_workflow(qtbot, gui)
@@ -146,8 +141,7 @@ def test_that_run_workflow_shows_error_of_job_that_stopped_workflow(
     ert_config = ErtConfig.with_plugins(get_site_plugins()).from_file("config.ert")
     args_mock = Mock()
     args_mock.config = "config.ert"
-    handler = GUILogHandler()
-    gui = _setup_main_window(ert_config, args_mock, handler, ert_config.ens_path)
+    gui = _setup_main_window(ert_config, args_mock, ert_config.ens_path)
 
     experiment_panel, _ = select_run_workflow(qtbot, gui)
     start_utility_action(qtbot, experiment_panel)
@@ -206,12 +200,11 @@ def test_that_site_installed_plugin_in_plugins_menu_runs_and_notifies_on_complet
     ).from_file("config.ert")
     args_mock = Mock()
     args_mock.config = "config.ert"
-    handler = GUILogHandler()
-    gui = _setup_main_window(ert_config, args_mock, handler, ert_config.ens_path)
+    gui = _setup_main_window(ert_config, args_mock, ert_config.ens_path)
 
     plugins_tool = gui.plugins_tool
     assert plugins_tool is not None
-    assert plugins_tool.isEnabled()
+    assert plugins_tool.get_menu().isEnabled()
     (action,) = plugins_tool.get_menu().actions()
     assert action.text() == "Dummy plugin"
     assert action.toolTip() == "Writes a marker file"

@@ -40,6 +40,3 @@ class PluginHandler:
 
     def __getitem__(self, index: int) -> Plugin:
         return self.__plugins[index]
-
-    def __len__(self) -> int:
-        return len(self.__plugins)

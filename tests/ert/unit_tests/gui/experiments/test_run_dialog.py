@@ -46,7 +46,7 @@ from ert.gui.experiments.view.realization import RealizationWidget
 from ert.gui.experiments.view.runpath_progress_widget import RunpathProgressWidget
 from ert.gui.experiments.view.update import UpdateWidget
 from ert.gui.experiments.view.workflow_log import WorkflowLogWidget
-from ert.gui.main import GUILogHandler, _setup_main_window
+from ert.gui.main import _setup_main_window
 from ert.gui.tools.file import FileDialog
 from ert.run_models import (
     EnsembleExperiment,
@@ -209,7 +209,7 @@ def run_dialog(
     args_mock = Mock()
     args_mock.config = config_file
     ert_config = ErtConfig.from_file(config_file)
-    gui = _setup_main_window(ert_config, args_mock, GUILogHandler(), "storage")
+    gui = _setup_main_window(ert_config, args_mock, "storage")
     qtbot.addWidget(gui)
     experiment_panel = gui.findChild(ExperimentPanel)
     assert experiment_panel
@@ -260,7 +260,7 @@ def test_that_terminating_experiment_shows_a_confirmation_dialog(
     )
     args_mock = Mock()
     args_mock.config = config_file
-    gui = _setup_main_window(ert_config, args_mock, GUILogHandler(), "storage")
+    gui = _setup_main_window(ert_config, args_mock, "storage")
     qtbot.addWidget(gui)
     experiment_panel = gui.findChild(ExperimentPanel)
     assert experiment_panel
@@ -736,7 +736,7 @@ def test_that_exception_in_run_model_is_displayed_in_a_suggestor_window_after_si
         "run_experiment",
         MagicMock(side_effect=ValueError("I failed :(")),
     ):
-        gui = _setup_main_window(ert_config, args_mock, GUILogHandler(), "storage")
+        gui = _setup_main_window(ert_config, args_mock, "storage")
         qtbot.addWidget(gui)
 
         simulation_mode_combo = gui.findChild(QComboBox)
@@ -789,9 +789,7 @@ def test_that_stdout_and_stderr_buttons_are_enabled_only_for_non_empty_files(
     args_mock = Mock()
     args_mock.config = "config.ert"
 
-    gui = _setup_main_window(
-        ert_config, args_mock, GUILogHandler(), ert_config.ens_path
-    )
+    gui = _setup_main_window(ert_config, args_mock, ert_config.ens_path)
     experiment_panel = gui.findChild(ExperimentPanel)
     assert experiment_panel
     simulation_mode_combo = experiment_panel.findChild(QComboBox)
@@ -871,7 +869,7 @@ def test_that_design_matrix_show_parameters_button_is_visible(
     args_mock.config = config_file
 
     ert_config = ErtConfig.from_file(config_file)
-    gui = _setup_main_window(ert_config, args_mock, GUILogHandler(), "storage")
+    gui = _setup_main_window(ert_config, args_mock, "storage")
     experiment_panel = gui.findChild(ExperimentPanel)
     assert experiment_panel
 
@@ -1055,7 +1053,7 @@ def test_that_ert_chooses_minimum_realization_with_design_matrix(
     args_mock.config = config_file
 
     ert_config = ErtConfig.from_file(config_file)
-    gui = _setup_main_window(ert_config, args_mock, GUILogHandler(), "storage")
+    gui = _setup_main_window(ert_config, args_mock, "storage")
     experiment_panel = gui.findChild(ExperimentPanel)
     assert experiment_panel
 
@@ -1345,7 +1343,7 @@ HOOK_WORKFLOW_JOB slow_workflow_02 TOUCH_WORKFLOW {file_c} PRE_SIMULATION
     args_mock = Mock()
     args_mock.config = config_file
     ert_config = ErtConfig.from_file(config_file)
-    gui = _setup_main_window(ert_config, args_mock, GUILogHandler(), "storage")
+    gui = _setup_main_window(ert_config, args_mock, "storage")
     qtbot.addWidget(gui)
     experiment_panel = gui.findChild(ExperimentPanel)
     assert experiment_panel
