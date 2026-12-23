@@ -63,27 +63,27 @@ pack-updated-screenshots:
 ert-gui-tests:
     pytest {{pytest_args}} tests/ert/ui_tests/gui -m "not (mpl_image_compare or screenshot_test)"
 
-ert-cli-tests workers="1":
+ert-cli-tests workers="auto":
     pytest {{pytest_args}} -n {{workers}} --dist loadgroup -v --session-timeout=4800 tests/ert/ui_tests/cli
 
 ert-memory-tests:
     pytest {{pytest_args}} tests/ert -m "memory_test"
     pytest {{pytest_args}} tests/ert -m "limit_memory" --memray
 
-ert-unit-tests:
-    pytest {{pytest_args}} -n 4 --dist loadgroup --benchmark-disable tests/ert/unit_tests tests/ert/performance_tests -m "not (memory_test or limit_memory)"
+ert-unit-tests workers="auto":
+    pytest {{pytest_args}} -n {{workers}} --dist loadgroup --benchmark-disable tests/ert/unit_tests tests/ert/performance_tests -m "not (memory_test or limit_memory)"
 
 ert-doc-tests:
     pytest {{pytest_args}} --doctest-modules src/ --ignore src/ert/server
 
-everest-tests:
-    pytest -n 4 --benchmark-disable --dist loadgroup {{pytest_args}} tests/everest
+everest-tests workers="auto":
+    pytest -n {{workers}} --benchmark-disable --dist loadgroup {{pytest_args}} tests/everest
 
 build-everest-docs:
     sphinx-build -n -v -E -W ./docs/everest ./everest_docs
 
-fmudesign-tests:
-    pytest -n 4 --dist loadgroup {{pytest_args}} tests/fmudesign
+fmudesign-tests workers="auto":
+    pytest -n {{workers}} --dist loadgroup {{pytest_args}} tests/fmudesign
 
 fetch-screenshot-baselines:
     rm -rf .tmp/ert-testdata
@@ -101,13 +101,13 @@ check-types:
     mypy src
 
 test-all:
-    parallel -j4 ::: 'just ert-gui-tests' 'just ert-cli-tests' 'just ert-unit-tests' 'just everest-tests' 'just fmudesign-tests'
+    parallel -j4 ::: 'just ert-gui-tests' 'just ert-cli-tests 1' 'just ert-unit-tests 1' 'just everest-tests 1' 'just fmudesign-tests 1'
 
 ert-tests:
-    parallel -j4 ::: 'just ert-gui-tests' 'just ert-cli-tests' 'just ert-unit-tests'
+    parallel -j4 ::: 'just ert-gui-tests' 'just ert-cli-tests 1' 'just ert-unit-tests 1'
 
 check-all:
-    parallel -j8 ::: 'just ert-gui-tests' 'just ert-cli-tests' 'just ert-unit-tests' 'just ert-doc-tests' 'just everest-tests' 'just fmudesign-tests' 'just check-types' 'just build-everest-docs' 'just build-ert-docs'
+    parallel -j8 ::: 'just ert-gui-tests' 'just ert-cli-tests 1' 'just ert-unit-tests 1' 'just ert-doc-tests' 'just everest-tests 1' 'just fmudesign-tests 1' 'just check-types' 'just build-everest-docs' 'just build-ert-docs'
 
 
 update-ert-snapshots:

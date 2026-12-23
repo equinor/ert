@@ -52,7 +52,11 @@ from ert.ensemble_evaluator.snapshot import (
 def local_max_running() -> int:
     """Calculate MAX_RUNNING for ert configs given possible parallelization at
     the pytest level and the number of available local CPU cores.
+
+    The environment variable ERT_TESTS_MAX_RUNNING overrides the calculation.
     """
+    if override := os.environ.get("ERT_TESTS_MAX_RUNNING"):
+        return int(override)
     pytest_workers = int(os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1"))
     return max(1, (os.cpu_count() or 1) // pytest_workers)
 
