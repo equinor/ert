@@ -71,15 +71,14 @@ def _escape(value: str) -> str:
     return quote(quote(value, safe=""))
 
 
-# Close codes that mean the connection broke rather than that the server ended
-# the stream on purpose: abnormal closure (no close frame, e.g. a TLS or TCP
-# reset or a keepalive timeout), service restart, try again later and bad
-# gateway. A closure without any close frame is treated the same way.
 _TRANSIENT_WEBSOCKET_CLOSE_CODES = frozenset({1006, 1012, 1013, 1014})
 
 
 def _is_transient_closure(error: ConnectionClosedError) -> bool:
     if error.rcvd is None:
+        # A deliberate close by the server includes a close frame. Without one,
+        # the connection was cut off, e.g. by a TLS/TCP reset or a keepalive
+        # timeout. That can be permanent, so the reconnects are limited.
         return True
     return error.rcvd.code in _TRANSIENT_WEBSOCKET_CLOSE_CODES
 
@@ -88,10 +87,7 @@ def _is_transient_closure(error: ConnectionClosedError) -> bool:
 class _EventStreamState:
     """Progress of an event stream that survives reconnects."""
 
-    # The server replays the whole event history to every new connection, so
-    # fingerprints of the messages received so far are kept in order to
-    # recognise and skip that replay after reconnecting.
-    received: list[int] = field(default_factory=list)
+    received_fingerprints: list[int] = field(default_factory=list)
     event_count: int = 0
     end_event_received: bool = False
     reconnects: int = 0
@@ -124,8 +120,8 @@ def _skip_replayed(
 ) -> tuple[bool, int]:
     """Return whether the message repeats history and the updated replay count."""
     fingerprint = hash(message)
-    if replayed < len(state.received):
-        if state.received[replayed] == fingerprint:
+    if replayed < len(state.received_fingerprints):
+        if state.received_fingerprints[replayed] == fingerprint:
             return True, replayed + 1
         # The server clears its event history when failed realizations are
         # rerun.
@@ -135,9 +131,9 @@ def _skip_replayed(
             "treating the remaining events as new",
             experiment_id,
         )
-        del state.received[replayed:]
-    state.received.append(fingerprint)
-    return False, len(state.received)
+        del state.received_fingerprints[replayed:]
+    state.received_fingerprints.append(fingerprint)
+    return False, len(state.received_fingerprints)
 
 
 async def _receive_events(
@@ -704,7 +700,7 @@ class ErtClient:
                         error,
                         state.reconnects,
                         _WEBSOCKET_CONNECT_RETRIES,
-                        len(state.received),
+                        len(state.received_fingerprints),
                     )
                 except Exception:
                     logger.error(traceback.format_exc())
