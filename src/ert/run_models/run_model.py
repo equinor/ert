@@ -11,14 +11,13 @@ import os
 import queue
 import shutil
 import threading
-import time
 import traceback
 import uuid
 import warnings
 from abc import ABC, abstractmethod
 from collections import defaultdict
 from collections.abc import Callable, Generator, MutableSequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, cast
@@ -111,6 +110,10 @@ class ErtRunError(Exception):
     pass
 
 
+class RunpathDeletionCancelled(ErtRunError):
+    pass
+
+
 class TooFewRealizationsSucceeded(ErtRunError):
     def __init__(
         self, successful_realizations: int, required_realizations: int
@@ -123,25 +126,65 @@ class TooFewRealizationsSucceeded(ErtRunError):
         super().__init__(self.message)
 
 
-def delete_runpath(runpath: str, retries: int = 5, delay: float = 1.0) -> None:
+def _raise(error: OSError) -> None:
+    raise error
+
+
+def _remove_tree(path: str, cancel_event: threading.Event) -> bool:
+    root = Path(path)
+    for dirpath, dirnames, filenames in root.walk(top_down=False, on_error=_raise):
+        for name in filenames:
+            if cancel_event.is_set():
+                return False
+            with suppress(FileNotFoundError):
+                (dirpath / name).unlink()
+        for name in dirnames:
+            if cancel_event.is_set():
+                return False
+            child = dirpath / name
+            with suppress(FileNotFoundError):
+                if child.is_symlink():
+                    child.unlink()
+                else:
+                    child.rmdir()
+    if cancel_event.is_set():
+        return False
+    root.rmdir()
+    return True
+
+
+def delete_runpath(
+    runpath: str,
+    retries: int = 5,
+    delay: float = 1.0,
+    cancel_event: threading.Event | None = None,
+) -> bool:
+    """Deletes a runpath.
+
+    Returns:
+        True if the runpath is gone, False if deletion was cancelled first.
+    """
+    cancel_event = cancel_event or threading.Event()
+    if cancel_event.is_set():
+        return False
     path = Path(runpath)
     if path.is_symlink():
         path.unlink()
-        return
+        return True
     for attempt in range(retries + 1):
         try:
-            shutil.rmtree(runpath)
+            return _remove_tree(runpath, cancel_event)
         except FileNotFoundError:
             if not Path(runpath).exists(follow_symlinks=False):
-                return
+                return True
             if attempt == retries:
                 raise
         except OSError as err:
             if err.errno not in {errno.ENOTEMPTY, errno.EBUSY} or attempt == retries:
                 raise
-        else:
-            return
-        time.sleep(delay)
+        if cancel_event.wait(delay):
+            return False
+    return True
 
 
 class _LogAggregration(logging.Handler):
@@ -200,6 +243,9 @@ class RunModel(RunModelConfig, ABC):
     _model_config: ModelConfig = PrivateAttr()
     _rng: np.random.Generator = PrivateAttr()
     _end_event: threading.Event = PrivateAttr(default_factory=threading.Event)
+    _runpath_deletion_cancelled: threading.Event = PrivateAttr(
+        default_factory=threading.Event
+    )
     _iter_snapshot: dict[int, EnsembleSnapshot] = PrivateAttr(default_factory=dict)
     _is_rerunning_failed_realizations: bool = PrivateAttr(False)
     _runpaths: Runpaths = PrivateAttr()
@@ -264,6 +310,7 @@ class RunModel(RunModelConfig, ABC):
     def log_at_startup(self) -> None:
         keys_to_drop = [
             "_end_event",
+            "_runpath_deletion_cancelled",
             "_queue_config",
             "status_queue",
             "_storage",
@@ -370,6 +417,12 @@ class RunModel(RunModelConfig, ABC):
         self._end_event.set()
         if self._workflow_runner is not None:
             self._workflow_runner.cancel()
+
+    def cancel_runpath_deletion(self) -> None:
+        self._runpath_deletion_cancelled.set()
+
+    def reset_runpath_deletion_cancellation(self) -> None:
+        self._runpath_deletion_cancelled.clear()
 
     def has_failed_realizations(self) -> bool:
         return any(self._create_mask_from_failed_realizations())
@@ -863,19 +916,35 @@ class RunModel(RunModelConfig, ABC):
         progress_callback: Callable[[], None] | None = None,
     ) -> None:
         runpaths = self.paths
+        logger.info(f"Deleting {len(runpaths)} runpaths")
         if progress_tracker is not None:
             progress_tracker.start(len(runpaths))
         if progress_callback is not None:
             progress_callback()
 
+        deleted_count = 0
         with concurrent.futures.ThreadPoolExecutor() as executor:
-            futures = [executor.submit(delete_runpath, runpath) for runpath in runpaths]
+            futures = [
+                executor.submit(
+                    delete_runpath,
+                    runpath,
+                    cancel_event=self._runpath_deletion_cancelled,
+                )
+                for runpath in runpaths
+            ]
             for future in concurrent.futures.as_completed(futures):
-                future.result()
+                deleted_count += future.result()
                 if progress_tracker is not None:
                     progress_tracker.advance()
                 if progress_callback is not None:
                     progress_callback()
+        if deleted_count < len(runpaths):
+            logger.warning(
+                f"Runpath deletion cancelled, deleted {deleted_count} of "
+                f"{len(runpaths)} runpaths"
+            )
+            raise RunpathDeletionCancelled("Runpath deletion was cancelled")
+        logger.info(f"Deleted {len(runpaths)} runpaths")
 
     def validate_successful_realizations_count(self) -> None:
         successful_realizations_count = self.get_number_of_successful_realizations()

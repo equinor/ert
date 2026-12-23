@@ -210,6 +210,20 @@ def test_that_runpath_delete_raises_permission_error_with_the_server_detail():
     assert str(error.value) == "[Errno 13] Permission denied: '/runpath/iter-0'"
 
 
+def test_that_interrupting_runpath_delete_asks_the_server_to_cancel_the_deletion():
+    transport = MagicMock(spec=SharedClient)
+    transport.conn_info.auth_token = "token"
+    transport.request.side_effect = [KeyboardInterrupt, httpx.Response(200)]
+
+    with pytest.raises(KeyboardInterrupt):
+        ErtClient(transport).runpath_delete("registered-config")
+
+    assert transport.request.call_args.args == (
+        "POST",
+        "/experiment_runs/cancel_runpath_deletion",
+    )
+
+
 @pytest.mark.parametrize("status_code", [404, 409, 500])
 def test_that_runpath_delete_raises_request_error_on_other_server_errors(
     status_code: int,

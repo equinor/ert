@@ -23,7 +23,7 @@ from ert.run_models import MultipleDataAssimilation, SingleTestRun
 from ert.run_models.evaluate_ensemble import EvaluateEnsemble
 from ert.run_models.event import RunModelStatusEvent
 from ert.run_models.manual_update import ManualUpdate
-from ert.run_models.run_model import ErtRunError, RunModel
+from ert.run_models.run_model import ErtRunError, RunModel, RunpathDeletionCancelled
 from ert.server.endpoints import ert_runner
 from ert.server.endpoints.experiment_runs import (
     ExperimentRunnerState,
@@ -794,6 +794,109 @@ def test_that_inspection_and_runpath_requests_reuse_the_registered_model(
     model.rm_runpath.assert_called_once_with()
     model._storage.close.assert_not_called()
     create_model.assert_not_called()
+
+
+def test_that_cancel_runpath_deletion_endpoint_cancels_the_deletion(
+    monkeypatch: pytest.MonkeyPatch, runner_client: TestClient
+):
+    model = Mock(spec=RunModel)
+    state = ert_runner.ErtExperimentRunnerState(
+        run_model=model, status_queue=SimpleQueue()
+    )
+    config_id = str(uuid4())
+    monkeypatch.setitem(_experiments, config_id, state)
+
+    response = runner_client.post(
+        "/experiment_runs/cancel_runpath_deletion", params={"config_id": config_id}
+    )
+
+    assert response.status_code == 200
+    model.cancel_runpath_deletion.assert_called_once_with()
+
+
+async def test_that_client_disconnect_cancels_the_runpath_deletion(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setattr(ert_runner, "_DISCONNECT_POLL_INTERVAL_SECONDS", 0.01)
+    deletion_cancelled = threading.Event()
+    model = Mock(spec=RunModel)
+    model.cancel_runpath_deletion.side_effect = deletion_cancelled.set
+    model.rm_runpath.side_effect = lambda: deletion_cancelled.wait(5)
+    state = ert_runner.ErtExperimentRunnerState(
+        run_model=model, status_queue=SimpleQueue()
+    )
+    request = Mock(is_disconnected=AsyncMock(side_effect=[False, False, True]))
+
+    response = await ert_runner.delete_runpath(state, request)
+
+    assert response.status_code == 200
+    model.cancel_runpath_deletion.assert_called_once_with()
+
+
+def test_that_cancel_all_runpath_deletions_cancels_every_registered_ert_experiment(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    models = [Mock(spec=RunModel), Mock(spec=RunModel)]
+    for model in models:
+        state = ert_runner.ErtExperimentRunnerState(
+            run_model=model, status_queue=SimpleQueue()
+        )
+        monkeypatch.setitem(_experiments, str(uuid4()), state)
+
+    ert_runner.cancel_all_runpath_deletions()
+
+    for model in models:
+        model.cancel_runpath_deletion.assert_called_once_with()
+
+
+def test_that_a_cancelled_runpath_deletion_gives_conflict_without_logging_an_error(
+    monkeypatch: pytest.MonkeyPatch,
+    runner_client: TestClient,
+    caplog: pytest.LogCaptureFixture,
+):
+    model = Mock(spec=RunModel)
+    model.rm_runpath.side_effect = RunpathDeletionCancelled(
+        "Runpath deletion was cancelled"
+    )
+    state = ert_runner.ErtExperimentRunnerState(
+        run_model=model, status_queue=SimpleQueue()
+    )
+    config_id = str(uuid4())
+    monkeypatch.setitem(_experiments, config_id, state)
+
+    response = runner_client.request(
+        "DELETE", "/experiment_runs/runpath", params={"config_id": config_id}
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Runpath deletion was cancelled"}
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+
+
+async def test_that_cancelling_runpath_deletion_request_cancels_the_deletion():
+    deletion_started = threading.Event()
+    release_deletion = threading.Event()
+    model = Mock(spec=RunModel)
+    model.rm_runpath.side_effect = lambda: (
+        deletion_started.set(),
+        release_deletion.wait(5),
+    )
+    state = ert_runner.ErtExperimentRunnerState(
+        run_model=model, status_queue=SimpleQueue()
+    )
+
+    request = asyncio.create_task(
+        ert_runner.delete_runpath(
+            state, Mock(is_disconnected=AsyncMock(return_value=False))
+        )
+    )
+    await asyncio.to_thread(deletion_started.wait, 5)
+    request.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await request
+    release_deletion.set()
+
+    model.cancel_runpath_deletion.assert_called_once_with()
 
 
 @pytest.mark.parametrize(

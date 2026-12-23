@@ -12,7 +12,7 @@ from functools import partial
 from queue import SimpleQueue
 from typing import Annotated, Literal, Self, cast
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, TypeAdapter, model_validator
 from starlette.responses import Response
@@ -28,7 +28,7 @@ from ert.ensemble_evaluator import EndEvent, EvaluatorServerConfig
 from ert.namespace import Namespace
 from ert.run_models import StatusEvents
 from ert.run_models.model_factory import create_model
-from ert.run_models.run_model import ErtRunError, RunModel
+from ert.run_models.run_model import ErtRunError, RunModel, RunpathDeletionCancelled
 from ert.run_models.run_model_configs import (
     InitialEnsembleRunModelConfig,
     ManualUpdateConfig,
@@ -49,6 +49,8 @@ from .experiment_runs import (
     authenticated,
     get_status_event_notifier,
 )
+
+_DISCONNECT_POLL_INTERVAL_SECONDS = 0.5
 
 router = APIRouter(prefix="/experiment_runs", tags=["experiment_runs"])
 
@@ -317,12 +319,30 @@ async def check_runpath_exists(
     return Response("Runpath does not exist", status_code=404)
 
 
+async def _cancel_runpath_deletion_on_disconnect(
+    request: Request, config: ErtExperimentRunnerState
+) -> None:
+    while not await request.is_disconnected():  # ruff: ignore[async-busy-wait]
+        await asyncio.sleep(_DISCONNECT_POLL_INTERVAL_SECONDS)
+    logging.getLogger(__name__).warning(
+        "Client disconnected during runpath deletion, cancelling it"
+    )
+    config.run_model.cancel_runpath_deletion()
+
+
+def cancel_all_runpath_deletions() -> None:
+    for experiment in list(_experiments.values()):
+        if isinstance(experiment, ErtExperimentRunnerState):
+            experiment.run_model.cancel_runpath_deletion()
+
+
 @router.delete(
     f"/{ErtRunnerEndpoints.RUNPATH}",
     dependencies=[*authenticated],
 )
-def delete_runpath(
+async def delete_runpath(
     config: Annotated[ErtExperimentRunnerState, Depends(_get_ert_experiment)],
+    request: Request,
 ) -> Response:
     with _exclusive_runpath_access(config):
         if config.start_time_unix is not None:
@@ -330,15 +350,44 @@ def delete_runpath(
                 status_code=409,
                 detail="Cannot delete runpath while experiment is running",
             )
+        logging.getLogger(__name__).info("Runpath deletion requested")
+        config.run_model.reset_runpath_deletion_cancellation()
+        disconnect_watcher = asyncio.create_task(
+            _cancel_runpath_deletion_on_disconnect(request, config)
+        )
+        deletion = asyncio.ensure_future(asyncio.to_thread(config.run_model.rm_runpath))
         try:
-            config.run_model.rm_runpath()
+            await asyncio.shield(deletion)
+        except asyncio.CancelledError:
+            logging.getLogger(__name__).warning(
+                "Runpath deletion request was cancelled, e.g. by server shutdown"
+            )
+            config.run_model.cancel_runpath_deletion()
+            await asyncio.wait([deletion])
+            raise
+        except RunpathDeletionCancelled as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
         except PermissionError as e:
             logging.getLogger(__name__).exception(str(e))
             raise HTTPException(status_code=403, detail=str(e)) from e
         except Exception as e:
             logging.getLogger(__name__).exception(str(e))
             raise HTTPException(status_code=500) from e
+        finally:
+            disconnect_watcher.cancel()
     return Response("All runpath deleted", status_code=200)
+
+
+@router.post(
+    f"/{ErtRunnerEndpoints.CANCEL_RUNPATH_DELETION}",
+    dependencies=[*authenticated],
+)
+def cancel_runpath_deletion(
+    config: Annotated[ErtExperimentRunnerState, Depends(_get_ert_experiment)],
+) -> Response:
+    logging.getLogger(__name__).info("Runpath deletion cancellation requested")
+    config.run_model.cancel_runpath_deletion()
+    return Response(status_code=200)
 
 
 @router.post(f"/{ErtRunnerEndpoints.RUNMODEL}", dependencies=[*authenticated])

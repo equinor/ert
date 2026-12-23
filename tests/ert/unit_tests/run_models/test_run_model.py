@@ -2,8 +2,8 @@ import asyncio
 import errno
 import logging
 import math
-import shutil
 import stat
+import threading
 import uuid
 import warnings
 from argparse import Namespace
@@ -55,9 +55,11 @@ from ert.mode_definitions import (
 )
 from ert.plugins import ErtRuntimePlugins
 from ert.run_models import create_model, initial_ensemble_run_model
+from ert.run_models import run_model as run_model_module
 from ert.run_models.event import WorkflowEvent
 from ert.run_models.run_model import (
     RunModel,
+    RunpathDeletionCancelled,
     UserCancelled,
     delete_runpath,
 )
@@ -274,7 +276,7 @@ def test_get_number_of_existing_runpaths(
 @pytest.mark.parametrize(
     "active_realizations", [[True], [True, True], [True, False], [False], [False, True]]
 )
-def test_delete_runpath(runpath_format, active_realizations, use_tmpdir):
+def test_delete_runpath(runpath_format, active_realizations, use_tmpdir, caplog):
     expected_remaining = []
     expected_removed = []
     for iens, mask in enumerate(active_realizations):
@@ -299,11 +301,35 @@ def test_delete_runpath(runpath_format, active_realizations, use_tmpdir):
         active_realizations=active_realizations,
     )
 
-    brm.rm_runpath()
+    with caplog.at_level(logging.INFO):
+        brm.rm_runpath()
+    assert f"Deleted {len(expected_removed)} runpaths" in caplog.text
     assert not any(path.exists() for path in expected_removed)
     assert all(path.parent.exists() for path in expected_removed)
     assert all(path.exists() for path in expected_remaining)
     assert share_path.exists()
+
+
+def test_that_cancelling_runpath_deletion_stops_rm_runpath(use_tmpdir, caplog):
+    runpath_format = "simulations/realization-<IENS>/iter-<ITER>"
+    runpaths = [Path(f"simulations/realization-{i}/iter-0") for i in range(3)]
+    for runpath in runpaths:
+        runpath.mkdir(parents=True)
+    brm = create_run_model(
+        runpath_config=ModelConfig(runpath_format_string=runpath_format),
+        substitutions={"<ITER>": "0", "<ERTCASE>": "Case_Name"},
+        active_realizations=[True] * 3,
+    )
+    brm.cancel_runpath_deletion()
+
+    with (
+        caplog.at_level(logging.INFO),
+        pytest.raises(RunpathDeletionCancelled, match="Runpath deletion was cancelled"),
+    ):
+        brm.rm_runpath()
+    assert all(runpath.exists() for runpath in runpaths)
+    assert "Deleting 3 runpaths" in caplog.text
+    assert "Runpath deletion cancelled, deleted 0 of 3 runpaths" in caplog.text
 
 
 def test_num_cpu_is_propagated_from_config_to_ensemble(run_args, use_tmpdir):
@@ -1426,12 +1452,12 @@ def test_that_workflows_hooked_after_cancelled_workflow_still_appear_as_cancelle
 def test_that_delete_runpath_retries_when_directory_is_not_empty(tmp_path, monkeypatch):
     calls = []
 
-    def flaky_rmtree(path):
+    def flaky_rmtree(path, cancel_event):
         calls.append(path)
         if len(calls) < 3:
             raise OSError(errno.ENOTEMPTY, "Directory not empty")
 
-    monkeypatch.setattr(shutil, "rmtree", flaky_rmtree)
+    monkeypatch.setattr(run_model_module, "_remove_tree", flaky_rmtree)
     delete_runpath(str(tmp_path), delay=0)
     assert len(calls) == 3
 
@@ -1441,19 +1467,46 @@ def test_that_delete_runpath_retries_when_a_child_disappears_during_traversal(
 ):
     runpath = tmp_path / "runpath"
     runpath.mkdir()
-    real_rmtree = shutil.rmtree
+    real_rmtree = run_model_module._remove_tree
     calls = []
 
-    def flaky_rmtree(path):
+    def flaky_rmtree(path, cancel_event):
         calls.append(path)
         if len(calls) < 2:
             raise FileNotFoundError(errno.ENOENT, "child vanished")
-        real_rmtree(path)
+        real_rmtree(path, cancel_event)
 
-    monkeypatch.setattr(shutil, "rmtree", flaky_rmtree)
+    monkeypatch.setattr(run_model_module, "_remove_tree", flaky_rmtree)
     delete_runpath(str(runpath), delay=0)
     assert len(calls) == 2
     assert not runpath.exists()
+
+
+def test_that_delete_runpath_stops_between_files_when_cancelled(tmp_path):
+    runpath = tmp_path / "runpath"
+    (runpath / "sub").mkdir(parents=True)
+    (runpath / "sub" / "file").write_text("data")
+    cancel_event = threading.Event()
+    cancel_event.set()
+
+    assert not delete_runpath(str(runpath), delay=0, cancel_event=cancel_event)
+
+    assert (runpath / "sub" / "file").exists()
+
+
+def test_that_delete_runpath_removes_a_nested_tree_with_symlinks(tmp_path):
+    target = tmp_path / "target"
+    target.mkdir()
+    (target / "keep").write_text("keep")
+    runpath = tmp_path / "runpath"
+    (runpath / "sub").mkdir(parents=True)
+    (runpath / "sub" / "file").write_text("data")
+    (runpath / "link").symlink_to(target)
+
+    delete_runpath(str(runpath), delay=0)
+
+    assert not runpath.exists()
+    assert (target / "keep").read_text() == "keep"
 
 
 def test_that_delete_runpath_removes_a_dangling_symlink(tmp_path):
@@ -1478,12 +1531,12 @@ def test_that_delete_runpath_retries_when_a_file_is_busy(tmp_path, monkeypatch):
     """This happens on NFS if a file is opened somewhere while it is deleted."""
     calls = []
 
-    def flaky_rmtree(path):
+    def flaky_rmtree(path, cancel_event):
         calls.append(path)
         if len(calls) < 2:
             raise OSError(errno.EBUSY, "Device or resource busy")
 
-    monkeypatch.setattr(shutil, "rmtree", flaky_rmtree)
+    monkeypatch.setattr(run_model_module, "_remove_tree", flaky_rmtree)
     delete_runpath(str(tmp_path), delay=0)
     assert len(calls) == 2
 
@@ -1493,11 +1546,11 @@ def test_that_delete_runpath_raises_permission_error_without_retrying(
 ):
     calls = []
 
-    def denied_rmtree(path):
+    def denied_rmtree(path, cancel_event):
         calls.append(path)
         raise PermissionError(errno.EACCES, "Permission denied")
 
-    monkeypatch.setattr(shutil, "rmtree", denied_rmtree)
+    monkeypatch.setattr(run_model_module, "_remove_tree", denied_rmtree)
     with pytest.raises(PermissionError):
         delete_runpath(str(tmp_path), delay=0)
     assert len(calls) == 1
@@ -1507,13 +1560,13 @@ def test_that_delete_runpath_ignores_a_missing_runpath_without_retrying(
     tmp_path, monkeypatch
 ):
     calls = []
-    real_rmtree = shutil.rmtree
+    real_rmtree = run_model_module._remove_tree
 
-    def counting_rmtree(path):
+    def counting_rmtree(path, cancel_event):
         calls.append(path)
-        real_rmtree(path)
+        real_rmtree(path, cancel_event)
 
-    monkeypatch.setattr(shutil, "rmtree", counting_rmtree)
+    monkeypatch.setattr(run_model_module, "_remove_tree", counting_rmtree)
     delete_runpath(str(tmp_path / "missing"), delay=0)
     assert len(calls) == 1
 
