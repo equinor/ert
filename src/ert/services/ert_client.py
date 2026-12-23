@@ -14,6 +14,7 @@ from collections import OrderedDict
 from collections.abc import AsyncGenerator, Callable, Generator
 from contextlib import suppress
 from copy import deepcopy
+from dataclasses import dataclass, field
 from functools import wraps
 from os import PathLike
 from pathlib import Path
@@ -68,6 +69,109 @@ logger = logging.getLogger(__name__)
 def _escape(value: str) -> str:
     """Keys may contain slashes, and the server decodes the path segment once."""
     return quote(quote(value, safe=""))
+
+
+_TRANSIENT_WEBSOCKET_CLOSE_CODES = frozenset({1006, 1012, 1013, 1014})
+
+
+def _is_transient_closure(error: ConnectionClosedError) -> bool:
+    if error.rcvd is None:
+        # A deliberate close by the server includes a close frame. Without one,
+        # the connection was cut off, e.g. by a TLS/TCP reset or a keepalive
+        # timeout. That can be permanent, so the reconnects are limited.
+        return True
+    return error.rcvd.code in _TRANSIENT_WEBSOCKET_CLOSE_CODES
+
+
+@dataclass
+class _EventStreamState:
+    """Progress of an event stream that survives reconnects."""
+
+    received_fingerprints: list[int] = field(default_factory=list)
+    event_count: int = 0
+    end_event_received: bool = False
+    reconnects: int = 0
+    delays: Generator[float] = field(default_factory=backoff)
+
+
+def _should_reconnect(error: ConnectionClosedError, state: _EventStreamState) -> bool:
+    return (
+        not state.end_event_received
+        and _is_transient_closure(error)
+        and state.reconnects < _WEBSOCKET_CONNECT_RETRIES
+    )
+
+
+async def _recv_or_none(
+    websocket: ClientConnection, recv_timeout: float
+) -> str | bytes | None:
+    try:
+        async with asyncio.timeout(recv_timeout):
+            return await websocket.recv()
+    except TimeoutError:
+        return None
+
+
+def _skip_replayed(
+    message: str | bytes,
+    state: _EventStreamState,
+    replayed: int,
+    experiment_id: str,
+) -> tuple[bool, int]:
+    """Return whether the message repeats history and the updated replay count."""
+    fingerprint = hash(message)
+    if replayed < len(state.received_fingerprints):
+        if state.received_fingerprints[replayed] == fingerprint:
+            return True, replayed + 1
+        # The server clears its event history when failed realizations are
+        # rerun.
+        logger.warning(
+            "WebSocket event stream for experiment %s diverged "
+            "from the events received before reconnecting, "
+            "treating the remaining events as new",
+            experiment_id,
+        )
+        del state.received_fingerprints[replayed:]
+    state.received_fingerprints.append(fingerprint)
+    return False, len(state.received_fingerprints)
+
+
+async def _receive_events(
+    websocket: ClientConnection,
+    experiment_id: str,
+    recv_timeout: float,
+    state: _EventStreamState,
+) -> AsyncGenerator[StatusEvents, None]:
+    """Yield the new events of one connection, updating the shared state."""
+    from ert.run_models.event import (  # ruff: ignore[import-outside-top-level]
+        status_event_from_json,
+    )
+
+    replayed = 0
+    while True:
+        message = await _recv_or_none(websocket, recv_timeout)
+        if not message:
+            continue
+        skip, replayed = _skip_replayed(message, state, replayed, experiment_id)
+        if skip:
+            continue
+        if state.reconnects:
+            state.reconnects = 0
+            state.delays = backoff()
+        try:
+            event = status_event_from_json(message)
+        except ValidationError as e:
+            logger.error("Error when processing event %s", exc_info=e)
+            continue
+        state.event_count += 1
+        if state.event_count == 1:
+            logger.info(
+                "Received first WebSocket event for experiment %s: %s",
+                experiment_id,
+                type(event).__name__,
+            )
+        state.end_event_received |= isinstance(event, EndEvent)
+        yield event
 
 
 def _uncached_copy[T](value: T) -> T:
@@ -510,10 +614,12 @@ class ErtClient:
         open_timeout: float = 30.0,
         websocket_recv_timeout: float = 1.0,
     ) -> Generator[StatusEvents, None, None]:
-        """Yield events synchronously until the WebSocket disconnects.
+        """Yield events synchronously until the event stream ends.
 
         Each iterator owns a separate connection and blocks only its consuming
-        thread. Close the iterator when stopping consumption early.
+        thread. A connection that breaks mid-stream is reopened a limited number
+        of times, and the events the server replays on the new connection are
+        not yielded again. Close the iterator when stopping consumption early.
         """
         with asyncio.Runner() as runner:
             events = self.iter_events_async(
@@ -544,10 +650,6 @@ class ErtClient:
         open_timeout: float = 30.0,
         websocket_recv_timeout: float = 1.0,
     ) -> AsyncGenerator[StatusEvents, None]:
-        from ert.run_models.event import (  # ruff: ignore[import-outside-top-level]
-            status_event_from_json,
-        )
-
         url = (
             self.conn_info.base_url.replace("https://", "wss://")
             + f"{_EXPERIMENT_RUNS}/{EverEndpoints.EVENTS}/{experiment_id}"
@@ -556,52 +658,51 @@ class ErtClient:
         credentials = b64encode(f"{username}:{password}".encode()).decode()
 
         logger.info("Connecting to WebSocket event stream at %s", url)
-        websocket = await self._connect_with_retry(url, open_timeout, credentials)
-        if websocket is None:
-            return
-
-        event_count = 0
-        try:  # ruff: ignore[too-many-statements-in-try-clause]
-            logger.info("Connected to WebSocket event stream at %s", url)
+        state = _EventStreamState()
+        try:
             while True:
+                if state.reconnects:
+                    await asyncio.sleep(next(state.delays))
+                websocket = await self._connect_with_retry(
+                    url, open_timeout, credentials
+                )
+                if websocket is None:
+                    return
                 try:
-                    async with asyncio.timeout(websocket_recv_timeout):
-                        message = await websocket.recv()
-                except TimeoutError:
-                    message = None
-                if message:
-                    try:
-                        event = status_event_from_json(message)
-                    except ValidationError as e:
-                        logger.error("Error when processing event %s", exc_info=e)
-                    else:
-                        event_count += 1
-                        if event_count == 1:
-                            logger.info(
-                                "Received first WebSocket event for experiment %s: %s",
-                                experiment_id,
-                                type(event).__name__,
-                            )
+                    logger.info("Connected to WebSocket event stream at %s", url)
+                    async for event in _receive_events(
+                        websocket, experiment_id, websocket_recv_timeout, state
+                    ):
                         yield event
-
-        except ConnectionClosedOK:
-            logger.debug("Connection closed by server")
-        except ConnectionClosedError as error:
-            logger.error(
-                "WebSocket event stream for experiment %s at %s closed abnormally: %s",
-                experiment_id,
-                url,
-                error,
-            )
-        except Exception:
-            logger.error(traceback.format_exc())
+                except ConnectionClosedOK:
+                    logger.debug("Connection closed by server")
+                    return
+                except ConnectionClosedError as error:
+                    if not _should_reconnect(error, state):
+                        logger.error(
+                            f"WebSocket event stream for experiment {experiment_id} "
+                            f"at {url} closed abnormally: {error}"
+                        )
+                        return
+                    state.reconnects += 1
+                    logger.warning(
+                        f"WebSocket event stream for experiment {experiment_id} "
+                        f"at {url} closed abnormally: {error}; reconnecting "
+                        f"(attempt {state.reconnects}/{_WEBSOCKET_CONNECT_RETRIES}) "
+                        "and skipping the "
+                        f"{len(state.received_fingerprints)} messages already received"
+                    )
+                except Exception:
+                    logger.error(traceback.format_exc())
+                    return
+                finally:
+                    with suppress(WebSocketException, OSError):
+                        await websocket.close()
         finally:
-            with suppress(WebSocketException, OSError):
-                await websocket.close()
             logger.info(
                 "WebSocket event stream for experiment %s ended after %s events",
                 experiment_id,
-                event_count,
+                state.event_count,
             )
 
     def setup_event_queue_from_ws_endpoint(
