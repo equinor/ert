@@ -4,7 +4,7 @@ from opentelemetry.sdk.resources import SERVICE_NAME, Resource
 from opentelemetry.sdk.trace import SpanLimits, SpanProcessor, TracerProvider
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
-ThreadingInstrumentor().instrument()
+ThreadingInstrumentor().instrument()  # type: ignore[no-untyped-call]
 
 resource = Resource(attributes={SERVICE_NAME: "ert"})
 tracer_provider = TracerProvider(
