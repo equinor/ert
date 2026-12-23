@@ -13,9 +13,13 @@ from typing import TYPE_CHECKING
 import numpy as np
 import polars as pl
 import scipy.sparse
+from sklearn.preprocessing import StandardScaler  # type: ignore
 
 from ert.storage import observation_id_expr
 from ert.storage.blob_data import BlobType
+
+from ._update_commons import _compute_observation_statuses
+from .snapshots import ObservationStatus
 
 if TYPE_CHECKING:
     from ert.storage import Ensemble
@@ -112,18 +116,24 @@ def compute_waterfall_data(
 
     obs_resp_df = prior.get_observations_and_responses(obs_keys, iens)
 
-    # Filter to active observations when quality status is available
-    if "status" in obs_resp_df.columns:
-        obs_resp_df = obs_resp_df.filter(obs_resp_df["status"] == "Active")
-
-    observation_values = obs_resp_df["observations"].to_numpy()
-    observation_ids = obs_resp_df.select(observation_id_expr()).to_series().to_list()
-
     # Simulated responses: columns named by realization index
     real_cols = [str(i) for i in iens]
     available_cols = [c for c in real_cols if c in obs_resp_df.columns]
     if not available_cols:
         return pl.DataFrame()
+
+    # Match the observation ordering and active-row filtering used by EnIF
+    obs_resp_df = obs_resp_df.sort(by=["observation_key", "index"])
+    obs_resp_df = _compute_observation_statuses(
+        observations_and_responses=obs_resp_df,
+        active_realizations=available_cols,
+        global_std_scaling=1.0,
+        outlier_settings=None,
+    )
+    obs_resp_df = obs_resp_df.filter(pl.col("status") == ObservationStatus.ACTIVE)
+
+    observation_values = obs_resp_df["observations"].to_numpy()
+    observation_ids = obs_resp_df.select(observation_id_expr()).to_series().to_list()
 
     S = obs_resp_df.select(available_cols).to_numpy()
     innovation_mean = observation_values - S.mean(axis=1)
@@ -141,14 +151,17 @@ def compute_waterfall_data(
     prior_values = prior.load_parameters_numpy(parameter_key, iens)
     posterior_values = ensemble.load_parameters_numpy(parameter_key, iens)
 
-    prior_flat = prior_values.flatten()
-    posterior_flat = posterior_values.flatten()
+    prior_flat = prior_values.astype(np.float64).flatten()
+    posterior_flat = posterior_values.astype(np.float64).flatten()
     prior_mean_raw = float(prior_flat.mean())
+    # Use the EnIF scaler to convert contributions from the gain matrix's
+    # standardized parameter space back to raw units.
+    scale = float(StandardScaler().fit(prior_flat.reshape(-1, 1)).scale_[0])
 
     param_prior = 0.0
     param_posterior = float(posterior_flat.mean() - prior_mean_raw)
 
-    contributions = k_row * innovation_mean
+    contributions = k_row * scale * innovation_mean
     residual = param_posterior - float(contributions.sum())
 
     # Sort by absolute contribution, take top N
