@@ -8,13 +8,16 @@ import pytest
 from PyQt6.QtWidgets import QComboBox, QTextEdit
 
 from ert.gui.experiments import ExperimentPanel
+from ert.gui.experiments.ensemble_smoother_panel import EnsembleSmoother
 from ert.gui.experiments.run_dialog import RunDialog
 from ert.gui.experiments.view.update import UpdateLogTable, UpdateWidget
 from ert.run_models import (
     EnsembleExperiment,
+    EnsembleInformationFilter,
     MultipleDataAssimilation,
 )
 from ert.run_models.manual_update import ManualUpdate
+from tests.ert.conftest import _create_design_matrix
 from tests.ert.ui_tests.gui.conftest import (
     _new_poly_example,
     get_child,
@@ -38,6 +41,42 @@ def test_that_esmda_remains_selectable_when_parameters_are_not_updatable(qtbot):
         for run_model in (MultipleDataAssimilation, EnsembleExperiment):
             idx = simulation_mode_combo.findText(run_model.display_name())
             assert simulation_mode_combo.model().item(idx).isEnabled()
+
+
+@pytest.mark.usefixtures("copy_poly_case")
+def test_that_experiment_with_only_design_matrix_updates_enable_es_and_enif_run_models(
+    qtbot,
+):
+    num_realizations = 100
+    _create_design_matrix(
+        "poly_design.xlsx",
+        pl.DataFrame(
+            {
+                "REAL": range(num_realizations),
+                "a": range(num_realizations),
+                "b": range(num_realizations),
+                "c": range(num_realizations),
+            }
+        ),
+    )
+
+    with fileinput.input("poly.ert", inplace=True) as fin:
+        for line in fin:
+            if "GEN_KW COEFFS coeff_priors" not in line:
+                print(line, end="")
+    with Path("poly.ert").open("a", encoding="utf-8") as config_file:
+        config_file.write("DESIGN_MATRIX poly_design.xlsx UPDATE:TRUE\n")
+
+    with open_gui_with_config("poly.ert") as gui:
+        experiment_panel = get_child(gui, ExperimentPanel)
+        simulation_mode_combo = get_child(experiment_panel, QComboBox)
+
+        for run_model in (EnsembleSmoother, EnsembleInformationFilter):
+            idx = simulation_mode_combo.findText(run_model.display_name())
+            assert idx >= 0
+            item = simulation_mode_combo.model().item(idx)
+            assert item is not None
+            assert item.isEnabled()
 
 
 @pytest.fixture
