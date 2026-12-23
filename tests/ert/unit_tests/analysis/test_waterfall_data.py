@@ -181,7 +181,7 @@ def test_that_contributions_sum_to_posterior_value(k_blob_ensemble):
 
 
 @pytest.mark.parametrize(
-    "prior_values, expected_scale",
+    ("prior_values", "expected_scale"),
     [
         pytest.param(np.array([0.0, 2.0, 4.0]), np.sqrt(8.0 / 3.0), id="varying"),
         pytest.param(np.tile([1e15 - 2.0, 1e15 + 2.0], 25), 1.0, id="near_constant"),
