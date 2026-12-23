@@ -30,6 +30,7 @@ from uvicorn.supervisors import ChangeReload
 from ert.__main__ import valid_port_range
 from ert.logging import STORAGE_LOG_CONFIG
 from ert.plugins import setup_site_logging
+from ert.server.endpoints.ert_runner import cancel_all_runpath_deletions
 from ert.services import ErtServerExit, raise_ert_server_exit_on_signal
 from ert.shared import __file__ as ert_shared_path
 from ert.shared import find_available_socket, get_machine_name
@@ -55,6 +56,13 @@ class Server(uvicorn.Server):
         if not self.started:
             return
         write_to_pipe(self.connection_info)
+
+    async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
+        """Overridden shutdown that cancels runpath deletions before the
+        active requests are drained
+        """
+        cancel_all_runpath_deletions()
+        await super().shutdown(sockets)
 
 
 def generate_authtoken() -> str:

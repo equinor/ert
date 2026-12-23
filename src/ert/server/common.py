@@ -42,6 +42,7 @@ class ErtRunnerEndpoints(StrEnum):
     REGISTER = auto()
     START_EXPERIMENT_ERT = auto()
     RUNPATH = auto()
+    CANCEL_RUNPATH_DELETION = auto()
     RUNMODEL = auto()
     FAILED_REALIZATIONS = auto()
 

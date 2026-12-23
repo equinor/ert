@@ -466,22 +466,38 @@ class ErtClient:
     def runpath_delete(self, config_id: str) -> None:
         """
         Deletes the runpath for the given ERT experiment.
-        Raises an exception on failure.
+        Raises an exception on failure. If interrupted by the user, the
+        server is asked to cancel the deletion before the interrupt is raised.
         Timeout is set to None (no timeout)
         as the operation may take a significant amount of time.
         """
-        response = self._request(
-            "DELETE",
-            f"{_EXPERIMENT_RUNS}/{ErtRunnerEndpoints.RUNPATH}",
-            auth=self._auth,
-            params={"config_id": config_id},
-            timeout=None,
-        )
+        try:
+            response = self._request(
+                "DELETE",
+                f"{_EXPERIMENT_RUNS}/{ErtRunnerEndpoints.RUNPATH}",
+                auth=self._auth,
+                params={"config_id": config_id},
+                timeout=None,
+            )
+        except KeyboardInterrupt:
+            with suppress(Exception):
+                self.runpath_delete_cancel(config_id)
+            raise
         if response.is_success:
             return
         if response.status_code == httpx.codes.FORBIDDEN:
             raise PermissionError(response.json()["detail"])
         raise httpx.RequestError("Failed to delete runpath")
+
+    def runpath_delete_cancel(self, config_id: str) -> None:
+        """Asks the server to stop a running runpath deletion as soon as possible."""
+        response = self._request(
+            "POST",
+            f"{_EXPERIMENT_RUNS}/{ErtRunnerEndpoints.CANCEL_RUNPATH_DELETION}",
+            auth=self._auth,
+            params={"config_id": config_id},
+        )
+        _check_response(response)
 
     def get_runmodel_data(self, config_id: str) -> dict[str, Any]:
         """Retrieves the runmodel data for the given ERT experiment."""

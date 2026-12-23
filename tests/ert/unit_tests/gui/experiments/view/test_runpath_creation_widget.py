@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -82,7 +83,10 @@ def test_that_widget_tracks_delete_progress_during_runpath_removal(
     assert widget._label.text() == "Deleting runpaths..."
 
     RunModel.rm_runpath(
-        SimpleNamespace(paths=[str(runpath) for runpath in removed_runpaths]),
+        SimpleNamespace(
+            paths=[str(runpath) for runpath in removed_runpaths],
+            _runpath_deletion_cancelled=threading.Event(),
+        ),
         progress_tracker=widget,
         progress_callback=QApplication.processEvents,
     )
