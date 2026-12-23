@@ -1,0 +1,98 @@
+name: update-test-durations
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 0"
+
+permissions:
+  contents: write # so it can push the update branch
+  pull-requests: write # so it can create pull requests
+
+env:
+  ERT_SHOW_BACKTRACE: 1
+  UV_FROZEN: true
+  OMP_NUM_THREADS: 1
+
+jobs:
+  durations:
+    if: github.repository == 'equinor/ert'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          submodules: true
+          lfs: true
+
+      - uses: ./.github/actions/install_dependencies_qt
+        with:
+          os: ubuntu-latest
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+          prune-cache: false
+          python-version: '3.12'
+
+      - name: Install ert
+        run: uv sync --group dev
+
+      # A failing test records a meaningless duration, so a failure here
+      # fails the job before anything is committed.
+      - name: Store durations of the sharded tests
+        run: |
+          touch storage
+          chmod 000 storage
+          uv run just ert-store-sharded-durations
+          chmod 700 storage
+          rm storage
+
+      - name: Round durations to limit weekly churn
+        run: |
+          python - <<'EOF'
+          import json
+          from pathlib import Path
+
+          path = Path(".test_durations")
+          durations = json.loads(path.read_text(encoding="utf-8"))
+          rounded = {test: round(seconds, 2) for test, seconds in durations.items()}
+          path.write_text(
+              json.dumps(rounded, sort_keys=True, indent=4) + "\n", encoding="utf-8"
+          )
+          EOF
+
+      - name: Verify that the shards still partition the tests
+        run: uv run just ert-verify-shards 4
+
+      # Pull requests created with GITHUB_TOKEN do not start workflows: close
+      # and reopen the pull request to run the required checks.
+      - name: Push update branch and create pull request
+        env:
+          GH_TOKEN: ${{ secrets.LOCKFILE_UPDATE_TOKEN || github.token }}
+          BRANCH: update-test-durations
+        run: |
+          if [ -z "$(git status --porcelain -- .test_durations)" ]; then
+            echo "Test durations are unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git switch --create "$BRANCH"
+          git add .test_durations
+          git commit --message "Update test durations"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH"
+          if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')" ]; then
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "Update test durations" \
+              --label dependency_workflow \
+              --body "Weekly refresh of \`.test_durations\`, used by pytest-split to balance the test shards."
+          fi

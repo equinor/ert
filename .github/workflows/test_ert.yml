@@ -7,6 +7,12 @@ on:
         type: string
       test-type:
         type: string
+      shard-index:
+        type: string
+        default: '1'
+      shard-count:
+        type: string
+        default: '1'
 
 permissions:
    contents: read
@@ -66,15 +72,6 @@ jobs:
       run: |
         uv pip install pytest-randomly
 
-    - name: GUI Test
-      if: inputs.test-type == 'gui-tests'
-      run: |
-        touch storage
-        chmod 000 storage
-        uv run just ert-gui-tests
-        chmod 700 storage
-        rm storage
-
     - name: Fuzzing
       if: inputs.test-type == 'fuzz'
       run: |
@@ -84,17 +81,30 @@ jobs:
         chmod 700 storage
         rm storage
 
-    - name: CLI Test
-      if: inputs.test-type == 'cli-tests'
+    - name: Sharded tests (performance, GUI and CLI)
+      if: inputs.test-type == 'sharded-tests'
       run: |
+        # pytest-randomly picks a seed per process; shards must share one so
+        # that they collect, and thus partition, the tests identically.
+        if [ "${{ inputs.python-version }}" = "3.14" ]; then
+          export PYTEST_ADDOPTS="--randomly-seed=${{ github.run_id }}"
+        fi
         touch storage
         chmod 000 storage
-        uv run just ert-cli-tests auto
+        uv run just ert-sharded-tests ${{ inputs.shard-index }} ${{ inputs.shard-count }} auto
         chmod 700 storage
         rm storage
 
+    - name: Upload shard JUnit report
+      if: ${{ !cancelled() && inputs.test-type == 'sharded-tests' }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: shard-junit-${{ inputs.os }}-py${{ inputs.python-version }}-${{ inputs.shard-index }}
+        path: junit.xml
+        if-no-files-found: error
+
     - name: Unit Test
-      if: inputs.test-type == 'performance-and-unit-tests'
+      if: inputs.test-type == 'unit-tests'
       run: |
         touch storage
         chmod 000 storage

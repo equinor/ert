@@ -137,10 +137,20 @@ Tests that runtime and memory performance does not degrade.
 ## Coverage for different test categories
 
 Our github actions collect test coverage per test category (See the flags tab on codecov).
-You also get a comment to the PR describing the coverage. Of particular interest is the
-'performance-and-unit-tests' and 'fuzz' categories.
+You also get a comment to the PR describing the coverage. The categories are:
 
-The 'unit-test' part of 'performance-and-unit-tests' coverage is important as
+* `unit-tests`: the tests in `tests/ert/unit_tests`, plus doctests and memory tests.
+* `sharded-tests`: the performance tests and the UI tests (cli and gui). These are
+  split over four parallel jobs with `pytest-split`, and their coverage is
+  merged under one flag. Shards are balanced by the durations in `.test_durations` when that file
+  exists (and by test count otherwise); update it with
+  `just ert-store-sharded-durations`.
+  A required check verifies that the shards together run every test exactly once.
+* `fuzz`: the tests marked `fuzzing`.
+
+Of particular interest is the `unit-tests` and `fuzz` categories.
+
+The `unit-tests` coverage is important as
 it shows (approximately) what code is covered by tests that are exceptionally
 reliable and fast. These tests are used frequently during development and should
 cover as much code as is practical. 100% coverage is preferred.
