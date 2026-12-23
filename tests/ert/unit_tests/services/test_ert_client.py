@@ -18,8 +18,7 @@ from websockets.exceptions import (
 from websockets.frames import Close
 
 from ert.config import ErtConfig, GenKwConfig
-from ert.ensemble_evaluator import ConnectionLostEvent, EndEvent
-from ert.run_models.event import RunPathCreatedEvent
+from ert.ensemble_evaluator import ConnectionLostEvent, EndEvent, WarningEvent
 from ert.services.ert_client import (
     _WEBSOCKET_CONNECT_RETRIES,
     DEFAULT_TIMEOUT,
@@ -551,7 +550,7 @@ def test_that_mid_stream_connection_reset_reconnects_and_skips_replayed_events(
 ):
     caplog.set_level(logging.INFO, logger="ert.services.ert_client")
     api, _, connect = event_client
-    first, second = RunPathCreatedEvent(iens=0), RunPathCreatedEvent(iens=1)
+    first, second = WarningEvent(msg="first"), WarningEvent(msg="second")
     end = EndEvent(failed=False, msg="completed")
     dropped = _connection_receiving(
         first.model_dump_json(), _abnormal_closure_without_close_frame()
@@ -575,7 +574,7 @@ def test_that_mid_stream_connection_reset_reconnects_and_skips_replayed_events(
 
 def test_that_monitor_thread_survives_a_mid_stream_connection_reset(event_client):
     api, _, connect = event_client
-    first = RunPathCreatedEvent(iens=0)
+    first = WarningEvent(msg="first")
     end = EndEvent(failed=False, msg="completed")
     connect.side_effect = [
         _connection_receiving(
@@ -599,7 +598,7 @@ def test_that_monitor_thread_survives_a_mid_stream_connection_reset(event_client
 
 def test_that_events_after_a_diverging_replay_are_yielded_as_new(event_client):
     api, _, connect = event_client
-    first, second, third = (RunPathCreatedEvent(iens=i) for i in range(3))
+    first, second, third = (WarningEvent(msg=f"event {i}") for i in range(3))
     connect.side_effect = [
         _connection_receiving(
             first.model_dump_json(),
@@ -632,7 +631,7 @@ def test_that_repeated_mid_stream_resets_eventually_give_up(event_client):
 def test_that_stream_making_progress_keeps_reconnecting(event_client):
     api, _, connect = event_client
     events = [
-        RunPathCreatedEvent(iens=i) for i in range(_WEBSOCKET_CONNECT_RETRIES + 2)
+        WarningEvent(msg=f"event {i}") for i in range(_WEBSOCKET_CONNECT_RETRIES + 2)
     ]
     # Every connection replays the history, delivers one new event and drops,
     # more often in total than the reconnect limit, until the last one closes.
@@ -653,7 +652,7 @@ def test_that_stream_making_progress_keeps_reconnecting(event_client):
 @pytest.mark.parametrize("code", [1006, 1012, 1013, 1014])
 def test_that_transient_close_codes_from_the_server_are_retried(event_client, code):
     api, _, connect = event_client
-    event = RunPathCreatedEvent(iens=0)
+    event = WarningEvent(msg="event")
     connect.side_effect = [
         _connection_receiving(
             event.model_dump_json(),
