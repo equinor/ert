@@ -1,9 +1,11 @@
 import re
 
 import pytest
+from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QApplication, QPushButton, QWidget
 
 from ert.config import ErrorInfo, WarningInfo
+from ert.gui.eds_theme import render_eds_stylesheet, theme_colors
 from ert.gui.ertwidgets import Suggestor
 from ert.gui.ertwidgets.suggestor._suggestor_message import SuggestorMessage
 from ert.gui.ertwidgets.suggestor.suggestor import _CopyAllButton
@@ -61,3 +63,21 @@ def test_that_copy_all_button_concatenates_errors_warnings_and_deprecations(qtbo
 def test_that_empty_locations_are_filtered_out_of_the_suggestor_message(qtbot):
     suggestor_message = SuggestorMessage("error", "", "error", "", [""] * 20)
     assert suggestor_message._locations == []
+
+
+@pytest.mark.parametrize("dark_mode", [False, True])
+def test_warning_card_has_an_icon_coloured_outline_only_in_dark_mode(
+    qtbot, monkeypatch, dark_mode
+):
+    monkeypatch.setattr("ert.gui.eds_theme.is_dark_mode", lambda: dark_mode)
+    card = SuggestorMessage.warning_msg("A configuration warning", [])
+    qtbot.addWidget(card)
+    card.setStyleSheet(render_eds_stylesheet())
+    card.resize(400, 100)
+    card.show()
+    qtbot.waitExposed(card)
+
+    image = card.grab().toImage()
+    colors = theme_colors()
+    expected = colors["YELLOW_TEXT" if dark_mode else "YELLOW_BACKGROUND"]
+    assert image.pixelColor(image.width() // 2, 0) == QColor(expected)
