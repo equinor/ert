@@ -374,7 +374,9 @@ class LocalEnsemble(BaseMode):
         }
         if not scalar_blob_uri:
             return genkw_mask
-        df = pl.scan_parquet(self._path / BLOB_DATA_DIR / scalar_blob_uri)
+        df = pl.scan_parquet(
+            self._storage.blob_path(self._path / BLOB_DATA_DIR, scalar_blob_uri)
+        )
         cols = df.collect_schema().names()
         real = set(
             df.select("realization")
@@ -596,7 +598,7 @@ class LocalEnsemble(BaseMode):
         uri = self._scalar_blob_uri
         if uri is None:
             raise KeyError(f"No scalar dataset in storage for ensemble {self.name}")
-        return pl.scan_parquet(self._path / BLOB_DATA_DIR / uri)
+        return pl.scan_parquet(self._storage.blob_path(self._path / BLOB_DATA_DIR, uri))
 
     @require_write
     def _save_scalars(self, dataframe: pl.DataFrame) -> None:

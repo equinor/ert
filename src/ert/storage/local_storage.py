@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 
 _BLOB_URI_PATTERN = re.compile(r"^[0-9a-f]{8}\.blob$")
-_LOCAL_STORAGE_VERSION = 49
+_LOCAL_STORAGE_VERSION = 50
 
 
 def open_storage(
@@ -823,6 +823,7 @@ class LocalStorage(BaseMode):
             to47,
             to48,
             to49,
+            to50,
         )
 
         try:  # ruff: ignore[too-many-statements-in-try-clause]
@@ -901,6 +902,7 @@ class LocalStorage(BaseMode):
                     46: to47,
                     47: to48,
                     48: to49,
+                    49: to50,
                 }
                 for from_version in range(version, _LOCAL_STORAGE_VERSION):
                     migrations[from_version].migrate(self.path)
@@ -955,7 +957,8 @@ class LocalStorage(BaseMode):
         If *uri* is given, an existing blob with that uri is overwritten.
         """
         if uri is None:
-            uri = f"{uuid4().hex[:8]}.blob"
+            uri = self._new_blob_uri(blob_dir)
+        blob_dir /= blob_info.blob_type
         instance = BlobStorageData(
             uri=uri,
             file_size=len(data),
@@ -982,7 +985,8 @@ class LocalStorage(BaseMode):
         uri: str | None = None,
     ) -> BlobStorageData:
         if uri is None:
-            uri = f"{uuid4().hex[:8]}.blob"
+            uri = self._new_blob_uri(blob_dir)
+        blob_dir /= blob_info.blob_type
         blob_dir.mkdir(parents=True, exist_ok=True)
         blob_filename = blob_dir / uri
         self._to_parquet_transaction(blob_filename, dataframe)
@@ -1009,23 +1013,42 @@ class LocalStorage(BaseMode):
             return []
         adapter: TypeAdapter[BlobStorageData] = TypeAdapter(BlobStorageData)
         results = []
-        for json_path in blob_dir.glob("*.json"):
-            try:
-                meta = adapter.validate_json(json_path.read_bytes())
-            except ValidationError as e:
-                logger.warning(
-                    "Failed to validate blob metadata for blob_type %s from %s: %s",
-                    blob_type,
-                    json_path,
-                    e,
-                )
-                continue
-            if blob_type is None or meta.blob_info.blob_type == blob_type:
+        blob_types = [blob_type] if blob_type is not None else list(BlobType)
+        for directory in (blob_dir / kind for kind in blob_types):
+            for json_path in directory.glob("*.json"):
+                try:
+                    meta = adapter.validate_json(json_path.read_bytes())
+                except ValidationError as e:
+                    logger.warning(
+                        "Failed to validate blob metadata for blob_type %s from %s: %s",
+                        blob_type,
+                        json_path,
+                        e,
+                    )
+                    continue
+                if meta.blob_info.blob_type != directory.name:
+                    logger.warning(
+                        "Blob metadata type %s does not match directory %s",
+                        meta.blob_info.blob_type,
+                        directory,
+                    )
+                    continue
                 results.append(meta)
         return results
 
-    def load_blob(self, blob_dir: Path, uri: str) -> bytes:
-        """Return raw bytes for the blob identified by *uri* inside *blob_dir*."""
+    @staticmethod
+    def _new_blob_uri(blob_dir: Path) -> str:
+        # Retry collisions so the short URI cannot overwrite
+        # an existing blob or sidecar.
+        while True:
+            uri = f"{uuid4().hex[:8]}.blob"
+            if not any(
+                (directory / uri).exists() or (directory / f"{uri}.json").exists()
+                for directory in [blob_dir, *(blob_dir / kind for kind in BlobType)]
+            ):
+                return uri
+
+    def blob_path(self, blob_dir: Path, uri: str) -> Path:
         uri_path = Path(uri)
         if uri_path.is_absolute() or uri_path.name != uri:
             msg = f"Invalid blob URI path: {uri}"
@@ -1039,16 +1062,26 @@ class LocalStorage(BaseMode):
             logger.warning(msg)
             raise ValueError(msg)
         resolved_dir = blob_dir.resolve()
-        blob_path = (resolved_dir / uri).resolve()
-        try:
-            blob_path.relative_to(resolved_dir)
-        except ValueError:
-            logger.warning("Blob URI %s resolves outside of blob directory", uri)
-            raise FileNotFoundError(uri) from None
-        if not blob_path.exists():
+        paths = []
+        for directory in [resolved_dir, *(resolved_dir / kind for kind in BlobType)]:
+            blob_path = (directory / uri).resolve()
+            try:
+                blob_path.relative_to(resolved_dir)
+            except ValueError:
+                logger.warning("Blob URI %s resolves outside of blob directory", uri)
+                raise FileNotFoundError(uri) from None
+            if blob_path.exists():
+                paths.append(blob_path)
+        if not paths:
             logger.warning("Blob file %s not found", uri)
             raise FileNotFoundError(uri)
-        return blob_path.read_bytes()
+        if len(paths) != 1:
+            raise ValueError(f"Blob URI {uri} exists in multiple directories")
+        return paths[0]
+
+    def load_blob(self, blob_dir: Path, uri: str) -> bytes:
+        """Return raw bytes for the blob identified by *uri* inside *blob_dir*."""
+        return self.blob_path(blob_dir, uri).read_bytes()
 
     def _write_transaction(self, filename: str | os.PathLike[str], data: bytes) -> None:
         """
