@@ -1,3 +1,5 @@
+import stat
+import sys
 from pathlib import Path
 from textwrap import dedent
 
@@ -26,6 +28,83 @@ def test_reading_non_existent_workflow_job_raises_config_error():
         workflow_job_from_file("/tmp/does_not_exist", origin="user")
 
 
+@pytest.mark.usefixtures("use_tmpdir")
+def test_that_script_workflow_job_without_shebang_gives_validation_error():
+    executable = Path("wfjob.py").resolve()
+    executable.write_text('print("Output from workflow job")\n', encoding="utf-8")
+    executable.chmod(executable.stat().st_mode | stat.S_IEXEC)
+    Path("WFJOB").write_text(f"EXECUTABLE {executable}\n", encoding="utf-8")
+    Path("test.ert").write_text(
+        "NUM_REALIZATIONS 1\nLOAD_WORKFLOW_JOB WFJOB\n", encoding="utf-8"
+    )
+
+    with pytest.raises(ConfigValidationError, match="shebang"):
+        ErtConfig.from_file("test.ert")
+
+
+def test_that_workflow_job_executable_read_error_raises_config_validation_error(
+    tmp_path, monkeypatch
+):
+    executable = tmp_path / "executable"
+    executable.write_text("#!/usr/bin/env python\n", encoding="utf-8")
+    executable.chmod(0o755)
+    workflow_job_file = tmp_path / "WFJOB"
+    workflow_job_file.write_text(f"EXECUTABLE {executable}\n", encoding="utf-8")
+    monkeypatch.setattr(
+        "ert.config.workflow_job.is_binary", lambda _path, **_kwargs: False
+    )
+    original_open = Path.open
+
+    def fail_to_open_executable(path, *args, **kwargs):
+        if path == executable:
+            raise OSError("test permission error")
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", fail_to_open_executable)
+
+    with pytest.raises(
+        ConfigValidationError,
+        match="Cannot read executable",
+    ) as exc_info:
+        workflow_job_from_file(str(workflow_job_file), origin="user")
+
+    assert isinstance(exc_info.value.__cause__, OSError)
+
+
+@pytest.mark.usefixtures("use_tmpdir")
+def test_that_script_workflow_job_with_shebang_loads():
+    executable = Path("wfjob.py").resolve()
+    executable.write_text(
+        '#!/usr/bin/env python3\nprint("Output from workflow job")\n',
+        encoding="utf-8",
+    )
+    executable.chmod(executable.stat().st_mode | stat.S_IEXEC)
+    Path("WFJOB").write_text(f"EXECUTABLE {executable}\n", encoding="utf-8")
+    Path("test.ert").write_text(
+        "NUM_REALIZATIONS 1\nLOAD_WORKFLOW_JOB WFJOB\n", encoding="utf-8"
+    )
+
+    ert_config = ErtConfig.from_file("test.ert")
+
+    assert ert_config.workflow_jobs["WFJOB"].location() == str(executable)
+
+
+@pytest.mark.usefixtures("use_tmpdir")
+def test_that_binary_workflow_job_without_shebang_loads():
+    # Use the running Python interpreter as a native executable.
+    executable = Path(sys.executable).resolve()
+    with executable.open("rb") as binary:
+        assert binary.read(2) != b"#!"
+    Path("WFJOB").write_text(f"EXECUTABLE {executable}\n", encoding="utf-8")
+    Path("test.ert").write_text(
+        "NUM_REALIZATIONS 1\nLOAD_WORKFLOW_JOB WFJOB\n", encoding="utf-8"
+    )
+
+    ert_config = ErtConfig.from_file("test.ert")
+
+    assert ert_config.workflow_jobs["WFJOB"].location() == str(executable)
+
+
 def test_that_ert_warns_on_duplicate_workflow_jobs(tmp_path):
     """
     Tests that we emit a ConfigWarning if we detect multiple
@@ -37,7 +116,8 @@ def test_that_ert_warns_on_duplicate_workflow_jobs(tmp_path):
         "EXECUTABLE test_copy_duplicate.py", encoding="utf-8"
     )
     test_workflow_job_executable = tmp_path / "test_copy_duplicate.py"
-    Path(test_workflow_job_executable).touch(mode=0o755)
+    test_workflow_job_executable.write_text("#!/usr/bin/env python\n", encoding="utf-8")
+    test_workflow_job_executable.chmod(0o755)
     test_config_file_name = tmp_path / "test.ert"
     test_config_contents = dedent(
         """

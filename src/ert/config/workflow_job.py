@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import builtins
 import logging
+import shutil
 import textwrap
 from abc import ABC, abstractmethod
 from dataclasses import field
@@ -15,6 +16,7 @@ from typing import (
     cast,
 )
 
+from binaryornot.check import is_binary
 from pydantic import (
     Field,
     model_serializer,
@@ -30,12 +32,14 @@ from .ert_script import ErtScript
 from .parse_arg_types_list import parse_arg_types_list
 from .parsing import (
     ConfigDict,
+    ConfigValidationError,
     ConfigWarning,
     SchemaItemType,
     WorkflowJobKeys,
     init_workflow_job_schema,
     parse,
 )
+from .parsing.file_context_token import FileContextToken
 
 if TYPE_CHECKING:
     from ert.plugins import ErtRuntimePlugins
@@ -43,6 +47,31 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 type ContentTypes = type[int | bool | float | str]
+
+
+def _validate_executable_shebang(executable: FileContextToken) -> None:
+    executable_path = Path(shutil.which(executable.value) or executable.value)
+
+    try:
+        if is_binary(executable_path, check_extensions=False):
+            return
+        with executable_path.open("rb") as executable_file:
+            first_line = executable_file.readline(4096)
+    except PermissionError:
+        return
+    except OSError as err:
+        raise ConfigValidationError.with_context(
+            f"Cannot read executable {executable_path!s} to validate its format.",
+            executable,
+        ) from err
+
+    if not first_line.startswith(b"#!"):
+        raise ConfigValidationError.with_context(
+            f"Script executable {executable_path!s} is missing a shebang. "
+            "Add an interpreter line such as '#!/usr/bin/env python' "
+            "at the top of the file.",
+            executable,
+        )
 
 
 class ErtScriptLoadFailure(ValueError):
@@ -63,6 +92,11 @@ def workflow_job_from_file(
         name = Path(config_file).name
 
     content_dict = workflow_job_parser(config_file)
+    executable = content_dict.get(WorkflowJobKeys.EXECUTABLE)
+    if executable is not None:
+        assert isinstance(executable, FileContextToken)
+        _validate_executable_shebang(executable)
+
     arg_types_list = _WorkflowJob._make_arg_types_list(content_dict)
     min_args = content_dict.get("MIN_ARG")
     max_args = content_dict.get("MAX_ARG")

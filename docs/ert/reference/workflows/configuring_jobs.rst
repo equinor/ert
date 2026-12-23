@@ -43,6 +43,10 @@ executable:
 
     EXECUTABLE path/to/program          -- Path to a program/script which will be invoked by the job.
 
+Executable scripts must start with a shebang that identifies their interpreter,
+for example ``#!/usr/bin/env python3``. Native executable programs do not need a
+shebang.
+
 
 NB: note that relative paths are resolved from the location of the job
 configuration file, not the configuration file provided to ert.
