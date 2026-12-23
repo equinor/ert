@@ -45,7 +45,6 @@ class Arguments:
     target_ensemble: str
     ensemble_size: int
     experiment_name: str
-    parameter_configuration: list[ParameterConfig]
 
 
 class ManualUpdatePanel(ExperimentConfigPanel):
@@ -232,7 +231,6 @@ class ManualUpdatePanel(ExperimentConfigPanel):
             target_ensemble=self._ensemble_format_model.getValue(),  # type: ignore
             ensemble_size=self._ensemble_size,
             experiment_name=self._experiment_name_field.get_text,
-            parameter_configuration=self._param_state.parameters,
         )
 
     def _realizations_from_fs(self) -> None:

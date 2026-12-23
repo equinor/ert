@@ -343,11 +343,6 @@ def _setup_manual_update(
         ert_templates=config.ert_templates,
         shape_registry=config.shape_registry,
         experiment_name=args.experiment_name,
-        parameter_configuration=getattr(
-            args,
-            "parameter_configuration",
-            config.ensemble_config.parameter_configuration,
-        ),
     )
     return ManualUpdate(**runmodel_config.model_dump(), status_queue=status_queue)
 
@@ -384,7 +379,6 @@ def _setup_manual_update_enif(
         ert_templates=config.ert_templates,
         shape_registry=config.shape_registry,
         experiment_name=args.experiment_name,
-        parameter_configuration=config.ensemble_config.parameter_configuration,
     )
     return ManualUpdateEnIF(**runmodel_config.model_dump(), status_queue=status_queue)
 
