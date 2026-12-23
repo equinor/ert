@@ -683,24 +683,17 @@ class ErtClient:
                 except ConnectionClosedError as error:
                     if not _should_reconnect(error, state):
                         logger.error(
-                            "WebSocket event stream for experiment %s at %s "
-                            "closed abnormally: %s",
-                            experiment_id,
-                            url,
-                            error,
+                            f"WebSocket event stream for experiment {experiment_id} "
+                            f"at {url} closed abnormally: {error}"
                         )
                         return
                     state.reconnects += 1
                     logger.warning(
-                        "WebSocket event stream for experiment %s at %s closed "
-                        "abnormally: %s; reconnecting (attempt %s/%s) and skipping "
-                        "the %s messages already received",
-                        experiment_id,
-                        url,
-                        error,
-                        state.reconnects,
-                        _WEBSOCKET_CONNECT_RETRIES,
-                        len(state.received_fingerprints),
+                        f"WebSocket event stream for experiment {experiment_id} "
+                        f"at {url} closed abnormally: {error}; reconnecting "
+                        f"(attempt {state.reconnects}/{_WEBSOCKET_CONNECT_RETRIES}) "
+                        "and skipping the "
+                        f"{len(state.received_fingerprints)} messages already received"
                     )
                 except Exception:
                     logger.error(traceback.format_exc())
