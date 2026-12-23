@@ -5,7 +5,7 @@ import logging
 import warnings
 from argparse import ArgumentParser
 from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING, Any, Literal, TypeVar, overload, override
+from typing import TYPE_CHECKING, Any, Literal, TypeVar, cast, overload, override
 
 import pluggy
 from pydantic import BaseModel, Field
@@ -24,6 +24,7 @@ from ert.config import (
     WorkflowJob,
     workflow_job_from_file,
 )
+from ert.plugins.gui_message import GuiMessage, MessageSeverity
 from ert.shared import net_utils
 from ert.trace import add_span_processor
 
@@ -367,6 +368,16 @@ class ErtPluginManager(pluggy.PluginManager):
                 f"Status event plugin failed for experiment run '{experiment_run_id}'"
             )
 
+    def get_gui_startup_messages(self) -> list[GuiMessage]:
+        messages: list[GuiMessage] = []
+        for hook_impl in self.hook.gui_startup_messages.get_hookimpls():
+            try:
+                messages.extend(cast(list[GuiMessage], hook_impl.function()) or [])
+            except Exception as err:
+                logger.warning(f"Plugin {hook_impl.plugin_name} failed: {err}")
+        order = list(MessageSeverity)
+        return sorted(messages, key=lambda m: order.index(m.severity), reverse=True)
+
     def add_span_processor_to_trace_provider(self) -> None:
         span_processors = self.hook.add_span_processor()
         for span_processor in span_processors:
@@ -458,3 +469,7 @@ def setup_site_logging(root_logger: logging.Logger | None = None) -> None:
 def get_ip_address() -> str:
     pm = ErtPluginManager()
     return pm.get_ip_address()
+
+
+def get_gui_startup_messages() -> list[GuiMessage]:
+    return ErtPluginManager().get_gui_startup_messages()
