@@ -4,10 +4,8 @@ job=$1
 function handle_sigterm {
     # Torque uses (256 + SIGNAL) as the returncode
     echo "271" > "${job}.returncode"
-    for grandchild in $(pgrep -P $child_pid); do
-        kill -s SIGTERM $grandchild
-    done
-    kill -s SIGTERM $child_pid
+    trap '' SIGTERM
+    kill -s SIGTERM -- -$$ 2>/dev/null
     exit 1
 }
 
