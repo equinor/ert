@@ -39,7 +39,6 @@ def onebyone_configuration() -> DesignConfig:
         },
         sensitivities={
             "rms_seed": {
-                "seedname": "RMS_SEED",
                 "senstype": "seed",
                 "parameters": None,
                 "dependencies": {},
