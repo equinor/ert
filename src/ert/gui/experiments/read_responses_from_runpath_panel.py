@@ -7,12 +7,7 @@ from typing import TYPE_CHECKING, override
 from PyQt6.QtCore import pyqtSlot as Slot
 from PyQt6.QtWidgets import QLabel, QWidget
 
-from ert.gui.ertwidgets import (
-    ActiveRealizationsModel,
-    EnsembleSelector,
-    StringBox,
-    TextModel,
-)
+from ert.gui.ertwidgets import EnsembleSelector, StringBox, TextModel
 from ert.run_models.run_model import captured_logs
 from ert.storage import open_storage
 from ert.storage.local_ensemble import load_parameters_and_responses_from_runpath
@@ -70,16 +65,11 @@ class ReadResponsesFromRunpathPanel(UtilityActionPanel):
         self._runpath_field.validateString()
         self._runpath_field.setObjectName("read_responses_runpath")
 
-        self._num_realizations = config.runpath_config.num_realizations
-        number_of_realizations_container, _ = create_number_of_realizations_container(
-            self._num_realizations
+        self._num_realizations = 0
+        number_of_realizations_container, self._number_of_realizations_label = (
+            create_number_of_realizations_container(0)
         )
-        self._active_realizations_field = StringBox(
-            ActiveRealizationsModel(self._num_realizations),  # type: ignore
-        )
-        self._active_realizations_field.setValidator(
-            RangeStringArgument(self._num_realizations)
-        )
+        self._active_realizations_field = StringBox(TextModel(""))
         self.add_common_settings(
             self._runpath_field,
             number_of_realizations_container,
@@ -108,6 +98,16 @@ class ReadResponsesFromRunpathPanel(UtilityActionPanel):
             ensemble.experiment.name if ensemble else ""
         )
         self._runpath_field.setText(self._current_runpath())
+        size = ensemble.ensemble_size if ensemble else 0
+        field = self._active_realizations_field
+        field.setEnabled(ensemble is not None)
+        if size != self._num_realizations:
+            self._num_realizations = size
+            self._number_of_realizations_label.setText(f"<b>{size}</b>")
+            field.setValidator(RangeStringArgument(size))
+            field.model.default_value = f"0-{size - 1}" if size else ""
+            field.model.setValue(None)
+            field.validateString()
         self.experiment_configuration_changed.emit()
 
     def _current_runpath(self) -> str:
@@ -142,7 +142,7 @@ class ReadResponsesFromRunpathPanel(UtilityActionPanel):
             for iens, active in enumerate(
                 ActiveRange(
                     rangestring=self._active_realizations_field.get_text,
-                    length=self._num_realizations,
+                    length=ensemble.ensemble_size,
                 ).mask
             )
             if active
