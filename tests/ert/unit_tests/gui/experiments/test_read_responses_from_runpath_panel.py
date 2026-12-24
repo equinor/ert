@@ -121,3 +121,39 @@ def test_that_a_configured_runpath_without_iens_is_invalid(qtbot, tmp_path):
     qtbot.addWidget(panel)
     assert panel._runpath_field.text().endswith("out/realization/iter-0")
     assert not panel._runpath_field.isValid()
+
+
+def test_that_runpath_realizations_follow_the_selected_ensemble(qtbot, tmp_path):
+    config = ErtConfig.from_file_contents(
+        "NUM_REALIZATIONS 4\nRUNPATH out/realization-<IENS>\n"
+    )
+    notifier = ErtNotifier()
+    notifier.set_storage(str(tmp_path / "storage"))
+    panel = ReadResponsesFromRunpathPanel(config, notifier)
+    qtbot.addWidget(panel)
+    field = panel._active_realizations_field
+    assert not panel.isConfigurationValid()
+
+    with notifier.write_storage() as storage:
+        experiment = storage.create_experiment()
+        small = experiment.create_ensemble(name="small", ensemble_size=3)
+        large = experiment.create_ensemble(name="large", ensemble_size=5)
+        small_id, large_id = str(small.id), str(large.id)
+
+    selector = panel._ensemble_selector
+    for ensemble_id, size in [(small_id, 3), (large_id, 5), (small_id, 3)]:
+        selector.setCurrentIndex(selector.findData(ensemble_id))
+        assert field.text() == f"0-{size - 1}"
+        assert panel.isConfigurationValid()
+        with patch(
+            "ert.gui.experiments.read_responses_from_runpath_panel."
+            "load_parameters_and_responses_from_runpath",
+            return_value=size,
+        ) as load:
+            panel.create_task().run()
+        assert load.call_args.kwargs["active_realizations"] == list(range(size))
+
+        field.setText(str(size))
+        assert not panel.isConfigurationValid()
+        field.setText(str(size - 1))
+        assert panel.isConfigurationValid()
