@@ -1665,3 +1665,58 @@ def test_that_simulation_folder_under_inaccessible_directory_fails_validation():
             config_path=Path(),
             environment={"simulation_folder": str(inaccessible_dir / "sim")},
         )
+
+
+@pytest.mark.usefixtures("use_tmpdir")
+@pytest.mark.parametrize(
+    "simulation_folder",
+    ["sim folder", "nested/sim folder", "sim\tfolder"],
+)
+def test_that_simulation_folder_with_whitespace_fails_validation(
+    simulation_folder,
+):
+    with pytest.raises(ValidationError, match="cannot contain whitespace"):
+        everest_config_with_defaults(
+            config_path=Path(),
+            environment={"simulation_folder": simulation_folder},
+        )
+
+
+@pytest.mark.usefixtures("use_tmpdir")
+def test_that_output_folder_with_whitespace_fails_simulation_folder_validation():
+    with pytest.raises(ValidationError, match="cannot contain whitespace"):
+        everest_config_with_defaults(
+            config_path=Path(),
+            environment={
+                "output_folder": "output folder",
+                "simulation_folder": "sims",
+            },
+        )
+
+
+@pytest.mark.usefixtures("use_tmpdir")
+def test_that_simulation_folder_with_whitespace_hints_definitions_prefix_when_defined():
+    with pytest.raises(
+        ValidationError,
+        match=r"cannot contain whitespace.*have 'r' in front",
+    ):
+        everest_config_with_defaults(
+            config_path=Path(),
+            definitions={"case": "my_case"},
+            environment={"simulation_folder": "runs/{{ case }}"},
+        )
+
+
+@pytest.mark.usefixtures("use_tmpdir")
+def test_that_simulation_folder_with_spaced_definition_template_passes_validation(
+    tmp_path,
+):
+    config_file = tmp_path / "config.yml"
+    raw_config = everest_config_with_defaults(
+        definitions={"case": "my_case"},
+    ).to_dict()
+    raw_config["environment"]["simulation_folder"] = "runs/r{{ case }}"
+    EverestConfig.write_dict_to_file(raw_config, config_file)
+
+    loaded = EverestConfig.load_file(str(config_file))
+    assert loaded.environment.simulation_folder == "runs/my_case"

@@ -29,11 +29,9 @@ def test_load_yaml(tmp_path):
 def test_load_yaml_preprocess(tmp_path):
     config_file = tmp_path / "config.yml"
 
-    initial_config = everest_config_with_defaults(
-        environment={"simulation_folder": "simulations_r{{ os.USER }}"}
-    )
-
-    initial_config.write_to_file(config_file)
+    raw_config = everest_config_with_defaults().to_dict()
+    raw_config["environment"]["simulation_folder"] = "simulations_r{{ os.USER }}"
+    EverestConfig.write_dict_to_file(raw_config, config_file)
 
     config = EverestConfig.load_file(str(config_file))
 
