@@ -1,3 +1,4 @@
+import contextlib
 import fileinput
 import io
 import logging
@@ -44,6 +45,7 @@ from ert.mode_definitions import (
 from ert.server.app import app
 from ert.services import ert_client
 from ert.services.ert_client import ErtClient
+from ert.services.ert_server_controller import ErtServerController
 from ert.storage import open_storage
 
 from .utils import SOURCE_DIR, local_max_running
@@ -97,6 +99,17 @@ def log_check():
 def _reraise_thread_exceptions_on_main_thread():
     """Allow `_ert.threading.ErtThread` to re-raise exceptions on main thread"""
     set_signal_handler()
+
+
+@pytest.fixture(autouse=True)
+def _no_leaked_ert_server():
+    yield
+    leaked = ErtServerController._instance
+    if leaked is not None:
+        ErtServerController._instance = None
+        with contextlib.suppress(Exception):
+            leaked.shutdown()
+        pytest.fail("Test left an ErtServerController running")
 
 
 @pytest.fixture(autouse=True)
