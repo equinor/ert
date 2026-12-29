@@ -16,7 +16,6 @@ from typing import (
     cast,
 )
 
-from binaryornot.check import is_binary
 from pydantic import (
     Field,
     model_serializer,
@@ -26,6 +25,7 @@ from pydantic_core.core_schema import ValidationInfo
 from typing_extensions import TypedDict
 
 from ert.base_model_context import BaseModelWithContextSupport
+from ert.utils import is_binary_file
 
 from .ert_plugin import ErtPlugin
 from .ert_script import ErtScript
@@ -53,7 +53,7 @@ def _validate_executable_shebang(executable: FileContextToken) -> None:
     executable_path = Path(shutil.which(executable.value) or executable.value)
 
     try:
-        if is_binary(executable_path, check_extensions=False):
+        if is_binary_file(executable_path):
             return
         with executable_path.open("rb") as executable_file:
             first_line = executable_file.readline(4096)

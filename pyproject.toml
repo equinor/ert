@@ -31,7 +31,6 @@ classifiers = [
 dynamic = ["version"]
 dependencies = [
     "anyio",
-    "binaryornot>=0.6.0",
     "cryptography",
     "decorator",
     "dnspython >= 2",

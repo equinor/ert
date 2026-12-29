@@ -50,9 +50,7 @@ def test_that_workflow_job_executable_read_error_raises_config_validation_error(
     executable.chmod(0o755)
     workflow_job_file = tmp_path / "WFJOB"
     workflow_job_file.write_text(f"EXECUTABLE {executable}\n", encoding="utf-8")
-    monkeypatch.setattr(
-        "ert.config.workflow_job.is_binary", lambda _path, **_kwargs: False
-    )
+    monkeypatch.setattr("ert.config.workflow_job.is_binary_file", lambda _path: False)
     original_open = Path.open
 
     def fail_to_open_executable(path, *args, **kwargs):
