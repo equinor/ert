@@ -51,7 +51,7 @@ def _is_binary(tmp_path: Path, content: bytes) -> bool:
 )
 def test_that_a_file_without_non_text_control_characters_is_text(
     tmp_path: Path, content: bytes
-) -> None:
+):
     assert not _is_binary(tmp_path, content)
 
 
@@ -62,20 +62,20 @@ def test_that_a_file_without_non_text_control_characters_is_text(
 )
 def test_that_a_control_character_not_used_in_text_makes_a_file_binary(
     tmp_path: Path, character: int
-) -> None:
+):
     assert _is_binary(tmp_path, bytes([character]) + b"text")
 
 
 def test_that_a_non_text_control_character_far_into_a_file_makes_it_binary(
     tmp_path: Path,
-) -> None:
+):
     assert _is_binary(tmp_path, b"a" * 100_000 + b"\x00")
 
 
 @pytest.mark.parametrize(("byte_order_mark", "encoding"), BYTE_ORDER_MARK_ENCODINGS)
 def test_that_utf_16_and_utf_32_text_with_a_byte_order_mark_is_text(
     tmp_path: Path, byte_order_mark: bytes, encoding: str
-) -> None:
+):
     assert not _is_binary(tmp_path, byte_order_mark + UNICODE_TEXT.encode(encoding))
 
 
@@ -83,7 +83,7 @@ def test_that_utf_16_and_utf_32_text_with_a_byte_order_mark_is_text(
 @settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
 def test_that_any_text_in_utf_8_or_with_a_byte_order_mark_is_text(
     text: str, mark_and_encoding: tuple[bytes, str], tmp_path: Path
-) -> None:
+):
     byte_order_mark, encoding = mark_and_encoding
     assert not _is_binary(tmp_path, byte_order_mark + text.encode(encoding))
 
@@ -101,7 +101,7 @@ def test_that_a_non_text_control_character_anywhere_in_text_makes_a_file_binary(
     after: str,
     mark_and_encoding: tuple[bytes, str],
     tmp_path: Path,
-) -> None:
+):
     byte_order_mark, encoding = mark_and_encoding
     content = byte_order_mark + (before + character + after).encode(encoding)
     # UTF-16 text starting with NUL begins with the bytes of the UTF-32 mark.
@@ -113,7 +113,7 @@ def test_that_a_non_text_control_character_anywhere_in_text_makes_a_file_binary(
 @settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
 def test_that_data_after_a_byte_order_mark_is_text_only_if_it_decodes_to_text(
     data: bytes, mark_and_encoding: tuple[bytes, str], tmp_path: Path
-) -> None:
+):
     byte_order_mark, encoding = mark_and_encoding
     content = byte_order_mark + data
     # UTF-16 text starting with NUL begins with the bytes of the UTF-32 mark.
@@ -131,14 +131,14 @@ def test_that_data_after_a_byte_order_mark_is_text_only_if_it_decodes_to_text(
 @settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
 def test_that_data_without_a_byte_order_mark_is_binary_only_with_non_text_controls(
     content: bytes, tmp_path: Path
-) -> None:
+):
     assume(not content.startswith(BYTE_ORDER_MARKS))
     assert _is_binary(tmp_path, content) is not set(content).isdisjoint(
         NON_TEXT_CONTROL_CHARACTERS.encode()
     )
 
 
-def test_that_binary_file_detection_propagates_access_errors(tmp_path: Path) -> None:
+def test_that_binary_file_detection_propagates_access_errors(tmp_path: Path):
     with pytest.raises(FileNotFoundError):
         is_binary_file(tmp_path / "missing")
 
