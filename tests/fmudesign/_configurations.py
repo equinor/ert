@@ -189,6 +189,7 @@ def background_configuration(
             "decimals": {"PARAM17": 2, "PARAM18": 2, "PARAM19": 2},
         },
         defaultvalues={
+            "RMS_SEED": 1000,
             "DEFAULT1": 0,
             "DEFAULT2": "prediction",
             "DEFAULT3": 0,

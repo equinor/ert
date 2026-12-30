@@ -45,6 +45,7 @@ def test_that_prediction_rejection_reuses_background_ensemble_per_sensitivity(
             ["ORAT", 6000],
             ["RESTARTPATH", "FOO"],
             ["HMITER", "-1"],
+            ["RMS_SEED", "2000"],
         ],
     )
     pd.DataFrame(
