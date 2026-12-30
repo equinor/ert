@@ -80,7 +80,7 @@ def test_config_can_include_existing_file():
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_config_path_substitution_is_the_name_of_the_configs_directory():
+def test_that_config_path_substitution_is_name_of_configs_directory():
     Path("minimal_config.ert").write_text("NUM_REALIZATIONS 1", encoding="utf-8")
     ert_config = ErtConfig.from_file("minimal_config.ert")
 
@@ -359,7 +359,7 @@ def test_data_file_with_non_utf_8_character_gives_error_message():
         ErtConfig.from_file("config.ert")
 
 
-def test_that_line_comments_are_ignored_in_the_config_file():
+def test_that_line_comments_are_ignored_in_config_file():
     ert_config = ErtConfig.from_file_contents(
         """
         NUM_REALIZATIONS 1 -- foo -- bar -- 2
@@ -381,13 +381,13 @@ def test_that_strings_escape_comments():
 
 
 @pytest.mark.filterwarnings("ignore:.*Unknown keyword.*:ert.config.ConfigWarning")
-def test_that_num_realizations_is_a_required_keyword():
+def test_that_num_realizations_is_required_keyword():
     with pytest.raises(ConfigValidationError, match="NUM_REALIZATIONS must be set"):
         _ = ErtConfig.from_file_contents("NUM_REL 10\n")
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_the_date_magic_string_is_substituted_with_todays_date():
+def test_that_date_magic_string_is_substituted_with_todays_date():
     test_config_file_base = "test"
     test_config_file_name = f"{test_config_file_base}.ert"
     test_config_contents = dedent(
@@ -409,7 +409,7 @@ def test_that_the_date_magic_string_is_substituted_with_todays_date():
     assert ert_config.runpath_config.runpath_format_string == expected_run_path
 
 
-def test_that_user_defining_the_user_magic_string_overrides_the_predefined_value():
+def test_that_user_defining_user_magic_string_overrides_predefined_value():
     ert_config = ErtConfig.from_file_contents(
         "NUM_REALIZATIONS 1\nDEFINE <USER> someone_else\n"
     )
@@ -428,7 +428,7 @@ def test_that_case_and_scratch_keywords_are_equivalent_to_define():
     assert ert_config.env_vars["X"] == "/my/scratch/my_case"
 
 
-def test_that_scratch_defaults_to_current_directory_and_is_the_default_runpath_base():
+def test_that_scratch_defaults_to_current_directory_and_is_default_runpath_base():
     ert_config = ErtConfig.from_file_contents("NUM_REALIZATIONS 1")
 
     assert ert_config.substitutions["<SCRATCH>"] == "simulations"
@@ -437,7 +437,7 @@ def test_that_scratch_defaults_to_current_directory_and_is_the_default_runpath_b
     )
 
 
-def test_that_define_using_scratch_before_its_definition_uses_the_later_value():
+def test_that_define_using_scratch_before_its_definition_uses_later_value():
     ert_config = ErtConfig.from_file_contents(
         "NUM_REALIZATIONS 1\n"
         "DEFINE <SUMO_CASEPATH> <SCRATCH>/<USER>/<CASE_DIR>\n"
@@ -451,7 +451,7 @@ def test_that_define_using_scratch_before_its_definition_uses_the_later_value():
     assert ert_config.env_vars["X"] == "/scratch/test/me/my_config"
 
 
-def test_that_the_default_runpath_is_below_scratch():
+def test_that_default_runpath_is_below_scratch():
     ert_config = ErtConfig.from_file_contents(
         "NUM_REALIZATIONS 1\nSCRATCH /my/scratch\n"
     )
@@ -1161,7 +1161,7 @@ def test_that_workflow_job_subdirectories_are_not_loaded():
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_adding_a_workflow_twice_warns():
+def test_that_adding_workflow_twice_warns():
     test_config_file_name = "test.ert"
     Path("WFJOB").write_text("EXECUTABLE echo\n", encoding="utf-8")
     Path("wf").write_text("WFJOB hello world\n", encoding="utf-8")
@@ -1251,7 +1251,7 @@ def test_that_define_statements_with_more_than_one_argument_are_concatenated():
     assert ert_config.substitutions.get("<TEST2>") == "111 222 333 444 555"
 
 
-def test_that_define_can_set_substitutions_to_the_empty_string():
+def test_that_define_can_set_substitutions_to_empty_string():
     ert_config = ErtConfig.from_file_contents(
         dedent(
             """
@@ -2559,7 +2559,7 @@ def test_validation_error_on_invalid_design_matrix_parameter_name(
 
 
 @pytest.mark.filterwarnings("ignore:.*RUNPATH keyword contains no value placeholders.*")
-def test_that_the_runpath_keyword_sets_the_runpath_substitution():
+def test_that_runpath_keyword_sets_runpath_substitution():
     assert (
         ErtConfig.from_dict({"RUNPATH": "my/runpath"}).substitutions["<RUNPATH>"]
         == "my/runpath"
@@ -2567,7 +2567,7 @@ def test_that_the_runpath_keyword_sets_the_runpath_substitution():
 
 
 @pytest.mark.parametrize("eclbase_substitution", ["<ECLBASE>", "<ECL_BASE>"])
-def test_that_the_eclbase_keyword_sets_the_eclbase_substitution(eclbase_substitution):
+def test_that_eclbase_keyword_sets_eclbase_substitution(eclbase_substitution):
     datafile = "input.data"
     assert (
         ErtConfig.from_dict(
@@ -3179,7 +3179,7 @@ def test_that_hooked_workflows_across_include_are_ordered_by_declaration(
     assert actual_hook_order == ["inline_wf_before", "loaded_wf", "inline_wf_after"]
 
 
-def test_that_hooked_workflows_are_ordered_when_name_uses_a_define(
+def test_that_hooked_workflows_are_ordered_when_name_uses_define(
     ert_config_with_job,
 ):
     """A hook whose name is built from a DEFINE must keep its declared
@@ -3580,7 +3580,7 @@ class _StepAppendingEcosystem(EcosystemPlugin):
         )
 
 
-def test_that_ecosystem_keyword_lets_the_plugin_modify_the_config_dict():
+def test_that_ecosystem_keyword_lets_plugin_modify_config_dict():
     runtime_plugins = get_site_plugins().model_copy(
         update={"installed_ecosystem_plugins": {"APPENDER": _StepAppendingEcosystem()}}
     )
@@ -3676,14 +3676,14 @@ def test_that_validate_options_accepts_keyword_only_arguments_case_insensitively
     _validate_options(_SignatureEcosystem(), {"KEYWORD_ONLY": "1"})
 
 
-def test_that_validate_options_rejects_the_config_dict_parameter_as_an_option():
+def test_that_validate_options_rejects_config_dict_parameter_as_option():
     with pytest.raises(
         ConfigValidationError, match="does not accept option CONFIG_DICT"
     ):
         _validate_options(_SignatureEcosystem(), {"CONFIG_DICT": "1"})
 
 
-def test_that_validate_options_reports_every_unknown_option_and_the_accepted_ones():
+def test_that_validate_options_reports_every_unknown_option_and_accepted_ones():
     with pytest.raises(ConfigValidationError) as err:
         _validate_options(
             _SignatureEcosystem(), {"KEYWORD_ONLY": "1", "FOO": "1", "BAR": "2"}

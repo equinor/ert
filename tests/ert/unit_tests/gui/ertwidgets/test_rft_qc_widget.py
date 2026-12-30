@@ -1529,7 +1529,7 @@ def test_that_selected_point_is_kept_based_on_cell_index_if_utm_coords_missing(q
 
 
 @pytest.mark.slow
-def test_that_scrolling_over_a_point_does_not_select_it(qtbot):
+def test_that_scrolling_over_point_does_not_select_it(qtbot):
     widget = _rft_qc_widget(qtbot, _two_point_ensemble())
     plot = widget._plot
 
@@ -1593,7 +1593,7 @@ def scroll_plot(
 
 
 @pytest.mark.slow
-def test_that_scrolling_zooms_the_view(qtbot):
+def test_that_scrolling_zooms_view(qtbot):
     widget = _rft_qc_widget(qtbot, _two_point_ensemble())
     plot = widget._plot
 

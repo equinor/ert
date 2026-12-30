@@ -10,7 +10,7 @@ from PyQt6.QtGui import QColor
 from ert.gui.tools.manage_experiments.export_dialog import ExportDialog
 
 
-def test_that_exported_csv_contains_the_provided_dataframe_values(qtbot, use_tmpdir):
+def test_that_exported_csv_contains_provided_dataframe_values(qtbot, use_tmpdir):
     parameter_df = DataFrame({"a": 1, "b": 2})
     dialog = ExportDialog(parameter_df)
     qtbot.addWidget(dialog)

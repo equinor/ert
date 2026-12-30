@@ -61,7 +61,7 @@ def test_that_ert_exits_with_auth_provider_hook_error_without_traceback(
 
 @pytest.mark.usefixtures("use_tmpdir")
 @pytest.mark.parametrize("command", ["login", "logout"])
-def test_that_ert_auth_command_calls_the_matching_auth_provider_method(
+def test_that_ert_auth_command_calls_matching_auth_provider_method(
     monkeypatch, command
 ):
     calls: list[str] = []

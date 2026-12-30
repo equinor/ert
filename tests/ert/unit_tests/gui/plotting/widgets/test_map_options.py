@@ -23,9 +23,7 @@ def test_that_all_maps_are_enabled_by_default(qtbot):
         "mean_simulated_response_map_checkbox",
     ],
 )
-def test_that_toggling_a_map_checkbox_invokes_the_connection_point(
-    qtbot, checkbox_name
-):
+def test_that_toggling_map_checkbox_invokes_connection_point(qtbot, checkbox_name):
     connection_point = Mock()
     options = MapOptions(connection_point)
     widget = options.get_widget()

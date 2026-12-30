@@ -367,7 +367,7 @@ def test_that_run_uses_parameter_configuration_of_selected_ensemble(qtbot: QtBot
         assert panel.get_experiment_arguments().parameter_configuration == [parameter]
 
 
-def test_that_prior_ensemble_strategies_cannot_be_changed_in_the_summary(
+def test_that_prior_ensemble_strategies_cannot_be_changed_in_summary(
     qtbot: QtBot,
 ):
     configured_parameter = GenKwConfig(
@@ -424,7 +424,7 @@ def test_that_default_correlation_threshold_follows_active_realizations(qtbot: Q
     assert calculation.text() == "Use auto threshold: 0.6 for N=25"
 
 
-def test_that_truncation_text_outside_the_range_only_invalidates_es_update(
+def test_that_truncation_text_outside_range_only_invalidates_es_update(
     qtbot: QtBot,
 ):
     notifier = ErtNotifier()

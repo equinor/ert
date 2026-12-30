@@ -83,7 +83,7 @@ async def test_that_blocked_listener_gets_pending_events_serially_in_order():
     assert max_concurrent_calls == 1
 
 
-async def test_that_pending_status_events_are_summed_over_experiments_with_a_forwarder(
+async def test_that_pending_status_events_are_summed_over_experiments_with_forwarder(
     monkeypatch: pytest.MonkeyPatch,
 ):
     listener_may_return = threading.Event()

@@ -17,7 +17,7 @@ def cleanup_custom_palette():
     PALETTES_WITH_DESCRIPTIONS.pop(PlotColorPaletteSelector.CUSTOM_PALETTE_NAME, None)
 
 
-def test_that_color_cycle_selector_defaults_to_the_default_palette(qtbot):
+def test_that_color_cycle_selector_defaults_to_default_palette(qtbot):
     selector = PlotColorPaletteSelector(Mock())
     qtbot.addWidget(selector)
 
@@ -37,7 +37,7 @@ def test_that_palette_selector_color_cycle_matches_selected_palette(qtbot):
         assert selector.get_color_cycle() == PALETTES_WITH_DESCRIPTIONS[palette][0]
 
 
-def test_that_changing_selection_via_keyboard_invokes_the_connection_point(qtbot):
+def test_that_changing_selection_via_keyboard_invokes_connection_point(qtbot):
     connection_point = Mock()
     selector = PlotColorPaletteSelector(connection_point)
     qtbot.addWidget(selector)
@@ -57,7 +57,7 @@ def test_that_each_palette_item_tooltip_matches_description_mapping(qtbot):
         assert tooltip == PALETTES_WITH_DESCRIPTIONS[selector.itemText(index)][1]
 
 
-def test_that_editing_palette_registers_a_single_custom_entry(
+def test_that_editing_palette_registers_single_custom_entry(
     qtbot, cleanup_custom_palette
 ):
     selector = PlotColorPaletteSelector(Mock())
@@ -71,7 +71,7 @@ def test_that_editing_palette_registers_a_single_custom_entry(
     assert PALETTES_WITH_DESCRIPTIONS[custom_name][0] == color_cycle
 
 
-def test_that_re_editing_palette_does_not_duplicate_the_custom_entry(
+def test_that_re_editing_palette_does_not_duplicate_custom_entry(
     qtbot, cleanup_custom_palette
 ):
     selector = PlotColorPaletteSelector(Mock())
@@ -103,7 +103,7 @@ def test_that_get_color_cycle_returns_edited_colors_when_custom_is_selected(
     assert selector.get_color_cycle() == color_cycle
 
 
-def test_that_accepting_the_palette_dialog_saves_selects_custom_and_redraws(
+def test_that_accepting_palette_dialog_saves_selects_custom_and_redraws(
     qtbot, monkeypatch, cleanup_custom_palette
 ):
     connection_point = Mock()
@@ -128,7 +128,7 @@ def test_that_accepting_the_palette_dialog_saves_selects_custom_and_redraws(
     connection_point.assert_called_once()
 
 
-def test_that_cancelling_the_palette_dialog_does_not_register_a_custom_entry(
+def test_that_cancelling_palette_dialog_does_not_register_custom_entry(
     qtbot, monkeypatch, cleanup_custom_palette
 ):
     connection_point = Mock()

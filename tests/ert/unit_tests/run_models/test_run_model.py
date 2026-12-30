@@ -131,7 +131,7 @@ def test_that_failed_model_initialization_releases_storage_lock(
         assert storage.can_write
 
 
-def test_that_validation_before_storage_opens_preserves_the_validation_error(
+def test_that_validation_before_storage_opens_preserves_validation_error(
     tmp_path: Path,
 ):
     storage_path = tmp_path / "storage"
@@ -1436,7 +1436,7 @@ def test_that_delete_runpath_retries_when_directory_is_not_empty(tmp_path, monke
     assert len(calls) == 3
 
 
-def test_that_delete_runpath_retries_when_a_child_disappears_during_traversal(
+def test_that_delete_runpath_retries_when_child_disappears_during_traversal(
     tmp_path, monkeypatch
 ):
     runpath = tmp_path / "runpath"
@@ -1456,14 +1456,14 @@ def test_that_delete_runpath_retries_when_a_child_disappears_during_traversal(
     assert not runpath.exists()
 
 
-def test_that_delete_runpath_removes_a_dangling_symlink(tmp_path):
+def test_that_delete_runpath_removes_dangling_symlink(tmp_path):
     runpath = tmp_path / "runpath"
     runpath.symlink_to(tmp_path / "missing_target")
     delete_runpath(str(runpath), delay=0)
     assert not runpath.is_symlink()
 
 
-def test_that_delete_runpath_removes_only_the_link_to_an_existing_directory(tmp_path):
+def test_that_delete_runpath_removes_only_link_to_existing_directory(tmp_path):
     target = tmp_path / "target"
     target.mkdir()
     (target / "file").write_text("keep")
@@ -1474,7 +1474,7 @@ def test_that_delete_runpath_removes_only_the_link_to_an_existing_directory(tmp_
     assert (target / "file").read_text() == "keep"
 
 
-def test_that_delete_runpath_retries_when_a_file_is_busy(tmp_path, monkeypatch):
+def test_that_delete_runpath_retries_when_file_is_busy(tmp_path, monkeypatch):
     """This happens on NFS if a file is opened somewhere while it is deleted."""
     calls = []
 
@@ -1503,7 +1503,7 @@ def test_that_delete_runpath_raises_permission_error_without_retrying(
     assert len(calls) == 1
 
 
-def test_that_delete_runpath_ignores_a_missing_runpath_without_retrying(
+def test_that_delete_runpath_ignores_missing_runpath_without_retrying(
     tmp_path, monkeypatch
 ):
     calls = []
@@ -1519,7 +1519,7 @@ def test_that_delete_runpath_ignores_a_missing_runpath_without_retrying(
 
 
 @pytest.mark.parametrize("mode", [ENSEMBLE_EXPERIMENT_MODE, ES_MDA_MODE, ENIF_MODE])
-def test_that_a_failure_while_sampling_the_prior_leaves_no_ensemble_in_storage(
+def test_that_failure_while_sampling_prior_leaves_no_ensemble_in_storage(
     copy_poly_case, monkeypatch, mode
 ):
     def sample_then_fail(ensemble, *args, **kwargs):

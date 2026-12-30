@@ -47,7 +47,7 @@ def _summary_rows(summary: UpdateStrategySummaryWidget) -> list[tuple[str, str, 
     ]
 
 
-def test_that_settings_cards_reserve_the_tallest_height_when_collapsed(qtbot: QtBot):
+def test_that_settings_cards_reserve_tallest_height_when_collapsed(qtbot: QtBot):
     window = QWidget()
     qtbot.addWidget(window)
     window_layout = QVBoxLayout(window)
@@ -653,7 +653,7 @@ def _create_panel_with_prior_ensembles(
     return panel
 
 
-def test_that_experiment_name_is_the_experiment_created_when_running_from_prior(
+def test_that_experiment_name_is_experiment_created_when_running_from_prior(
     qtbot: QtBot,
 ):
     panel = _create_panel_with_prior_ensembles(
@@ -691,7 +691,7 @@ def test_that_experiment_name_hint_is_only_shown_when_not_running_from_prior(
     assert "es_mda_0" in panel._experiment_name_field.toolTip()
 
 
-def test_that_experiment_name_follows_the_prior_selected_after_a_storage_change(
+def test_that_experiment_name_follows_prior_selected_after_storage_change(
     qtbot: QtBot,
 ):
     notifier = ErtNotifier()
@@ -827,7 +827,7 @@ def test_that_default_correlation_threshold_follows_active_realizations(qtbot: Q
     assert calculation.text() == "Use auto threshold: 0.6 for N=25"
 
 
-def test_that_configuration_is_invalid_while_truncation_text_is_outside_the_range(
+def test_that_configuration_is_invalid_while_truncation_text_is_outside_range(
     qtbot: QtBot,
 ):
     notifier = ErtNotifier()

@@ -30,7 +30,7 @@ Good name examples:
           <Package analysis>
             <Module test_adaptive_localization.py>
               <Function test_that_adaptive_localization_with_cutoff_1_equals_ensemble_prior>
-              <Function test_that_adaptive_localization_works_with_a_single_observation>
+              <Function test_that_adaptive_localization_works_with_single_observation>
               <Function test_that_adaptive_localization_works_with_multiple_observations>
               <Function test_that_adaptive_localization_with_cutoff_0_equals_ESupdate>
               <Function test_that_posterior_generalized_variance_increases_in_cutoff>
@@ -40,7 +40,7 @@ Good name examples:
               ...
               <Function test_that_missing_arglist_does_not_affect_subsequent_calls>
               <Function test_that_setenv_does_not_expand_envvar>
-              <Function test_that_realisation_is_a_alias_of_realization>
+              <Function test_that_realisation_is_alias_of_realization>
               <Function test_that_new_line_can_be_escaped>
               <Function test_that_unknown_queue_option_gives_error_message>
 ```
@@ -77,7 +77,7 @@ Some tips and tricks:
             <Function test_that_history_observation_errors_are_calculated_correctly>
             <Function test_that_double_comments_are_handled>
             <Function test_that_quotations_in_forward_model_arglist_are_handled_correctly>
-            <Function test_that_the_manage_experiments_tool_can_be_used>
+            <Function test_that_manage_experiments_tool_can_be_used>
             <Function test_that_parsing_workflows_gives_expected>
             <Function test_that_history_observation_errors_are_calculated_correctly>
 ```
@@ -101,7 +101,7 @@ reads just as well without them:
 * Answers the question: what is correct behavior?
 
 ```
-            <Function test_that_config_path_substitution_is_the_name_of_the_configs_directory>
+            <Function test_that_config_path_substitution_is_name_of_configs_directory>
             <Function test_when_forward_model_contains_multiple_steps_just_one_checksum_status_is_given>
 ```
 

@@ -67,7 +67,7 @@ def test_result_failure():
     assert out.getvalue() == "Experiment failed with the following error: fail\n"
 
 
-def test_that_monitor_prints_each_warning_event_before_the_result():
+def test_that_monitor_prints_each_warning_event_before_result():
     events = SimpleQueue()
     events.put(WarningEvent(msg="NUM_CPU overspending"))
     events.put(WarningEvent(msg="REALIZATION_MEMORY overspending"))

@@ -34,7 +34,7 @@ def test_that_stringbox_is_marked_invalid_only_while_its_text_fails_validation(
     assert bool(box.property("invalid")) is invalid
 
 
-def test_that_stringbox_in_card_uses_the_eds_input_background(qtbot):
+def test_that_stringbox_in_card_uses_eds_input_background(qtbot):
     card, box = _stringbox_in_card(qtbot, "valid_name")
     card.setStyleSheet(render_eds_stylesheet())
 
@@ -43,7 +43,7 @@ def test_that_stringbox_in_card_uses_the_eds_input_background(qtbot):
     assert pixel == QColor(eds_colors.INPUT_BACKGROUND)
 
 
-def test_that_invalid_stringbox_uses_the_eds_error_background(qtbot):
+def test_that_invalid_stringbox_uses_eds_error_background(qtbot):
     card, box = _stringbox_in_card(qtbot, "not valid!")
     card.setStyleSheet(render_eds_stylesheet())
 

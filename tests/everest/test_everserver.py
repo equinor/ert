@@ -435,7 +435,7 @@ async def test_that_event_stream_stays_open_until_experiment_is_finalized(
     websocket.close.assert_awaited_once_with(code=1000)
 
 
-async def test_that_a_stream_counts_as_active_until_it_has_closed(setup_client):
+async def test_that_stream_counts_as_active_until_it_has_closed(setup_client):
     _, _, experiment_id = setup_client()
     state = _experiments[experiment_id]
     state.finalized.clear()
@@ -479,7 +479,7 @@ def test_that_draining_returns_once_no_streams_are_active():
     assert client.active_event_streams.call_count == 3
 
 
-def test_that_draining_gives_up_after_the_timeout(caplog):
+def test_that_draining_gives_up_after_timeout(caplog):
     client = MagicMock()
     client.active_event_streams.return_value = 1
 
@@ -506,7 +506,7 @@ def site_plugins():
     return get_site_plugins(ErtPluginManager(plugins=[]))
 
 
-async def test_that_model_creation_failure_publishes_a_failed_end_event(
+async def test_that_model_creation_failure_publishes_failed_end_event(
     monkeypatch,
     everest_run_state,
     site_plugins,
@@ -527,7 +527,7 @@ async def test_that_model_creation_failure_publishes_a_failed_end_event(
     await asyncio.wait_for(subscriber.wait_for_event(), timeout=1)
 
 
-async def test_that_cancelling_a_running_experiment_publishes_a_failed_end_event(
+async def test_that_cancelling_running_experiment_publishes_failed_end_event(
     monkeypatch,
     everest_run_state,
     site_plugins,

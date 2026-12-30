@@ -18,7 +18,7 @@ from ert.gui.ertwidgets.suggestor.suggestor import _CopyAllButton
         ([ErrorInfo("msg_1"), ErrorInfo("msg_2"), ErrorInfo("msg_3")], 3),
     ],
 )
-def test_suggestor_combines_errors_with_the_same_message(qtbot, errors, expected_num):
+def test_suggestor_combines_errors_with_same_message(qtbot, errors, expected_num):
     suggestor = Suggestor(errors, [], [], lambda: None)
     msgs = suggestor.findChild(QWidget, name="suggestor_messages")
     assert msgs is not None
@@ -58,6 +58,6 @@ def test_that_copy_all_button_concatenates_errors_warnings_and_deprecations(qtbo
     )
 
 
-def test_that_empty_locations_are_filtered_out_of_the_suggestor_message(qtbot):
+def test_that_empty_locations_are_filtered_out_of_suggestor_message(qtbot):
     suggestor_message = SuggestorMessage("error", "", "error", "", [""] * 20)
     assert suggestor_message._locations == []

@@ -463,7 +463,7 @@ def test_that_poly_new_with_more_observations_screenshots_are_up_to_date(
     assert not gui_evaluator.gui_change_detected(), gui_evaluator.change_report()
 
 
-def test_that_all_png_files_under_the_docs_folder_has_been_considered_for_testing(
+def test_that_all_png_files_under_docs_folder_has_been_considered_for_testing(
     source_root: Path,
 ):
     docs_folder = source_root / "docs"

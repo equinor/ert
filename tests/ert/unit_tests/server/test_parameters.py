@@ -34,7 +34,7 @@ def _storage_for_parameter(parameter: object, values: xr.Dataset) -> Mock:
     return storage
 
 
-def test_that_parameter_mean_returns_the_requested_field_layer_mean():
+def test_that_parameter_mean_returns_requested_field_layer_mean():
     values = xr.Dataset(
         {
             "values": (

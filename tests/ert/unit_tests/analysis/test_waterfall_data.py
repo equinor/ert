@@ -187,7 +187,7 @@ def test_that_contributions_sum_to_posterior_value(k_blob_ensemble):
         pytest.param(np.tile([1e15 - 2.0, 1e15 + 2.0], 25), 1.0, id="near_constant"),
     ],
 )
-def test_that_observation_contributions_use_the_enif_parameter_scale(
+def test_that_observation_contributions_use_enif_parameter_scale(
     prior_values, expected_scale
 ):
     n_real = prior_values.size
@@ -354,7 +354,7 @@ def test_that_flat_prior_uses_raw_mean_shift_as_posterior_value():
     assert posterior_val == pytest.approx(1.5)
 
 
-def test_that_k_row_offset_selects_the_correct_parameter_row():
+def test_that_k_row_offset_selects_correct_parameter_row():
     """With two parameters, the K row for the second parameter is used."""
     # Row 0 drives OBS_0, row 1 drives OBS_2 exclusively
     k_array = np.array([[10.0, 0.0, 0.0], [0.0, 0.0, 1.0]])

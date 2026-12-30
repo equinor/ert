@@ -440,7 +440,7 @@ def test_that_max_running_minutes_timeout_does_not_trigger_before_limit():
         ("echo hello; >&2 echo err", True, True),
     ],
 )
-def test_that_stdout_and_stderr_files_are_conditionally_removed_after_a_step(
+def test_that_stdout_and_stderr_files_are_conditionally_removed_after_step(
     tmp_path, monkeypatch, command: str, stdout_exists: bool, stderr_exists: bool
 ):
     monkeypatch.chdir(tmp_path)

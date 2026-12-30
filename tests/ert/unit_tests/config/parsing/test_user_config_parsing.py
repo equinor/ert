@@ -43,7 +43,7 @@ def test_that_rft_entry_is_parsable():
     }
 
 
-def test_that_rft_entry_is_a_multi_occurrence_keyword():
+def test_that_rft_entry_is_multi_occurrence_keyword():
     parsed = parse_contents(
         """
         NUM_REALIZATIONS 1
@@ -144,7 +144,7 @@ def test_that_seismic_entry_is_limited_to_one_element():
         )
 
 
-def test_that_fmu_design_is_a_valid_keyword(tmp_path):
+def test_that_fmu_design_is_valid_keyword(tmp_path):
     design_config = tmp_path / "design_config.xlsx"
     design_config.touch()
     parsed = parse_contents(

@@ -920,7 +920,7 @@ def test_that_empty_and_whitespace_only_default_rows_are_ignored(tmp_path):
 
 
 @pytest.mark.parametrize("leading_blank_rows", [0, 1, 2, 3])
-def test_that_blank_rows_above_the_data_do_not_shift_reported_rows_in_default_sheet(
+def test_that_blank_rows_above_data_do_not_shift_reported_rows_in_default_sheet(
     tmp_path, leading_blank_rows
 ):
     design_path = tmp_path / "design_matrix.xlsx"

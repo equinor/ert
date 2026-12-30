@@ -87,7 +87,7 @@ def test_test_run_on_lsf_configuration_works_with_no_errors(tmp_path):
     ],
 )
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_the_cli_raises_exceptions_when_parameters_are_missing(mode):
+def test_that_cli_raises_exceptions_when_parameters_are_missing(mode):
     with (
         Path("poly.ert").open(encoding="utf-8") as fin,
         Path("poly-no-gen-kw.ert").open("w", encoding="utf-8") as fout,
@@ -110,7 +110,7 @@ def test_that_the_cli_raises_exceptions_when_parameters_are_missing(mode):
         )
 
 
-def test_that_the_cli_raises_exceptions_when_config_is_missing_for_api(
+def test_that_cli_raises_exceptions_when_config_is_missing_for_api(
     capsys: pytest.CaptureFixture[str],
 ):
     with pytest.raises(SystemExit, match="2"):
@@ -119,7 +119,7 @@ def test_that_the_cli_raises_exceptions_when_config_is_missing_for_api(
 
 
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_the_cli_raises_exceptions_when_no_weight_provided_for_es_mda():
+def test_that_cli_raises_exceptions_when_no_weight_provided_for_es_mda():
     with pytest.raises(
         ErtCliError,
         match="Invalid weights: 0",
@@ -136,7 +136,7 @@ def test_that_the_cli_raises_exceptions_when_no_weight_provided_for_es_mda():
 
 
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_es_mda_arguments_are_forwarded_to_the_ert_server():
+def test_that_es_mda_arguments_are_forwarded_to_ert_server():
     run_cli(
         ES_MDA_MODE,
         "--disable-monitoring",
@@ -166,7 +166,7 @@ def test_that_es_mda_arguments_are_forwarded_to_the_ert_server():
 
 @pytest.mark.usefixtures("copy_poly_case")
 @pytest.mark.parametrize("interrupt", [KeyboardInterrupt, SystemExit, OSError])
-def test_that_interrupting_the_cli_cancels_the_experiment_on_the_server(
+def test_that_interrupting_cli_cancels_experiment_on_server(
     monkeypatch,
     interrupt: type[BaseException],
 ):
@@ -184,7 +184,7 @@ def test_that_interrupting_the_cli_cancels_the_experiment_on_the_server(
     assert "cancelled" in events[-1].msg
 
 
-def test_that_sigint_to_cli_process_group_cancels_the_forward_model(tmp_path: Path):
+def test_that_sigint_to_cli_process_group_cancels_forward_model(tmp_path: Path):
     (tmp_path / "JOB").write_text("EXECUTABLE long_running.py\n", encoding="utf-8")
     script = tmp_path / "long_running.py"
     script.write_text(
@@ -639,7 +639,7 @@ def get_default_mock_client() -> Mock:
 
 
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_test_run_starts_the_registered_experiment_and_monitors_its_events(
+def test_that_test_run_starts_registered_experiment_and_monitors_its_events(
     monkeypatch,
 ):
     server = Mock(spec=ErtServerController)
@@ -729,7 +729,7 @@ def test_that_server_startup_permission_error_is_reported_as_cli_error():
 
 @pytest.mark.usefixtures("copy_poly_case")
 @pytest.mark.parametrize("interrupt_at", ["setup", "thread_start"])
-def test_that_interrupted_event_stream_setup_discards_the_unstarted_experiment(
+def test_that_interrupted_event_stream_setup_discards_unstarted_experiment(
     interrupt_at: str,
 ):
     server = Mock(spec=ErtServerController)
@@ -933,7 +933,7 @@ def test_that_failed_cancellation_exits_server_before_waiting_for_event_thread_t
 
 
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_rejected_cancellation_shuts_down_the_real_server(monkeypatch):
+def test_that_rejected_cancellation_shuts_down_real_server(monkeypatch):
     monkeypatch.setattr(Monitor, "monitor", Mock(side_effect=KeyboardInterrupt))
     monkeypatch.setattr(ErtClient, "stop_server", Mock(return_value=False))
 
@@ -1109,7 +1109,7 @@ def test_that_log_is_cleaned_up_from_repeated_forward_model_steps(caplog):
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_a_custom_eclrun_can_be_activated_through_setenv():
+def test_that_custom_eclrun_can_be_activated_through_setenv():
     """Mock an eclrun binary that will output the list of valid versions and also
     mock Eclipse100 output
     """

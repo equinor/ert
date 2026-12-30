@@ -46,7 +46,7 @@ def select_read_responses(gui) -> tuple[ExperimentPanel, ReadResponsesFromRunpat
     return experiment_panel, get_child(experiment_panel, ReadResponsesFromRunpathPanel)
 
 
-def test_that_the_summary_shows_the_stored_settings_of_the_target_ensemble(
+def test_that_summary_shows_stored_settings_of_target_ensemble(
     poly_gui_with_ensemble,
 ):
     experiment_panel, _ = select_read_responses(poly_gui_with_ensemble)
@@ -57,7 +57,7 @@ def test_that_the_summary_shows_the_stored_settings_of_the_target_ensemble(
         assert full_text == "From sample_parameters : my_ensemble"
 
 
-def test_that_read_responses_from_runpath_loads_from_the_edited_runpath(
+def test_that_read_responses_from_runpath_loads_from_edited_runpath(
     qtbot, poly_gui_with_ensemble
 ):
     experiment_panel, panel = select_read_responses(poly_gui_with_ensemble)
@@ -83,7 +83,7 @@ def test_that_read_responses_from_runpath_loads_from_the_edited_runpath(
 
 
 @pytest.mark.parametrize("loaded", [0, 1])
-def test_that_a_warning_is_shown_when_not_all_realizations_are_read_from_runpath(
+def test_that_warning_is_shown_when_not_all_realizations_are_read_from_runpath(
     qtbot, poly_gui_with_ensemble, loaded
 ):
     experiment_panel, _ = select_read_responses(poly_gui_with_ensemble)
@@ -102,7 +102,7 @@ def test_that_a_warning_is_shown_when_not_all_realizations_are_read_from_runpath
     information.assert_not_called()
 
 
-def test_that_read_responses_from_runpath_requires_iens_in_the_runpath(
+def test_that_read_responses_from_runpath_requires_iens_in_runpath(
     poly_gui_with_ensemble,
 ):
     experiment_panel, panel = select_read_responses(poly_gui_with_ensemble)
@@ -111,7 +111,7 @@ def test_that_read_responses_from_runpath_requires_iens_in_the_runpath(
     assert not experiment_panel.run_button.isEnabled()
 
 
-def test_that_a_configured_runpath_without_iens_is_invalid(qtbot, tmp_path):
+def test_that_configured_runpath_without_iens_is_invalid(qtbot, tmp_path):
     config = ErtConfig.from_file_contents(
         "NUM_REALIZATIONS 2\nRUNPATH out/realization/iter-<ITER>\n"
     )

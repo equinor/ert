@@ -496,7 +496,7 @@ def test_that_save_blob_rejects_malformed_blob_events(
         ),
     ],
 )
-def test_that_load_blob_metadata_skips_malformed_metadata_and_logs_a_warning(
+def test_that_load_blob_metadata_skips_malformed_metadata_and_logs_warning(
     tmp_path,
     metadata,
     caplog,
@@ -825,7 +825,7 @@ def _create_scalar_ensemble(storage):
     return storage.create_ensemble(experiment.id, ensemble_size=3, name="test")
 
 
-def test_that_scalars_are_stored_as_a_single_scalars_blob(tmp_path):
+def test_that_scalars_are_stored_as_single_scalars_blob(tmp_path):
     with open_storage(tmp_path, mode="w") as storage:
         ensemble = _create_scalar_ensemble(storage)
 
@@ -839,7 +839,7 @@ def test_that_scalars_are_stored_as_a_single_scalars_blob(tmp_path):
         assert blob.file_size == len(ensemble.load_blob(blob.uri))
 
 
-def test_that_save_parameters_appends_to_the_scalars_blob(tmp_path):
+def test_that_save_parameters_appends_to_scalars_blob(tmp_path):
     with open_storage(tmp_path, mode="w") as storage:
         ensemble = _create_scalar_ensemble(storage)
 

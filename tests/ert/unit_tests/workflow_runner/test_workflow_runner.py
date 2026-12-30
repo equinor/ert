@@ -632,7 +632,7 @@ def test_that_job_runner_rejects_reading_result_before_job_has_run(method_name):
 @pytest.mark.slow
 @pytest.mark.usefixtures("use_tmpdir")
 @pytest.mark.filterwarnings("ignore:.*Deprecated keywords, SCRIPT and INTERNAL")
-def test_that_cancel_does_not_block_on_an_uncooperative_internal_job():
+def test_that_cancel_does_not_block_on_uncooperative_internal_job():
     WorkflowCommon.createUncancellableWaitJob()
 
     wait_job = workflow_job_from_file(
@@ -662,7 +662,7 @@ def test_that_cancel_does_not_block_on_an_uncooperative_internal_job():
 @pytest.mark.usefixtures("use_tmpdir")
 @pytest.mark.filterwarnings("ignore:.*Deprecated keywords, SCRIPT and INTERNAL")
 @pytest.mark.slow
-def test_that_a_cancel_call_racing_with_job_startup_still_cancels_the_job(
+def test_that_cancel_call_racing_with_job_startup_still_cancels_job(
     monkeypatch,
 ):
     """Regression test for a race between cancel() and a job publishing
@@ -704,7 +704,7 @@ def test_that_a_cancel_call_racing_with_job_startup_still_cancels_the_job(
 @pytest.mark.usefixtures("use_tmpdir")
 @pytest.mark.filterwarnings("ignore:.*Deprecated keywords, SCRIPT and INTERNAL")
 @pytest.mark.slow
-def test_that_cancel_does_not_block_while_the_next_job_is_being_constructed(
+def test_that_cancel_does_not_block_while_next_job_is_being_constructed(
     monkeypatch,
 ):
     """Regression test: WorkflowJobRunner.run() used to hold its lock while

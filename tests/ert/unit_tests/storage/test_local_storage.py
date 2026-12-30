@@ -64,7 +64,7 @@ def test_create_experiment(tmp_path):
             assert index["name"] == "test-experiment"
 
 
-def test_that_the_everest_config_is_saved_in_a_separate_file(tmp_path):
+def test_that_everest_config_is_saved_in_separate_file(tmp_path):
     config = {"environment": {"random_seed": 1234}}
     with open_storage(tmp_path, mode="w") as storage:
         experiment = storage.create_experiment(name="test-experiment")
@@ -334,7 +334,7 @@ def test_that_storage_initialization_error_releases_lock_and_preserves_index(
 
 
 @pytest.mark.parametrize("read_only", [True, False])
-def test_that_failed_storage_open_preserves_an_existing_writers_lock(
+def test_that_failed_storage_open_preserves_existing_writers_lock(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, read_only: bool
 ):
     monkeypatch.setattr(LocalStorage, "LOCK_TIMEOUT", 0)
@@ -526,7 +526,7 @@ def test_ensemble_no_parameters(storage):
     )
 
 
-def test_that_get_unique_experiment_name_increments_the_highest_numeric_suffix(
+def test_that_get_unique_experiment_name_increments_highest_numeric_suffix(
     storage,
 ):
     with patch(
@@ -1022,7 +1022,7 @@ def test_that_copy_ensemble_makes_read_only_source_directories_writable(tmp_path
             path.chmod(mode)
 
 
-def test_that_a_failed_copy_of_a_read_only_source_leaves_no_swap_entries(tmp_path):
+def test_that_failed_copy_of_read_only_source_leaves_no_swap_entries(tmp_path):
     _create_source_batch(tmp_path / "source")
     source_path = next((tmp_path / "source" / "ensembles").iterdir())
     source_directories = [
@@ -1071,7 +1071,7 @@ def test_that_a_failed_copy_of_a_read_only_source_leaves_no_swap_entries(tmp_pat
             path.chmod(mode)
 
 
-def test_that_copy_ensemble_refuses_to_reuse_an_existing_staging_directory(tmp_path):
+def test_that_copy_ensemble_refuses_to_reuse_existing_staging_directory(tmp_path):
     _create_source_batch(tmp_path / "source")
 
     with (
@@ -1219,7 +1219,7 @@ def _experiment_with_parameter(storage):
     )
 
 
-def test_that_an_ensemble_transaction_left_by_an_error_leaves_storage_unchanged(
+def test_that_ensemble_transaction_left_by_error_leaves_storage_unchanged(
     tmp_path,
 ):
     def sample_and_fail(experiment):
@@ -1243,7 +1243,7 @@ def test_that_an_ensemble_transaction_left_by_an_error_leaves_storage_unchanged(
         assert not list(storage.ensembles)
 
 
-def test_that_a_failing_ensemble_transaction_commit_leaves_storage_unchanged(
+def test_that_failing_ensemble_transaction_commit_leaves_storage_unchanged(
     tmp_path, monkeypatch
 ):
     def fail_to_open(*_):
@@ -1270,7 +1270,7 @@ def test_that_a_failing_ensemble_transaction_commit_leaves_storage_unchanged(
         assert not list(storage.ensembles)
 
 
-def test_that_a_discarded_ensemble_transaction_keeps_a_status_set_meanwhile(tmp_path):
+def test_that_discarded_ensemble_transaction_keeps_status_set_meanwhile(tmp_path):
     status = ExperimentStatus(
         message="Experiment started", state=ExperimentState.running
     )
@@ -1286,7 +1286,7 @@ def test_that_a_discarded_ensemble_transaction_keeps_a_status_set_meanwhile(tmp_
         assert storage.get_experiment_by_name("experiment").status == status
 
 
-def test_that_a_discarded_ensemble_transaction_keeps_keys_finalized_meanwhile(
+def test_that_discarded_ensemble_transaction_keeps_keys_finalized_meanwhile(
     tmp_path,
 ):
     with open_storage(tmp_path / "storage", mode="w") as storage:
@@ -1310,7 +1310,7 @@ def test_that_a_discarded_ensemble_transaction_keeps_keys_finalized_meanwhile(
         assert experiment.response_type_to_response_keys == {"summary": ["FOPR"]}
 
 
-def test_that_a_discarded_ensemble_transaction_finalizes_no_response_keys(tmp_path):
+def test_that_discarded_ensemble_transaction_finalizes_no_response_keys(tmp_path):
     def save_response_and_fail(experiment):
         with experiment.create_ensemble_transaction(
             ensemble_size=1, name="ensemble"
@@ -1329,7 +1329,7 @@ def test_that_a_discarded_ensemble_transaction_finalizes_no_response_keys(tmp_pa
         assert not experiment._has_finalized_response_keys("summary")
 
 
-def test_that_saving_a_response_keeps_the_declared_keys_in_the_experiment_index(
+def test_that_saving_response_keeps_declared_keys_in_experiment_index(
     tmp_path,
 ):
     with open_storage(tmp_path / "storage", mode="w") as storage:
@@ -1346,7 +1346,7 @@ def test_that_saving_a_response_keeps_the_declared_keys_in_the_experiment_index(
         ) == index
 
 
-def test_that_later_ensembles_keep_the_response_keys_finalized_by_the_first(tmp_path):
+def test_that_later_ensembles_keep_response_keys_finalized_by_first(tmp_path):
     with open_storage(tmp_path / "storage", mode="w") as storage:
         experiment = storage.create_experiment(
             experiment_config=_summary_experiment_config(), name="experiment"
@@ -1360,7 +1360,7 @@ def test_that_later_ensembles_keep_the_response_keys_finalized_by_the_first(tmp_
         assert experiment.response_type_to_response_keys == {"summary": ["FOPR"]}
 
 
-def test_that_deleting_the_last_ensemble_with_responses_unfinalizes_response_keys(
+def test_that_deleting_last_ensemble_with_responses_unfinalizes_response_keys(
     tmp_path,
 ):
     with open_storage(tmp_path / "storage", mode="w") as storage:
@@ -1378,7 +1378,7 @@ def test_that_deleting_the_last_ensemble_with_responses_unfinalizes_response_key
         assert experiment.response_configuration["summary"].keys == ["*"]
 
 
-def test_that_response_keys_of_the_oldest_ensemble_apply_when_ensembles_differ(
+def test_that_response_keys_of_oldest_ensemble_apply_when_ensembles_differ(
     tmp_path,
 ):
     with open_storage(tmp_path / "storage", mode="w") as storage:
@@ -1393,7 +1393,7 @@ def test_that_response_keys_of_the_oldest_ensemble_apply_when_ensembles_differ(
         assert experiment.response_configuration["summary"].keys == ["FOPR"]
 
 
-def test_that_a_failure_while_staging_a_new_ensemble_leaves_no_staged_files(
+def test_that_failure_while_staging_new_ensemble_leaves_no_staged_files(
     tmp_path, monkeypatch
 ):
     create = LocalEnsemble.create
@@ -1414,7 +1414,7 @@ def test_that_a_failure_while_staging_a_new_ensemble_leaves_no_staged_files(
     assert not any((tmp_path / "storage" / "swp").iterdir())
 
 
-def test_that_committing_an_ensemble_transaction_twice_raises(tmp_path):
+def test_that_committing_ensemble_transaction_twice_raises(tmp_path):
     with open_storage(tmp_path / "storage", mode="w") as storage:
         experiment = _experiment_with_parameter(storage)
         with experiment.create_ensemble_transaction(
@@ -1427,7 +1427,7 @@ def test_that_committing_an_ensemble_transaction_twice_raises(tmp_path):
         assert [e.id for e in storage.ensembles] == [ensemble.id]
 
 
-def test_that_an_ensemble_transaction_is_only_visible_after_commit(tmp_path):
+def test_that_ensemble_transaction_is_only_visible_after_commit(tmp_path):
     with open_storage(tmp_path / "storage", mode="w") as storage:
         experiment = _experiment_with_parameter(storage)
         with experiment.create_ensemble_transaction(
@@ -1454,7 +1454,7 @@ def test_that_an_ensemble_transaction_is_only_visible_after_commit(tmp_path):
         ].to_list() == [0.1, 0.2]
 
 
-def test_that_a_committed_ensemble_directory_gets_the_permissions_of_the_umask(
+def test_that_committed_ensemble_directory_gets_permissions_of_umask(
     tmp_path,
 ):
     old_umask = os.umask(0o002)
@@ -1468,7 +1468,7 @@ def test_that_a_committed_ensemble_directory_gets_the_permissions_of_the_umask(
         os.umask(old_umask)
 
 
-def test_that_delete_ensemble_removes_the_ensemble_from_storage(tmp_path):
+def test_that_delete_ensemble_removes_ensemble_from_storage(tmp_path):
     with open_storage(tmp_path / "storage", mode="w") as storage:
         experiment = storage.create_experiment(name="experiment")
         kept = experiment.create_ensemble(ensemble_size=1, name="kept")
@@ -1526,7 +1526,7 @@ def test_that_delete_ensemble_refuses_ensemble_of_another_experiment(tmp_path):
         assert [e.id for e in other.ensembles] == [ensemble.id]
 
 
-def test_that_delete_ensemble_refuses_an_id_from_another_storage(tmp_path):
+def test_that_delete_ensemble_refuses_id_from_another_storage(tmp_path):
     with open_storage(tmp_path / "source", mode="w") as source:
         experiment = source.create_experiment()
         ensemble_id = experiment.create_ensemble(ensemble_size=1, name="batch").id
@@ -1541,7 +1541,7 @@ def test_that_delete_ensemble_refuses_an_id_from_another_storage(tmp_path):
         assert ensemble.mount_point.is_dir()
 
 
-def test_that_delete_ensemble_refuses_ensemble_that_is_a_prior(tmp_path):
+def test_that_delete_ensemble_refuses_ensemble_that_is_prior(tmp_path):
     with open_storage(tmp_path / "storage", mode="w") as storage:
         experiment = storage.create_experiment(name="experiment")
         prior = experiment.create_ensemble(ensemble_size=1, name="prior")

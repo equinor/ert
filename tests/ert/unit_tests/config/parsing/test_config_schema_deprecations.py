@@ -24,12 +24,12 @@ def test_is_angle_bracketed_detects_words_surrounded_by_brackets():
 
 
 @pytest.mark.parametrize("kw", JUST_REMOVE_KEYWORDS)
-def test_that_a_warning_is_shown_for_keys_that_can_just_be_removed(kw):
+def test_that_warning_is_shown_for_keys_that_can_just_be_removed(kw):
     with pytest.warns(ConfigWarning, match=f"The keyword {kw} no longer"):
         ErtConfig.from_file_contents(f"NUM_REALIZATIONS 1\n{kw}\n")
 
 
-def test_that_a_deprecation_warning_is_shown_if_the_havana_fault_keyword_is_used():
+def test_that_deprecation_warning_is_shown_if_havana_fault_keyword_is_used():
     with pytest.warns(
         ConfigWarning, match="The behavior of HAVANA_FAULT can be reproduced using"
     ):
@@ -37,7 +37,7 @@ def test_that_a_deprecation_warning_is_shown_if_the_havana_fault_keyword_is_used
 
 
 @pytest.mark.parametrize("kw", REPLACE_WITH_GEN_KW)
-def test_that_a_link_to_the_docs_is_shown_for_keywords_that_can_be_replaced_by_gen_kw(
+def test_that_link_to_docs_is_shown_for_keywords_that_can_be_replaced_by_gen_kw(
     kw,
 ):
     with pytest.warns(
@@ -48,7 +48,7 @@ def test_that_a_link_to_the_docs_is_shown_for_keywords_that_can_be_replaced_by_g
 
 
 @pytest.mark.parametrize("kw", RSH_KEYWORDS)
-def test_that_a_deprecation_is_shown_for_keywords_related_to_rhs_queues(kw):
+def test_that_deprecation_is_shown_for_keywords_related_to_rhs_queues(kw):
     with pytest.warns(
         ConfigWarning, match="deprecated and removed support for RSH queues"
     ):
@@ -56,7 +56,7 @@ def test_that_a_deprecation_is_shown_for_keywords_related_to_rhs_queues(kw):
 
 
 @pytest.mark.parametrize("kw", USE_QUEUE_OPTION)
-def test_that_migration_info_is_shown_for_keywords_replaced_by_the_queue_option_keyword(
+def test_that_migration_info_is_shown_for_keywords_replaced_by_queue_option_keyword(
     kw,
 ):
     with pytest.warns(
@@ -65,7 +65,7 @@ def test_that_migration_info_is_shown_for_keywords_replaced_by_the_queue_option_
         ErtConfig.from_file_contents(f"NUM_REALIZATIONS 1\n{kw}\n")
 
 
-def test_that_a_deprecation_message_is_shown_when_the_refcase_list_keyword_is_used():
+def test_that_deprecation_message_is_shown_when_refcase_list_keyword_is_used():
     with pytest.warns(
         ConfigWarning,
         match="The corresponding plotting functionality was removed in 2015",
@@ -73,7 +73,7 @@ def test_that_a_deprecation_message_is_shown_when_the_refcase_list_keyword_is_us
         ErtConfig.from_file_contents("NUM_REALIZATIONS 1\nREFCASE_LIST case.DATA\n")
 
 
-def test_that_a_deprecation_message_is_shown_when_the_rftpath_keyword_is_used():
+def test_that_deprecation_message_is_shown_when_rftpath_keyword_is_used():
     with pytest.warns(
         ConfigWarning,
         match="The corresponding plotting functionality was removed in 2015",
@@ -81,21 +81,21 @@ def test_that_a_deprecation_message_is_shown_when_the_rftpath_keyword_is_used():
         ErtConfig.from_file_contents("NUM_REALIZATIONS 1\nRFTPATH rfts/\n")
 
 
-def test_that_a_deprecation_message_is_shown_when_the_end_date_keyword_is_used():
+def test_that_deprecation_message_is_shown_when_end_date_keyword_is_used():
     with pytest.warns(
         ConfigWarning, match="only display a warning in case of problems"
     ):
         ErtConfig.from_file_contents("NUM_REALIZATIONS 1\nEND_DATE 2023.01.01\n")
 
 
-def test_that_a_deprecation_message_is_shown_when_the_rerun_start_keyword_is_used():
+def test_that_deprecation_message_is_shown_when_rerun_start_keyword_is_used():
     with pytest.warns(
         ConfigWarning, match="used for the deprecated run mode ENKF_ASSIMILATION"
     ):
         ErtConfig.from_file_contents("NUM_REALIZATIONS 1\nRERUN_START 2023.01.01\n")
 
 
-def test_that_a_deprecation_message_is_shown_when_the_delete_runpath_keyword_is_used():
+def test_that_deprecation_message_is_shown_when_delete_runpath_keyword_is_used():
     with pytest.warns(ConfigWarning, match="It was removed in 2017"):
         ErtConfig.from_file_contents("NUM_REALIZATIONS 1\nDELETE_RUNPATH TRUE\n")
 
@@ -116,7 +116,7 @@ def test_that_no_deprecation_warning_is_shown_for_substitution_value_placeholder
     )
 
 
-def test_that_a_deprecation_message_is_shown_when_the_plot_settings_keyword_is_used():
+def test_that_deprecation_message_is_shown_when_plot_settings_keyword_is_used():
     with pytest.warns(
         ConfigWarning,
         match="The keyword PLOT_SETTINGS was removed in 2019 and has no effect",
@@ -124,7 +124,7 @@ def test_that_a_deprecation_message_is_shown_when_the_plot_settings_keyword_is_u
         ErtConfig.from_file_contents("NUM_REALIZATIONS 1\nPLOT_SETTINGS some args\n")
 
 
-def test_that_a_deprecation_message_is_shown_when_the_update_settings_keyword_is_used():
+def test_that_deprecation_message_is_shown_when_update_settings_keyword_is_used():
     with pytest.warns(
         ConfigWarning,
         match="The UPDATE_SETTINGS keyword has been removed and no longer",
@@ -163,7 +163,7 @@ def test_that_a_deprecation_message_is_shown_when_the_update_settings_keyword_is
         ),
     ],
 )
-def test_that_a_deprecation_message_is_shown_for_substitutions_without_brackets(
+def test_that_deprecation_message_is_shown_for_substitutions_without_brackets(
     definer, definition, expected
 ):
     contents = f"NUM_REALIZATIONS 1\n{definer} {definition}\n"
@@ -193,7 +193,7 @@ def test_when_creating_list_of_deprecation_warnings_pre_defines_are_taken_into_a
         ErtConfig.from_file(tmp_path / "config.ert")
 
 
-def test_that_a_deprecation_message_is_shown_for_the_schedule_prediction_file_keyword():
+def test_that_deprecation_message_is_shown_for_schedule_prediction_file_keyword():
     with pytest.warns(
         ConfigWarning,
         match="The 'SCHEDULE_PREDICTION_FILE' config keyword has been removed",
@@ -203,7 +203,7 @@ def test_that_a_deprecation_message_is_shown_for_the_schedule_prediction_file_ke
         )
 
 
-def test_that_a_deprecation_message_is_shown_for_use_of_the_job_prefix_queue_option():
+def test_that_deprecation_message_is_shown_for_use_of_job_prefix_queue_option():
     with pytest.warns(
         ConfigWarning,
         match="JOB_PREFIX as QUEUE_OPTION to the TORQUE system is deprecated",

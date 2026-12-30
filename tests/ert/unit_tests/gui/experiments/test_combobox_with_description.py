@@ -63,7 +63,7 @@ def test_that_keyboard_navigation_skips_group_headers(qtbot: QtBot):
     assert combo.currentText() == "First"
 
 
-def test_that_clicking_a_header_does_not_select_it(qtbot: QtBot):
+def test_that_clicking_header_does_not_select_it(qtbot: QtBot):
     combo = QComboBoxWithDescription()
     qtbot.addWidget(combo)
     combo.addDescriptionItem("First", "Description", "Evaluation")

@@ -126,7 +126,7 @@ def test_that_invalid_num_cpu_raises_validation_error(num_cpu_value, error_msg):
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_num_cpu_parse_failure_warning_reports_the_one_based_line_number():
+def test_that_num_cpu_parse_failure_warning_reports_one_based_line_number():
     data_file = "dfile"
     Path(data_file).write_text(
         dedent("""\

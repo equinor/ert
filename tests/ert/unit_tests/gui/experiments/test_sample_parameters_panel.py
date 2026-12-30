@@ -36,7 +36,7 @@ def select_sample_parameters(gui) -> tuple[ExperimentPanel, SampleParametersPane
 
 
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_pressing_start_with_sample_parameters_samples_into_a_new_ensemble(
+def test_that_pressing_start_with_sample_parameters_samples_into_new_ensemble(
     qtbot, poly_gui
 ):
     experiment_panel, panel = select_sample_parameters(poly_gui)
@@ -62,7 +62,7 @@ def test_that_pressing_start_with_sample_parameters_samples_into_a_new_ensemble(
 
 
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_sample_parameters_is_invalid_with_an_improper_ensemble_name(poly_gui):
+def test_that_sample_parameters_is_invalid_with_improper_ensemble_name(poly_gui):
     experiment_panel, panel = select_sample_parameters(poly_gui)
     panel._ensemble_name_field.setText("invalid name")
     assert not panel.isConfigurationValid()
@@ -70,7 +70,7 @@ def test_that_sample_parameters_is_invalid_with_an_improper_ensemble_name(poly_g
 
 
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_a_storage_write_error_in_sample_parameters_is_shown_to_the_user(
+def test_that_storage_write_error_in_sample_parameters_is_shown_to_user(
     qtbot, poly_gui
 ):
     experiment_panel, _ = select_sample_parameters(poly_gui)
@@ -104,7 +104,7 @@ def test_that_manage_experiments_panel_lists_sampled_experiments(qtbot, poly_gui
 
 
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_sample_parameters_can_be_retried_with_the_same_names_after_failing(
+def test_that_sample_parameters_can_be_retried_with_same_names_after_failing(
     qtbot,
 ):
     config = ErtConfig.from_file("poly.ert")

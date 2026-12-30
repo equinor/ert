@@ -149,7 +149,7 @@ line: 2, column: 18. controls -> 0 -> initial_guess
     assert validation_msg in err.getvalue()
 
 
-def test_that_minimal_everest_job_writes_an_objective(setup_minimal_everest_case):
+def test_that_minimal_everest_job_writes_objective(setup_minimal_everest_case):
     with setup_minimal_everest_case(forward_model_sleep_time=0):
         subprocess.run([sys.executable, "dummy_job.py"], check=True)
         assert Path("my_objective").read_text(encoding="utf-8") == "0.5"
@@ -161,7 +161,7 @@ def test_that_minimal_everest_job_writes_an_objective(setup_minimal_everest_case
 @pytest.mark.slow
 @pytest.mark.xdist_group(name="starts_everest")
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
-def test_that_keyboard_interrupt_stops_optimization_with_a_graceful_shutdown(
+def test_that_keyboard_interrupt_stops_optimization_with_graceful_shutdown(
     capsys, setup_minimal_everest_case
 ):
     with setup_minimal_everest_case(forward_model_sleep_time=15) as config_path:
@@ -208,7 +208,7 @@ def test_that_keyboard_interrupt_stops_optimization_with_a_graceful_shutdown(
 @pytest.mark.slow
 @pytest.mark.xdist_group(name="starts_everest")
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
-def test_that_everest_kill_stops_a_running_optimization_and_the_server(
+def test_that_everest_kill_stops_running_optimization_and_server(
     capsys, setup_minimal_everest_case
 ):
     with setup_minimal_everest_case(forward_model_sleep_time=15) as config_path:

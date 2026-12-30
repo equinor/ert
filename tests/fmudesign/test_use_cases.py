@@ -131,7 +131,7 @@ def test_that_constant_distribution_generates_identical_parameter_values(
     assert set(design.designvalues["SENSNAME"]) == {"montecarlo"}
 
 
-def test_that_dates_typed_in_excel_stay_dates_in_the_design_matrix(tmp_path):
+def test_that_dates_typed_in_excel_stay_dates_in_design_matrix(tmp_path):
     case_date = pd.Timestamp("2027-01-01")
     default_date = pd.Timestamp("2027-06-01")
     input_path = tmp_path / "designinput.xlsx"
@@ -249,7 +249,7 @@ def test_that_advanced_examples_preserve_correlations_and_dependencies(
 
 @pytest.mark.slow
 @pytest.mark.parametrize("designfile", EXAMPLE_FILES, ids=EXAMPLE_FILES)
-def test_that_each_example_initializes_and_generates_a_design_matrix(
+def test_that_each_example_initializes_and_generates_design_matrix(
     tmp_path, monkeypatch, designfile
 ):
     monkeypatch.chdir(tmp_path)

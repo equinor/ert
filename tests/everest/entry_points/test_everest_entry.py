@@ -384,7 +384,7 @@ def test_exception_raised_when_server_run_fails_monitor(
     "everest.bin.everest_script.ErtClient",
     **{"get_client.side_effect": [TimeoutError(), DEFAULT]},
 )
-def test_that_everest_run_reports_a_failed_end_event_if_storage_has_no_status(
+def test_that_everest_run_reports_failed_end_event_if_storage_has_no_status(
     everest_script_api_mock,
     start_server_mock,
     start_monitor_mock,
@@ -414,7 +414,7 @@ def test_that_everest_run_reports_a_failed_end_event_if_storage_has_no_status(
     "everest.bin.everest_script.ErtClient",
     **{"get_client.side_effect": [TimeoutError(), DEFAULT]},
 )
-def test_that_everest_run_with_gui_reports_a_failed_end_event(
+def test_that_everest_run_with_gui_reports_failed_end_event(
     everest_script_api_mock,
     start_server_mock,
     get_experiment_status_mock,
@@ -460,7 +460,7 @@ def test_that_everest_run_with_gui_reports_a_failed_end_event(
     "everest.bin.everest_script.ErtClient",
     **{"get_client.side_effect": [TimeoutError(), DEFAULT]},
 )
-def test_that_everest_run_reports_the_stored_status_instead_of_the_end_event(
+def test_that_everest_run_reports_stored_status_instead_of_end_event(
     everest_script_api_mock,
     start_server_mock,
     start_monitor_mock,
@@ -486,7 +486,7 @@ def test_that_everest_run_reports_the_stored_status_instead_of_the_end_event(
     "everest.bin.monitor_script.ErtClient",
     **{"get_client.return_value.experiment_ids.return_value": ["test-experiment-id"]},
 )
-def test_that_everest_monitor_reports_a_failed_end_event_if_storage_has_no_status(
+def test_that_everest_monitor_reports_failed_end_event_if_storage_has_no_status(
     monitor_script_api_mock,
     get_experiment_status_mock,
     start_monitor_mock,
@@ -604,7 +604,7 @@ def _write_everest_storage(output_dir: Path, simulation_dir: Path) -> None:
         experiment.create_ensemble(ensemble_size=1, name="batch_0")
 
 
-def test_that_everest_run_rejects_a_missing_continue_from_folder(capsys, use_tmpdir):
+def test_that_everest_run_rejects_missing_continue_from_folder(capsys, use_tmpdir):
     everest_config_with_defaults(
         environment={"output_folder": "new", "continue_from": "old"}
     ).write_to_file("config.yml")
@@ -616,7 +616,7 @@ def test_that_everest_run_rejects_a_missing_continue_from_folder(capsys, use_tmp
     assert not Path("new").exists()
 
 
-def test_that_everest_run_rejects_a_continue_from_folder_without_everest_results(
+def test_that_everest_run_rejects_continue_from_folder_without_everest_results(
     capsys, use_tmpdir
 ):
     Path("old").mkdir()
@@ -732,7 +732,7 @@ def _submitted_and_saved_random_seeds(client_mock, saved_config: Path) -> list[i
     "everest.bin.everest_script.ErtClient",
     **{"get_client.side_effect": [TimeoutError(), DEFAULT]},
 )
-def test_that_everest_run_submits_and_saves_the_generated_random_seed(
+def test_that_everest_run_submits_and_saves_generated_random_seed(
     everest_script_api_mock,
     get_server_context_from_conn_info_mock,
     start_server_mock,
@@ -757,7 +757,7 @@ def test_that_everest_run_submits_and_saves_the_generated_random_seed(
     "everest.bin.everest_script.ErtClient",
     **{"get_client.side_effect": [TimeoutError(), DEFAULT]},
 )
-def test_that_everest_run_submits_and_saves_the_recorded_random_seed(
+def test_that_everest_run_submits_and_saves_recorded_random_seed(
     everest_script_api_mock,
     get_server_context_from_conn_info_mock,
     start_server_mock,

@@ -97,7 +97,7 @@ def _create_rft_ensembles(
     return prior, posterior
 
 
-def test_that_smoother_update_logs_how_many_rft_observations_were_outside_the_grid(
+def test_that_smoother_update_logs_how_many_rft_observations_were_outside_grid(
     storage, caplog
 ):
     prior, posterior = _create_rft_ensembles(

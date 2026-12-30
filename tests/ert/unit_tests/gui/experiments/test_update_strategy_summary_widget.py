@@ -128,7 +128,7 @@ def test_that_strategy_selector_only_offers_supported_localization_types(
     assert offered == set(parameter_type.supported_localization_types)
 
 
-def test_that_choosing_a_strategy_in_the_summary_applies_it_to_the_parameters(
+def test_that_choosing_strategy_in_summary_applies_it_to_parameters(
     qtbot: QtBot,
 ):
     state = ParameterConfigurationStateModel([_parameter()])
@@ -182,7 +182,7 @@ def test_that_themed_strategy_popup_keeps_all_options_visible_after_selection(
         qapp.setStyleSheet(original_stylesheet)
 
 
-def test_that_strategy_cannot_be_chosen_in_the_summary_when_a_prior_is_selected(
+def test_that_strategy_cannot_be_chosen_in_summary_when_prior_is_selected(
     qtbot: QtBot,
 ):
     state = ParameterConfigurationStateModel([_parameter()])
@@ -195,7 +195,7 @@ def test_that_strategy_cannot_be_chosen_in_the_summary_when_a_prior_is_selected(
     assert widget.item(0, 0).toolTip()
 
 
-def test_that_strategy_selector_covers_the_cell_text_with_an_opaque_background(
+def test_that_strategy_selector_covers_cell_text_with_opaque_background(
     qtbot: QtBot,
 ):
     widget = UpdateStrategySummaryWidget(
@@ -212,7 +212,7 @@ def test_that_strategy_selector_covers_the_cell_text_with_an_opaque_background(
     assert pixel == QColor(eds_colors.INPUT_BACKGROUND)
 
 
-def test_that_strategy_selector_is_not_clipped_by_the_cell(qtbot: QtBot):
+def test_that_strategy_selector_is_not_clipped_by_cell(qtbot: QtBot):
     widget = UpdateStrategySummaryWidget(
         ParameterConfigurationStateModel([_parameter()])
     )

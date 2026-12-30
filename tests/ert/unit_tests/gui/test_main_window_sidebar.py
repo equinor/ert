@@ -18,7 +18,7 @@ def _opaque_colors(icon: QIcon, mode: QIcon.Mode) -> set[str]:
 
 
 @pytest.mark.usefixtures("qtbot")
-def test_that_disabled_sidebar_icon_in_dark_mode_uses_the_eds_disabled_color(
+def test_that_disabled_sidebar_icon_in_dark_mode_uses_eds_disabled_color(
     monkeypatch,
 ):
     monkeypatch.setattr(eds_theme, "is_dark_mode", lambda: True)

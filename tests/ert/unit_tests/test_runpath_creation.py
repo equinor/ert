@@ -73,7 +73,7 @@ def test_that_default_runpath_is_absolute_and_with_iens_and_iter_substituded(
         ),
     ],
 )
-def test_that_job_name_in_run_arg_is_the_jobname_from_the_config_with_iens_substituded(
+def test_that_job_name_in_run_arg_is_jobname_from_config_with_iens_substituded(
     prior_ensemble, config_dict
 ):
     ensemble_size = 10
@@ -204,7 +204,7 @@ async def make_runpath(run_args, storage):
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-async def test_that_when_gen_kw_is_in_the_config_then_parameters_txt_is_created(
+async def test_that_when_gen_kw_is_in_config_then_parameters_txt_is_created(
     make_runpath,
 ):
     Path("genkw").write_text("genkw0 UNIFORM 0 1", encoding="utf-8")
@@ -219,7 +219,7 @@ async def test_that_when_gen_kw_is_in_the_config_then_parameters_txt_is_created(
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-async def test_that_when_gen_kw_is_not_in_the_config_then_parameters_txt_is_not_created(
+async def test_that_when_gen_kw_is_not_in_config_then_parameters_txt_is_not_created(
     make_runpath,
 ):
     ert_config = ErtConfig.from_file_contents(config_contents.format(parameters=""))
@@ -308,7 +308,7 @@ async def test_that_run_template_replace_symlink_does_not_write_to_source(
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-async def test_that_substitutions_created_with_the_define_keyword_is_substituted_in_template(  # ruff: ignore[line-too-long]
+async def test_that_substitutions_created_with_define_keyword_is_substituted_in_template(  # ruff: ignore[line-too-long]
     make_runpath,
 ):
     Path("template.tmpl").write_text("I WANT TO REPLACE:<MY_VAR>", encoding="utf-8")
@@ -383,7 +383,7 @@ async def test_that_pre_defines_are_substituted_templates(
     ],
 )
 @pytest.mark.filterwarnings("ignore:Use DATA_FILE instead of RUN_TEMPLATE")
-async def test_that_using_eclbase_as_a_runtemplate_target_produces_data_file_in_runpath(
+async def test_that_using_eclbase_as_runtemplate_target_produces_data_file_in_runpath(
     ecl_base, expected_file, make_runpath
 ):
     Path("BASE_ECL_FILE.DATA").write_text(
@@ -420,7 +420,7 @@ async def test_that_using_eclbase_as_a_runtemplate_target_produces_data_file_in_
         ("<ITER>", "0"),
     ],
 )
-async def test_that_the_data_file_keyword_also_has_similar_behavior_to_run_template(
+async def test_that_data_file_keyword_also_has_similar_behavior_to_run_template(
     key, expected, make_runpath, monkeypatch
 ):
     """
@@ -481,7 +481,7 @@ async def test_that_error_is_raised_when_data_file_is_badly_encoded(make_runpath
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-async def test_that_a_substitution_can_be_used_as_run_templates_target_file(
+async def test_that_substitution_can_be_used_as_run_templates_target_file(
     make_runpath,
 ):
     Path("template.tmpl").write_text(

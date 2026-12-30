@@ -199,7 +199,7 @@ def test_that_external_ert_script_does_not_spawn_process_once_cancelled():
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_a_cancel_call_racing_with_process_creation_still_terminates_it(
+def test_that_cancel_call_racing_with_process_creation_still_terminates_it(
     monkeypatch,
 ):
     """Regression test for a race between cancel() and Popen() being

@@ -40,7 +40,7 @@ def test_that_objective_offsets_are_zero_for_every_objective(tmp_path):
     assert migrated[0]["offsets"] == [0.0, 0.0]
 
 
-def test_that_a_non_objective_response_is_left_alone(tmp_path):
+def test_that_non_objective_response_is_left_alone(tmp_path):
     constraints = {
         "type": "everest_constraints",
         "keys": ["c1"],

@@ -177,7 +177,7 @@ def test_that_migration_handles_experiments_without_response_configs(tmp_path):
     assert updated == index_data
 
 
-def test_that_migration_logs_the_stripped_keys(tmp_path, caplog):
+def test_that_migration_logs_stripped_keys(tmp_path, caplog):
     root = tmp_path / "project"
     root.mkdir()
 

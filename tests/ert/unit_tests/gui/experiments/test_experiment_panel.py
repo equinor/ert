@@ -4,7 +4,7 @@ from ert.gui.ertwidgets.chip import DataSource
 from ert.gui.experiments import ExperimentPanel
 
 
-def test_that_summary_shows_parameters_and_observations_of_the_selected_ensemble():
+def test_that_summary_shows_parameters_and_observations_of_selected_ensemble():
     stored_parameter = MagicMock()
     ensemble = MagicMock()
     ensemble.name = "iter-0"

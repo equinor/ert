@@ -120,7 +120,7 @@ def test_merging_ignores_identical_design_matrices(tmp_path, monkeypatch, caplog
     ) in caplog.text
 
 
-def test_that_a_repeated_design_matrix_that_is_not_listed_first_is_read_once(
+def test_that_repeated_design_matrix_that_is_not_listed_first_is_read_once(
     tmp_path, caplog
 ):
     caplog.set_level(logging.WARNING)
@@ -366,7 +366,7 @@ def test_std_cutoff_is_set_from_corresponding_key(value):
 
 
 @given(st.integers(min_value=1))
-def test_that_the_default_min_realizations_is_all_realizations(value):
+def test_that_default_min_realizations_is_all_realizations(value):
     assert (
         AnalysisConfig.from_dict(
             {ConfigKeys.NUM_REALIZATIONS: value}

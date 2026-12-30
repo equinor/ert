@@ -27,7 +27,7 @@ from tests.everest.utils import MIN_CONFIG, everest_config_with_defaults
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_default_test_config_directory_is_the_tests_tmp_path(tmp_path):
+def test_that_default_test_config_directory_is_tests_tmp_path(tmp_path):
     config = everest_config_with_defaults()
     assert Path(config.config_path).resolve() == tmp_path.resolve()
 
@@ -47,7 +47,7 @@ def _write_source_storage(output_dir: Path, random_seed: int) -> None:
 @pytest.mark.parametrize(
     ("environment", "expected"), [({}, 1234), ({"random_seed": 5678}, 5678)]
 )
-def test_that_continue_from_uses_the_recorded_random_seed_if_none_is_given(
+def test_that_continue_from_uses_recorded_random_seed_if_none_is_given(
     environment: dict[str, int], expected: int
 ):
     _write_source_storage(Path("source"), random_seed=1234)
@@ -60,13 +60,13 @@ def test_that_continue_from_uses_the_recorded_random_seed_if_none_is_given(
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_continue_from_without_recorded_results_generates_a_random_seed():
+def test_that_continue_from_without_recorded_results_generates_random_seed():
     config = everest_config_with_defaults(environment={"continue_from": "missing"})
 
     assert config.environment.random_seed > 0
 
 
-def test_that_the_config_dict_includes_the_random_seed_without_environment_input():
+def test_that_config_dict_includes_random_seed_without_environment_input():
     config = everest_config_with_defaults()
 
     assert config.to_dict()["environment"] == {
@@ -75,7 +75,7 @@ def test_that_the_config_dict_includes_the_random_seed_without_environment_input
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_validate_continuation_allows_the_listed_changes():
+def test_that_validate_continuation_allows_listed_changes():
     source_config = everest_config_with_defaults(
         environment={"random_seed": 1234}
     ).model_dump(mode="json")

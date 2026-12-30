@@ -89,7 +89,7 @@ def test_transform_positions_to_local_field_coordinates(
     assert_allclose(transf_y, expected_y)
 
 
-def test_that_calc_rho_for_2d_grid_layer_ignores_obs_outside_the_grid():
+def test_that_calc_rho_for_2d_grid_layer_ignores_obs_outside_grid():
     """Test that observations positioned outside the grid with small ranges
     result in zero RHO values for all grid cells
     """

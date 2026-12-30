@@ -90,7 +90,7 @@ def test_pressing_copy_button_in_error_dialog(qtbot: QtBot):
     assert QApplication.clipboard().text() == "world"
 
 
-def test_that_request_error_dialog_includes_the_underlying_error_message(
+def test_that_request_error_dialog_includes_underlying_error_message(
     monkeypatch: pytest.MonkeyPatch,
 ):
     open_error_dialog = MagicMock()
@@ -716,7 +716,7 @@ def test_that_default_plot_tab_is_unaffected_by_plot_map_ordering(
 
 
 @pytest.mark.slow
-def test_that_plot_tab_last_used_for_a_data_type_is_restored_when_returning_to_it(
+def test_that_plot_tab_last_used_for_data_type_is_restored_when_returning_to_it(
     qtbot: QtBot, mock_plot_api: MagicMock
 ):
     plot_window = _plot_window_with_response_and_gen_kw_keys(qtbot, mock_plot_api)
@@ -956,7 +956,7 @@ def test_that_clicking_title_emits_edit_request(qtbot: QtBot):
     received.assert_called_once_with()
 
 
-def test_that_axes_headings_are_not_editable_when_the_figure_has_a_suptitle(
+def test_that_axes_headings_are_not_editable_when_figure_has_suptitle(
     qtbot: QtBot,
 ):
     def _plot_with_figure_suptitle(figure: Figure, *_args, **_kwargs) -> None:
@@ -1273,7 +1273,7 @@ def test_that_clearing_custom_title_restores_key_title_when_rendering(
 
 
 @pytest.mark.slow
-def test_that_breakthrough_response_title_keeps_the_breakthrough_prefix(
+def test_that_breakthrough_response_title_keeps_breakthrough_prefix(
     qtbot: QtBot,
     mock_plot_api: MagicMock,
 ):
@@ -1564,7 +1564,7 @@ def _select_additional_ensemble(plot_window: PlotWindow, row: int) -> None:
 
 @pytest.mark.parametrize("tab_name", [MAPS])
 @pytest.mark.slow
-def test_that_switching_to_a_map_tab_narrows_ensemble_selection_to_one(
+def test_that_switching_to_map_tab_narrows_ensemble_selection_to_one(
     qtbot: QtBot, tab_name: str, mock_plot_api: MagicMock
 ):
     plot_window = _plot_window_with_observed_seismic_and_gen_data_keys(
@@ -1603,7 +1603,7 @@ def test_that_switching_away_from_maps_tab_restores_default_ensemble_limit(
 
 
 @pytest.mark.slow
-def test_that_selecting_a_key_without_a_maps_tab_restores_default_ensemble_limit(
+def test_that_selecting_key_without_maps_tab_restores_default_ensemble_limit(
     qtbot: QtBot, mock_plot_api: MagicMock
 ):
     plot_window = _plot_window_with_observed_seismic_and_gen_data_keys(
@@ -1624,7 +1624,7 @@ def test_that_selecting_a_key_without_a_maps_tab_restores_default_ensemble_limit
 
 
 @pytest.mark.slow
-def test_that_selecting_a_key_restoring_the_maps_tab_narrows_selection_to_one(
+def test_that_selecting_key_restoring_maps_tab_narrows_selection_to_one(
     qtbot: QtBot, mock_plot_api: MagicMock
 ):
     plot_window = _plot_window_with_observed_seismic_and_gen_data_keys(
@@ -1810,7 +1810,7 @@ def test_that_cross_plot_tab_is_enabled_only_for_observed_seismic_keys(
     )
 
 
-def test_that_responses_are_only_requested_for_ensembles_that_define_the_selected_key(
+def test_that_responses_are_only_requested_for_ensembles_that_define_selected_key(
     qtbot: QtBot, mock_plot_api: MagicMock
 ):
     ensembles = [

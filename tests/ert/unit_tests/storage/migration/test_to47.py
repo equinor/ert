@@ -36,7 +36,7 @@ def test_that_migrating_to47_ignores_storage_without_ensembles(tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
-def test_that_migrating_to47_keeps_the_storage_file_permissions(tmp_path):
+def test_that_migrating_to47_keeps_storage_file_permissions(tmp_path):
     summary_file = (
         tmp_path / "ensembles" / "ens-1" / "realization-0" / "summary.parquet"
     )

@@ -506,7 +506,7 @@ _not_yet_serializable_args = {
     initial_ensemble_runmodels(),
     st.data(),
 )
-def test_that_deserializing_ensemble_experiment_is_the_inverse_of_serializing(
+def test_that_deserializing_ensemble_experiment_is_inverse_of_serializing(
     tmp_path_factory: pytest.TempPathFactory,
     ensemble_experiment_args: dict[str, Any],
     data,
@@ -551,7 +551,7 @@ def test_that_deserializing_ensemble_experiment_is_the_inverse_of_serializing(
     st.data(),
 )
 @pytest.mark.slow
-def test_that_deserializing_ensemble_information_filter_is_the_inverse_of_serializing(
+def test_that_deserializing_ensemble_information_filter_is_inverse_of_serializing(
     tmp_path_factory: pytest.TempPathFactory,
     initial_ensemble_args: dict[str, Any],
     update_runmodel_args: dict[str, Any],
@@ -596,7 +596,7 @@ def test_that_deserializing_ensemble_information_filter_is_the_inverse_of_serial
     st.data(),
 )
 @pytest.mark.slow
-def test_that_deserializing_esmda_is_the_inverse_of_serializing(
+def test_that_deserializing_esmda_is_inverse_of_serializing(
     tmp_path_factory: pytest.TempPathFactory,
     initial_ensemble_args: dict[str, Any],
     update_runmodel_args: dict[str, Any],

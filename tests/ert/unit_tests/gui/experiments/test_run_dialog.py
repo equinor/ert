@@ -226,7 +226,7 @@ def run_dialog(
 @pytest.mark.usefixtures("use_tmpdir")
 @pytest.mark.timeout(10)
 @pytest.mark.slow
-def test_that_terminating_experiment_shows_a_confirmation_dialog(
+def test_that_terminating_experiment_shows_confirmation_dialog(
     qtbot: QtBot, monkeypatch, start_run_dialog
 ):
     config_file = "minimal_config.ert"
@@ -720,7 +720,7 @@ def test_run_dialog_fm_label_show_correct_info(
 
 @pytest.mark.slow
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_exception_in_run_model_is_displayed_in_a_suggestor_window_after_simulation_fails(  # ruff: ignore[line-too-long] E501
+def test_that_exception_in_run_model_is_displayed_in_suggestor_window_after_simulation_fails(  # ruff: ignore[line-too-long] E501
     qtbot: QtBot, use_tmpdir, start_run_dialog
 ):
     config_file = "minimal_config.ert"
@@ -1181,7 +1181,7 @@ def test_that_run_dialog_clears_warnings_when_rerun(
         ),
     ],
 )
-def test_that_experiment_with_a_scheduler_warning_event_shows_a_warning_dialog(
+def test_that_experiment_with_scheduler_warning_event_shows_warning_dialog(
     events, event_queue, qtbot: QtBot, run_dialog: RunDialog
 ):
     ensemble_evaluation_warning_box = wait_for_child(run_dialog, qtbot, QMessageBox)
@@ -1396,7 +1396,7 @@ def _stop_event_monitoring(qtbot: QtBot, dialog: RunDialog, queue: SimpleQueue) 
 
 
 @pytest.mark.timeout(10)
-def test_that_lost_connection_ends_the_experiment_without_querying_the_server(
+def test_that_lost_connection_ends_experiment_without_querying_server(
     qtbot: QtBot,
 ):
     queue: SimpleQueue = SimpleQueue()

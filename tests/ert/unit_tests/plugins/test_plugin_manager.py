@@ -227,7 +227,7 @@ def test_add_logging_handle(tmpdir):
         )
 
 
-def test_that_add_logging_handle_returns_the_handles(tmpdir):
+def test_that_add_logging_handle_returns_handles(tmpdir):
     with tmpdir.as_cwd():
         pm = ErtPluginManager(plugins=[dummy_plugins])
         handles = pm.add_logging_handle_to_root(logging.getLogger())
@@ -393,7 +393,7 @@ def test_that_notify_status_event_passes_event_and_experiment_run_id_to_plugin(
     assert received_events == [("e_id", event)]
 
 
-def test_that_plugin_modifying_status_event_does_not_modify_the_original_event():
+def test_that_plugin_modifying_status_event_does_not_modify_original_event():
     class ModifyingPlugin:
         @plugin(name="event_listener")
         def on_status_event(experiment_run_id, event):
@@ -438,7 +438,7 @@ def test_that_ecosystem_plugins_are_installed_by_name_in_runtime_plugins(
     )
 
 
-def test_that_installing_more_than_one_ecosystem_plugin_is_an_error():
+def test_that_installing_more_than_one_ecosystem_plugin_is_error():
     class OtherEcosystem(EcosystemPlugin):
         name: str = "OTHER_ECOSYSTEM"
 
@@ -485,6 +485,6 @@ def test_that_site_plugins_hold_auth_provider_class_without_instantiating_it():
     assert get_site_plugins(pm).auth_provider is MyAuthProvider
 
 
-def test_that_dummy_plugins_expose_the_dummy_auth_provider():
+def test_that_dummy_plugins_expose_dummy_auth_provider():
     pm = ErtPluginManager(plugins=[dummy_plugins])
     assert pm.get_auth_provider() is DummyAuthProvider

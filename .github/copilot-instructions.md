@@ -133,7 +133,7 @@ Good examples:
 - `test_that_new_line_can_be_escaped`
 - `test_that_unknown_queue_option_gives_error_message`
 - `test_when_forward_model_contains_multiple_steps_just_one_checksum_status_is_given`
-- `test_that_config_path_substitution_is_the_name_of_the_configs_directory`
+- `test_that_config_path_substitution_is_name_of_configs_directory`
 
 Poor examples (too vague, not behavior-focused, etc.):
 - `test_color_always`

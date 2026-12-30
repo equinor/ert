@@ -82,7 +82,7 @@ def test_that_unset_correlation_threshold_shows_default_for_ensemble_size(
     assert settings.localization_correlation_threshold is None
 
 
-def test_that_set_correlation_threshold_is_shown_instead_of_the_default(
+def test_that_set_correlation_threshold_is_shown_instead_of_default(
     qtbot: QtBot, es_settings: ESSettings
 ):
     widget = _create_analysis_module_edit(qtbot, es_settings, ensemble_size=100)
@@ -113,7 +113,7 @@ def test_that_empty_manual_threshold_is_invalid_until_auto_is_selected(
     assert not spinner.isVisibleTo(widget.variables_panel)
 
 
-def test_that_typing_a_manual_correlation_threshold_updates_settings(qtbot: QtBot):
+def test_that_typing_manual_correlation_threshold_updates_settings(qtbot: QtBot):
     settings = ESSettings()
     widget = _create_analysis_module_edit(qtbot, settings, ensemble_size=100)
     spinner = widget.variables_panel.threshold_spinner
@@ -125,7 +125,7 @@ def test_that_typing_a_manual_correlation_threshold_updates_settings(qtbot: QtBo
     assert settings.localization_correlation_threshold == pytest.approx(0.25)
 
 
-def test_that_a_negative_correlation_threshold_cannot_be_typed(qtbot: QtBot):
+def test_that_negative_correlation_threshold_cannot_be_typed(qtbot: QtBot):
     settings = ESSettings()
     widget = _create_analysis_module_edit(qtbot, settings, ensemble_size=100)
     spinner = widget.variables_panel.threshold_spinner
@@ -157,7 +157,7 @@ def test_that_stepping_below_zero_manual_threshold_does_not_enable_auto(
 
 
 @pytest.mark.parametrize("ensemble_size", [9, 100, 10_000])
-def test_that_first_manual_threshold_uses_the_current_auto_calculation(
+def test_that_first_manual_threshold_uses_current_auto_calculation(
     qtbot: QtBot, ensemble_size: int
 ):
     settings = ESSettings()
@@ -218,7 +218,7 @@ def test_that_refresh_updates_auto_controls_without_emitting_threshold_changes(
 
 
 @pytest.mark.parametrize("auto", [True, False])
-def test_that_info_button_shows_the_current_default_tooltip_in_both_modes(
+def test_that_info_button_shows_current_default_tooltip_in_both_modes(
     qtbot: QtBot, auto: bool
 ):
     widget = _create_analysis_module_edit(qtbot, ESSettings(), ensemble_size=100)
@@ -263,7 +263,7 @@ def test_that_showing_widget_picks_up_changes_made_to_es_settings(
 
 
 @pytest.mark.parametrize("typed", ["", "0.0005", "0."])
-def test_that_truncation_text_outside_the_range_is_invalid_and_not_stored(
+def test_that_truncation_text_outside_range_is_invalid_and_not_stored(
     qtbot: QtBot, es_settings: ESSettings, typed: str
 ):
     widget = _create_analysis_module_edit(qtbot, es_settings)
@@ -284,7 +284,7 @@ def test_that_truncation_text_outside_the_range_is_invalid_and_not_stored(
     )
 
 
-def test_that_completing_the_truncation_text_makes_it_valid_and_stored(
+def test_that_completing_truncation_text_makes_it_valid_and_stored(
     qtbot: QtBot, es_settings: ESSettings
 ):
     widget = _create_analysis_module_edit(qtbot, es_settings)
@@ -301,7 +301,7 @@ def test_that_completing_the_truncation_text_makes_it_valid_and_stored(
     assert es_settings.enkf_truncation == pytest.approx(0.5)
 
 
-def test_that_leaving_invalid_truncation_text_restores_the_stored_value(
+def test_that_leaving_invalid_truncation_text_restores_stored_value(
     qtbot: QtBot, es_settings: ESSettings
 ):
     widget = _create_analysis_module_edit(qtbot, es_settings)
@@ -315,7 +315,7 @@ def test_that_leaving_invalid_truncation_text_restores_the_stored_value(
     assert widget.isValid()
 
 
-def test_that_refresh_replaces_invalid_truncation_text_with_the_stored_value(
+def test_that_refresh_replaces_invalid_truncation_text_with_stored_value(
     qtbot: QtBot, es_settings: ESSettings
 ):
     widget = _create_analysis_module_edit(qtbot, es_settings)

@@ -96,7 +96,7 @@ def config_kwargs():
         (None, pytest.raises(ValidationError, match="valid integer")),
     ],
 )
-def test_that_random_seed_must_be_a_non_negative_integer(
+def test_that_random_seed_must_be_non_negative_integer(
     config_kwargs, config_type, random_seed, expectation
 ):
     kwargs = config_kwargs(config_type)
@@ -199,7 +199,7 @@ def test_that_non_update_configs_allow_no_parameters(config_kwargs, config_type)
 
 
 @pytest.mark.parametrize("prior_ensemble_id", [None, ""])
-def test_that_non_restart_configs_require_an_experiment_name(
+def test_that_non_restart_configs_require_experiment_name(
     config_kwargs, prior_ensemble_id
 ):
     kwargs = config_kwargs(MultipleDataAssimilationConfig)
@@ -210,7 +210,7 @@ def test_that_non_restart_configs_require_an_experiment_name(
         MultipleDataAssimilationConfig(**kwargs)
 
 
-def test_that_restart_configs_allow_an_empty_experiment_name(config_kwargs):
+def test_that_restart_configs_allow_empty_experiment_name(config_kwargs):
     kwargs = config_kwargs(MultipleDataAssimilationConfig)
     kwargs.update(
         prior_ensemble_id=EXISTING_ENSEMBLE_ID,

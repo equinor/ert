@@ -175,7 +175,7 @@ def test_that_missing_values_in_bulk_summary_config_raises_config_error():
 
 @pytest.mark.usefixtures("use_tmpdir")
 @pytest.mark.filterwarnings("ignore:Config contains a SUMMARY key but no forward")
-def test_that_multiple_bulk_summary_configs_can_be_in_the_same_config():
+def test_that_multiple_bulk_summary_configs_can_be_in_same_config():
     multiple_summary_config = 2 * (
         """
     SUMMARY {

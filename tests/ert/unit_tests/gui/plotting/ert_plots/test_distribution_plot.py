@@ -236,7 +236,7 @@ def test_that_all_plots_uses_log_x_scale_when_log_scale_enabled(
     assert all(axes.get_xscale() == "log" for axes in figure.axes)
 
 
-def test_that_the_plot_skips_categorical_data_without_raising_error(
+def test_that_plot_skips_categorical_data_without_raising_error(
     single_ensemble: EnsembleObject,
 ):
 

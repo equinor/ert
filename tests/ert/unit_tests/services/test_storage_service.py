@@ -164,7 +164,7 @@ def test_that_init_service_raises_and_keeps_connection_file_while_server_lock_is
     ],
 )
 @patch("ert.services.ert_server_controller._Proc")
-def test_that_server_lock_error_names_the_lock_file_and_its_creator(
+def test_that_server_lock_error_names_lock_file_and_its_creator(
     server_process_mock, use_tmpdir, error_type, missing_username
 ):
     lock_file = Path("ert_server.lock").absolute()
@@ -264,7 +264,7 @@ def test_that_server_lock_can_be_reacquired_after_server_shutdown(
 
 
 @patch("ert.services.ert_server_controller._Proc")
-def test_that_server_lock_file_is_deleted_before_the_server_lock_is_released(
+def test_that_server_lock_file_is_deleted_before_server_lock_is_released(
     server_process_mock, use_tmpdir
 ):
     lock_file = Path("ert_server.lock").absolute()
@@ -289,7 +289,7 @@ def test_that_server_lock_file_is_deleted_before_the_server_lock_is_released(
 
 
 @patch("ert.services.ert_server_controller._Proc", side_effect=RuntimeError("boom"))
-def test_that_server_lock_file_is_deleted_when_the_server_fails_to_start(
+def test_that_server_lock_file_is_deleted_when_server_fails_to_start(
     server_process_mock, use_tmpdir
 ):
     with pytest.raises(RuntimeError, match="boom"):
@@ -374,7 +374,7 @@ def test_that_server_hosts_and_localhost_ip_exists_as_san_in_certificate(
     assert ("IP Address", LOCALHOST_IP) in x509["subjectAltName"]
 
 
-def test_that_an_exception_is_raised_if_storage_server_file_has_no_permissions(
+def test_that_exception_is_raised_if_storage_server_file_has_no_permissions(
     use_tmpdir,
 ):
     file_path = Path("ert_server.lock")

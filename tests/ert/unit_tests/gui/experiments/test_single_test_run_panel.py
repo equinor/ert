@@ -6,7 +6,7 @@ from ert.gui.experiments.single_test_run_panel import SingleTestRunPanel
 from ert.mode_definitions import TEST_RUN_MODE
 
 
-def test_that_experiment_arguments_use_the_test_run_mode_and_fixed_names(
+def test_that_experiment_arguments_use_test_run_mode_and_fixed_names(
     qtbot: QtBot,
 ):
     panel = SingleTestRunPanel(AnalysisConfig(), [], "runpath", ErtNotifier())

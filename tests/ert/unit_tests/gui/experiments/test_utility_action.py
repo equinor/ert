@@ -48,7 +48,7 @@ def answer_cancel_confirmation(
     qtbot.mouseClick(confirm_box.button(answer), Qt.MouseButton.LeftButton)
 
 
-def test_that_the_start_button_is_disabled_and_ert_changed_waits_for_the_action(
+def test_that_start_button_is_disabled_and_ert_changed_waits_for_action(
     qtbot, experiment_panel
 ):
     release = threading.Event()
@@ -79,9 +79,7 @@ def test_that_the_start_button_is_disabled_and_ert_changed_waits_for_the_action(
     assert experiment_panel.run_button.isEnabled()
 
 
-def test_that_an_exception_in_a_utility_action_is_shown_as_an_error(
-    qtbot, experiment_panel
-):
+def test_that_exception_in_utility_action_is_shown_as_error(qtbot, experiment_panel):
     def run() -> UtilityActionResult:
         raise ValueError("boom")
 
@@ -94,7 +92,7 @@ def test_that_an_exception_in_a_utility_action_is_shown_as_an_error(
     assert experiment_panel.run_button.isEnabled()
 
 
-def test_that_a_confirmed_cancel_stops_the_action_without_a_result_message(
+def test_that_confirmed_cancel_stops_action_without_result_message(
     qtbot, experiment_panel
 ):
     cancelled = threading.Event()
@@ -122,7 +120,7 @@ def test_that_a_confirmed_cancel_stops_the_action_without_a_result_message(
     assert experiment_panel.findChild(Suggestor) is None
 
 
-def test_that_the_utility_action_dialog_ignores_escape_and_a_declined_cancel(qtbot):
+def test_that_utility_action_dialog_ignores_escape_and_declined_cancel(qtbot):
     cancel = Mock()
     dialog = UtilityActionDialog("Title", "Working", cancel)
     qtbot.addWidget(dialog)
@@ -136,7 +134,7 @@ def test_that_the_utility_action_dialog_ignores_escape_and_a_declined_cancel(qtb
     cancel.assert_not_called()
 
 
-def test_that_finishing_during_a_cancel_confirmation_deletes_both_dialogs(
+def test_that_finishing_during_cancel_confirmation_deletes_both_dialogs(
     qtbot, experiment_panel
 ):
     release = threading.Event()

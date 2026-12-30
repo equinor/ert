@@ -283,7 +283,7 @@ def test_that_math_func_violating_output_constraints_has_no_result(
 
 @pytest.mark.slow
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
-def test_that_math_func_violating_output_constraints_has_a_result(
+def test_that_math_func_violating_output_constraints_has_result(
     copy_math_func_test_data_to_tmp,
 ):
     config = EverestConfig.load_file("config_advanced.yml")
@@ -333,7 +333,7 @@ def test_that_math_func_violating_input_constraints_has_no_result(
 
 @pytest.mark.slow
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
-def test_that_math_func_violating_input_constraints_has_a_result(
+def test_that_math_func_violating_input_constraints_has_result(
     copy_math_func_test_data_to_tmp,
 ):
     config = EverestConfig.load_file("config_advanced.yml")

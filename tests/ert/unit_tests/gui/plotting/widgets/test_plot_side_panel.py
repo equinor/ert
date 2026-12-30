@@ -60,7 +60,7 @@ def test_that_expanding_restores_minimum_width_and_unbounded_maximum(main_window
     assert side_panel.maximumWidth() == QWIDGETSIZE_MAX
 
 
-def test_that_expanding_restores_the_width_the_side_panel_had_before_collapsing(
+def test_that_expanding_restores_width_side_panel_had_before_collapsing(
     qtbot: QtBot, main_window: QMainWindow
 ):
     main_window.setCentralWidget(QLabel("plot area"))
@@ -92,7 +92,7 @@ def test_that_side_panel_object_name_and_icons_are_side_specific(
     assert not side_panel._collapse_icon.isNull()
 
 
-def test_that_toggle_button_is_placed_towards_the_plot_area(main_window):
+def test_that_toggle_button_is_placed_towards_plot_area(main_window):
     left = make_side_panel(main_window, on_right=False)
     right = make_side_panel(main_window, on_right=True)
 
@@ -103,7 +103,7 @@ def test_that_toggle_button_is_placed_towards_the_plot_area(main_window):
     assert right_layout.itemAt(0).widget() is right._toggle_button
 
 
-def test_that_tooltip_describes_the_action_the_button_will_perform(main_window):
+def test_that_tooltip_describes_action_button_will_perform(main_window):
     side_panel = make_side_panel(main_window)
 
     assert side_panel._toggle_button.toolTip() == "Collapse Plot controls panel"

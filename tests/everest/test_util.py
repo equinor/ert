@@ -95,7 +95,7 @@ def test_that_removes_show_scaling_warning_key_or_deletes_empty_file(
         assert json.loads(Path(".ert").read_text(encoding="utf-8")) == expected
 
 
-def test_that_log_enabled_flags_logs_the_command_and_one_line_per_true_flag(caplog):
+def test_that_log_enabled_flags_logs_command_and_one_line_per_true_flag(caplog):
     options = Namespace(
         config="config.yml", batch=3, show_all_jobs=True, debug=True, verbose=False
     )

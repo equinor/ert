@@ -35,7 +35,7 @@ def test_that_all_distribution_options_are_enabled_by_default(qtbot):
         (NAME_AND_TOOLTIP[2][0], "rug_checkbox_state", 2),
     ],
 )
-def test_that_unchecking_a_distribution_option_updates_state_and_notifies_and_logs(
+def test_that_unchecking_distribution_option_updates_state_and_notifies_and_logs(
     qtbot, caplog, checkbox_name, state_attr, index
 ):
     caplog.set_level(
@@ -59,7 +59,7 @@ def test_that_unchecking_a_distribution_option_updates_state_and_notifies_and_lo
     )
 
 
-def test_that_a_distribution_toggle_is_logged_only_once_per_session(qtbot, caplog):
+def test_that_distribution_toggle_is_logged_only_once_per_session(qtbot, caplog):
     caplog.set_level(
         logging.INFO,
         logger="ert.gui.plotting.widgets.plot_controls.distribution_options",

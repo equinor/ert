@@ -117,7 +117,7 @@ def test_plot_style_copy_style():
     assert style.is_enabled() == another_copy_style.is_enabled()
 
 
-def test_that_an_enabled_statistic_gets_its_configured_line_style():
+def test_that_enabled_statistic_gets_its_configured_line_style():
     plot_config = PlotConfig()
 
     plot_config.set_statistics_options({"mean", "p10-p90"}, fill_bands=False)
@@ -126,7 +126,7 @@ def test_that_an_enabled_statistic_gets_its_configured_line_style():
     assert plot_config.get_statistics_style("p10-p90").line_style == "--"
 
 
-def test_that_a_deselected_statistic_has_neither_line_style_nor_marker():
+def test_that_deselected_statistic_has_neither_line_style_nor_marker():
     plot_config = PlotConfig()
 
     plot_config.set_statistics_options(set(), fill_bands=False)

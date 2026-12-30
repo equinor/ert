@@ -69,7 +69,7 @@ def _gen_kw_config_text(tmp_path, kw_name: str = "COEFFS") -> str:
         pytest.param(ES_MDA_MODE),
     ],
 )
-def test_that_the_model_warns_when_active_realizations_less_min_realizations(
+def test_that_model_warns_when_active_realizations_less_min_realizations(
     mode,
     tmp_path,
     use_tmpdir,
@@ -203,7 +203,7 @@ def test_setup_ensemble_experiment(tmp_path):
         pytest.param("REALIZATION_MEMORY 1G\n", False, id="user_keyword"),
     ],
 )
-def test_that_run_model_keeps_whether_realization_memory_is_the_site_default(
+def test_that_run_model_keeps_whether_realization_memory_is_site_default(
     tmp_path, user_config, expected_is_site_default
 ):
     site_plugins = ErtRuntimePlugins(
@@ -232,7 +232,7 @@ def test_that_run_model_keeps_whether_realization_memory_is_the_site_default(
 
 
 @pytest.mark.filterwarnings("ignore:MIN_REALIZATIONS")
-def test_that_setup_multiple_data_assimilation_uses_the_arguments_from_the_cli(
+def test_that_setup_multiple_data_assimilation_uses_arguments_from_cli(
     tmp_path,
 ):
     model = model_factory._setup_multiple_data_assimilation(

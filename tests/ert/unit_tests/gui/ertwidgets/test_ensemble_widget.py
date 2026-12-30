@@ -163,7 +163,7 @@ def test_that_breakthrough_experiment_does_not_crash(
 
 @pytest.mark.filterwarnings("ignore:.*contains an RFT key but no forward model step")
 @pytest.mark.slow
-def test_that_rft_experiment_without_a_zone_does_not_crash(qtbot, storage):
+def test_that_rft_experiment_without_zone_does_not_crash(qtbot, storage):
     date = datetime(year=2000, month=1, day=1).date()  # ruff: ignore[call-datetime-without-tzinfo]
     config = ErtConfig.from_dict(
         {
@@ -668,7 +668,7 @@ def test_that_both_observations_with_same_data_are_displayed(qtbot, storage):
 
 
 @pytest.mark.filterwarnings("ignore:.*contains a SUMMARY key but no forward model step")
-def test_that_selecting_an_ensemble_of_another_experiment_shows_its_observations(
+def test_that_selecting_ensemble_of_another_experiment_shows_its_observations(
     qtbot, storage
 ):
     def ensemble_observing(summary_key):
@@ -699,7 +699,7 @@ def test_that_selecting_an_ensemble_of_another_experiment_shows_its_observations
 
 @pytest.mark.filterwarnings("ignore:.*contains a SUMMARY key but no forward model step")
 @pytest.mark.slow
-def test_that_observations_in_the_tree_are_constrained_by_response_key(qtbot, storage):
+def test_that_observations_in_tree_are_constrained_by_response_key(qtbot, storage):
     name = "obs"
     key1 = "key1"
     key2 = "key2"

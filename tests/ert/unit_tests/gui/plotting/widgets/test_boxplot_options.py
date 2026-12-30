@@ -10,7 +10,7 @@ from ert.gui.plotting.widgets.plot_controls.boxplot_options import (
 )
 
 
-def test_that_boxplot_checkbox_states_are_written_to_the_plot_context(qtbot):
+def test_that_boxplot_checkbox_states_are_written_to_plot_context(qtbot):
     options = BoxplotOptions(Mock())
     qtbot.addWidget(options.get_widget())
     options.scatter_checkbox_state = True
@@ -52,7 +52,7 @@ def test_that_setting_boxplot_option_state_updates_underlying_checkbox(qtbot):
     assert options.box_checkbox_state is False
 
 
-def test_that_toggling_a_boxplot_checkbox_invokes_the_connection_point(qtbot):
+def test_that_toggling_boxplot_checkbox_invokes_connection_point(qtbot):
     connection_point = Mock()
     options = BoxplotOptions(connection_point)
     qtbot.addWidget(options.get_widget())
@@ -71,7 +71,7 @@ def test_that_toggling_a_boxplot_checkbox_invokes_the_connection_point(qtbot):
         ("_toggle_box", "Boxplot"),
     ],
 )
-def test_that_toggling_a_boxplot_option_logs_sidebar_usage_once(
+def test_that_toggling_boxplot_option_logs_sidebar_usage_once(
     qtbot, caplog, checkbox_attribute, option_name
 ):
     options = BoxplotOptions(Mock())

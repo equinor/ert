@@ -273,7 +273,7 @@ def test_that_only_float_arrays_are_read(mock_resfo_file, egrid):
     assert data["response_key"].to_list() == ["WELL:2000-01-01:PRESSURE"] * 2
 
 
-def test_that_a_well_can_match_no_properties(mock_resfo_file, egrid):
+def test_that_well_can_match_no_properties(mock_resfo_file, egrid):
     mock_resfo_file(
         "/tmp/does_not_exist/BASE.RFT",
         [
@@ -461,7 +461,7 @@ def test_that_locations_are_found_in_corresponding_grid(
     )  # Expects center in map coordinates
 
 
-def test_that_multiple_locations_in_the_same_cell_creates_multiple_rows(
+def test_that_multiple_locations_in_same_cell_creates_multiple_rows(
     mock_resfo_file, egrid
 ):
     config = ErtConfig.from_dict(
@@ -580,7 +580,7 @@ def test_that_connection_cells_are_processed_independently(mock_resfo_file):
     assert observation_metadata["actual_zones"].to_list() == [[]]
 
 
-def test_that_location_outside_of_the_grid_maps_to_none(mock_resfo_file, egrid):
+def test_that_location_outside_of_grid_maps_to_none(mock_resfo_file, egrid):
     config = ErtConfig.from_dict(
         {
             "ECLBASE": "ECLBASE<IENS>",
@@ -664,7 +664,7 @@ def test_that_handle_rft_observations_prioritize_provided_radius_over_default():
     assert df["radius"].dtype == pl.Float32
 
 
-def test_that_when_the_zonemap_is_an_absolute_path_then_the_runpath_is_not_prepended(
+def test_that_when_zonemap_is_absolute_path_then_runpath_is_not_prepended(
     mock_resfo_file, egrid, mocked_files
 ):
     mocked_files["/tmp/does_not_exist/zonemap.txt"] = "this_is_an_invalid_zonemap zone1"

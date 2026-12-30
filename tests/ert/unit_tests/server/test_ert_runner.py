@@ -93,7 +93,7 @@ def test_that_run_args_preserves_empty_parameter_configuration():
 
 
 @pytest.mark.asyncio
-async def test_that_start_uses_the_registered_model_and_config_id(
+async def test_that_start_uses_registered_model_and_config_id(
     monkeypatch: pytest.MonkeyPatch,
 ):
     registry: dict[str, ert_runner.ErtExperimentRunnerState] = {}
@@ -281,7 +281,7 @@ async def test_that_execution_retains_its_model_after_termination(
 
 
 @pytest.mark.asyncio
-async def test_that_model_creation_error_does_not_register_a_state(
+async def test_that_model_creation_error_does_not_register_state(
     monkeypatch: pytest.MonkeyPatch,
 ):
     registry: dict[str, ert_runner.ErtExperimentRunnerState] = {}
@@ -313,7 +313,7 @@ async def test_that_model_creation_error_does_not_register_a_state(
         (RuntimeError, 500),
     ],
 )
-async def test_that_registration_errors_give_http_status_with_the_error_message(
+async def test_that_registration_errors_give_http_status_with_error_message(
     monkeypatch: pytest.MonkeyPatch, error_type: type[Exception], status_code: int
 ):
     monkeypatch.setattr(
@@ -360,7 +360,7 @@ async def test_that_unexpected_registration_error_is_logged_with_its_traceback(
 
 
 @pytest.mark.asyncio
-async def test_that_storage_error_on_registration_gives_http_423_with_the_reason(
+async def test_that_storage_error_on_registration_gives_http_423_with_reason(
     monkeypatch: pytest.MonkeyPatch,
 ):
     registry: dict[str, ert_runner.ErtExperimentRunnerState] = {}
@@ -390,7 +390,7 @@ async def test_that_storage_error_on_registration_gives_http_423_with_the_reason
     ("requested_name", "registered_name"),
     [("my_experiment", "my_experiment_0"), (None, "single-test-run_0")],
 )
-async def test_that_registration_appends_a_number_to_experiment_names_in_use(
+async def test_that_registration_appends_number_to_experiment_names_in_use(
     minimum_case: ErtConfig,
     monkeypatch: pytest.MonkeyPatch,
     requested_name: str | None,
@@ -653,7 +653,7 @@ async def test_that_setup_failure_closes_storage_and_publishes_one_failed_end_ev
 
 
 @pytest.mark.asyncio
-async def test_that_server_shutdown_cancels_the_run_and_publishes_a_failed_end_event(
+async def test_that_server_shutdown_cancels_run_and_publishes_failed_end_event(
     monkeypatch: pytest.MonkeyPatch, mock_experiment_status_event_timestamp
 ):
     loop = asyncio.get_running_loop()
@@ -716,7 +716,7 @@ def runner_client() -> Iterator[TestClient]:
 
 
 @pytest.mark.slow
-def test_that_forward_model_steps_run_via_the_server_see_plugin_environment_variables(
+def test_that_forward_model_steps_run_via_server_see_plugin_environment_variables(
     monkeypatch: pytest.MonkeyPatch, use_tmpdir, runner_client: TestClient
 ):
     monkeypatch.setattr(ert_runner, "_experiments", {})
@@ -748,7 +748,7 @@ def test_that_forward_model_steps_run_via_the_server_see_plugin_environment_vari
     assert step_stdout.read_text(encoding="utf-8") == "hello\n"
 
 
-def test_that_inspection_and_runpath_requests_reuse_the_registered_model(
+def test_that_inspection_and_runpath_requests_reuse_registered_model(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, runner_client: TestClient
 ):
     runpath = tmp_path / "realization-0"
@@ -825,7 +825,7 @@ def test_that_runpath_requests_report_run_model_errors(
     assert response.status_code == expected_status
 
 
-def test_that_runpath_deletion_responds_forbidden_with_the_permission_error_text(
+def test_that_runpath_deletion_responds_forbidden_with_permission_error_text(
     monkeypatch: pytest.MonkeyPatch, runner_client: TestClient
 ):
     model = Mock(spec=RunModel)
@@ -878,7 +878,7 @@ def test_that_config_id_requests_reject_missing_or_non_ert_states(
     assert response.json() == {"detail": f"ERT config '{config_id}' not found"}
 
 
-def test_that_discard_closes_storage_and_removes_the_registration(
+def test_that_discard_closes_storage_and_removes_registration(
     monkeypatch: pytest.MonkeyPatch, runner_client: TestClient
 ):
     model = Mock(spec=RunModel)
@@ -906,7 +906,7 @@ def test_that_discard_closes_storage_and_removes_the_registration(
 
 
 @pytest.mark.asyncio
-async def test_that_start_rejects_a_state_resolved_before_discard(
+async def test_that_start_rejects_state_resolved_before_discard(
     monkeypatch: pytest.MonkeyPatch,
 ):
     model = Mock(spec=RunModel)
@@ -985,7 +985,7 @@ def test_that_discard_rejects_started_experiments_without_closing_storage(
     assert _experiments["registered-config"] is state
 
 
-def test_that_a_registered_model_cannot_be_started_twice(
+def test_that_registered_model_cannot_be_started_twice(
     monkeypatch: pytest.MonkeyPatch,
     runner_client: TestClient,
 ):
@@ -1014,7 +1014,7 @@ def test_that_a_registered_model_cannot_be_started_twice(
     "terminal_status",
     [ExperimentState.completed, ExperimentState.failed, ExperimentState.stopped],
 )
-def test_that_rerun_reuses_the_model_and_clears_previous_events(
+def test_that_rerun_reuses_model_and_clears_previous_events(
     monkeypatch: pytest.MonkeyPatch,
     runner_client: TestClient,
     terminal_status: ExperimentState,

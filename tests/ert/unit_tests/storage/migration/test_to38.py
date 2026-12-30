@@ -62,7 +62,7 @@ def test_that_migration_leaves_non_batch_parquet_files_untouched(tmp_path):
     assert not (ens_dir / "blobs").exists()
 
 
-def test_that_migration_is_a_noop_without_ensembles_directory(tmp_path):
+def test_that_migration_is_noop_without_ensembles_directory(tmp_path):
     root = tmp_path / "project"
     root.mkdir()
 

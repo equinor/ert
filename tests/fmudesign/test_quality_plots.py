@@ -133,7 +133,7 @@ def test_that_numeric_plot_legend_contains_mean_and_p10_p50_p90(plotter):
     plt.close(fig)
 
 
-def test_that_plot_columns_saves_a_png_per_column_except_constants(plotter, tmp_path):
+def test_that_plot_columns_saves_png_per_column_except_constants(plotter, tmp_path):
     plotter.plot_columns(output_dir=tmp_path / "plots")
 
     assert sorted(path.name for path in (tmp_path / "plots").iterdir()) == [
@@ -158,7 +158,7 @@ def test_that_plot_columns_writes_nothing_without_output_dir(
     ("plot_method", "suffix"),
     [("plot_correlation", ""), ("plot_correlation_heatmap", "_heatmap")],
 )
-def test_that_correlation_plots_save_png_named_after_the_group(
+def test_that_correlation_plots_save_png_named_after_group(
     plotter, tmp_path, plot_method, suffix
 ):
     df_corr = plotter.df[["NORMAL", "CORRELATED"]].corr()
