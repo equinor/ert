@@ -168,6 +168,33 @@ def test_gen_kw_distribution_errors(tmpdir, distribution, mean, std, error):
             GenKwConfig.from_config_list(config_list)
 
 
+@pytest.mark.parametrize(
+    "values",
+    [
+        ["nan", "1", "-1", "1"],
+        ["0", "inf", "-1", "1"],
+        ["0", "1", "-inf", "1"],
+        ["0", "1", "-1", "inf"],
+    ],
+)
+def test_that_truncated_normal_requires_finite_parameters(values):
+    with pytest.raises(ConfigValidationError, match="finite"):
+        GenKwConfig._parse_distribution("P", "TRUNCATED_NORMAL", values)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        pytest.param(["1e17", "1", "0", "1"], id="same-standardized-value"),
+        pytest.param(["0", "1e17", "1", "2"], id="same-tail-probabilities"),
+        pytest.param(["0", "1e16", "1", "2"], id="too-few-distinct-quantiles"),
+    ],
+)
+def test_that_truncated_normal_rejects_indistinguishable_limits(values):
+    with pytest.raises(ConfigValidationError, match="indistinguishable"):
+        GenKwConfig._parse_distribution("P", "TRUNCATED_NORMAL", values)
+
+
 def test_that_high_mean_stddev_lognormal_gives_warning():
     mean_log = 4
     stdev_log = 4
