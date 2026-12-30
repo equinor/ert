@@ -44,7 +44,7 @@ from ert.mode_definitions import (
 from ert.server.app import app
 from ert.services import ert_client
 from ert.services.ert_client import ErtClient
-from ert.storage import open_storage
+from ert.storage import RealizationStorageState, open_storage
 
 from .utils import SOURCE_DIR, local_max_running
 
@@ -447,6 +447,26 @@ def _qt_excepthook(monkeypatch):
     monkeypatch.setattr(sys, "excepthook", excepthook)
 
 
+def _assert_run_completed(config_file: str):
+    # ctrl-c can interrupt run_cli, and the KeyboardInterrupt is swallowed
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=ConfigWarning)
+        ens_path = ErtConfig.from_file(config_file).ens_path
+    with open_storage(ens_path, mode="r") as storage:
+        ensembles = list(storage.ensembles)
+        incomplete = [
+            (ensemble.name, realization)
+            for ensemble in ensembles
+            for realization, states in enumerate(ensemble.get_ensemble_state())
+            if RealizationStorageState.RESPONSES_LOADED not in states
+        ]
+    if not ensembles or incomplete:
+        raise RuntimeError(
+            "run did not complete, missing responses for "
+            f"(ensemble, realization): {incomplete}"
+        )
+
+
 def _run_snake_oil(source_root: Path, monkeypatch: pytest.MonkeyPatch):
     shutil.copytree(source_root / "test-data" / "ert" / "snake_oil", "test_data")
     monkeypatch.chdir("test_data")
@@ -471,6 +491,8 @@ def _run_snake_oil(source_root: Path, monkeypatch: pytest.MonkeyPatch):
 
     run_cli(parsed)
 
+    _assert_run_completed("snake_oil.ert")
+
 
 def _run_heat_equation(
     source_root: Path, run_mode, monkeypatch: pytest.MonkeyPatch, *extra_args: str
@@ -491,6 +513,29 @@ def _run_heat_equation(
     )
 
     run_cli(parsed)
+    _assert_run_completed("config.ert")
+
+
+def _populate_cache_once(
+    cache_path: Path, monkeypatch: pytest.MonkeyPatch, populate: Callable[[], None]
+) -> Path:
+    """Run populate in cache_path unless an earlier run completed there.
+
+    A marker file is only written after populate succeeds, so a run that was
+    interrupted or failed is discarded instead of being served from the cache.
+    """
+    completed_marker = cache_path / ".populated"
+    if not completed_marker.exists():
+        for leftover in cache_path.iterdir():
+            if leftover.is_dir():
+                shutil.rmtree(leftover)
+            else:
+                leftover.unlink()
+        monkeypatch.chdir(cache_path)
+        populate()
+        completed_marker.touch()
+    monkeypatch.chdir(cache_path / "test_data")
+    return Path.cwd()
 
 
 @pytest.fixture
@@ -502,13 +547,9 @@ def _shared_snake_oil_case(request, monkeypatch, source_root: Path):
     cache_path = request.config.cache.mkdir(
         "snake_oil_data" + os.environ.get("PYTEST_XDIST_WORKER", "")
     )
-    monkeypatch.chdir(cache_path)
-    if not (cache_path / "test_data").exists():
-        _run_snake_oil(source_root, monkeypatch)
-    else:
-        monkeypatch.chdir("test_data")
-
-    return Path.cwd()
+    return _populate_cache_once(
+        cache_path, monkeypatch, lambda: _run_snake_oil(source_root, monkeypatch)
+    )
 
 
 @pytest.fixture
@@ -520,13 +561,13 @@ def _shared_heat_equation_es(request, monkeypatch, source_root: Path):
     cache_path = request.config.cache.mkdir(
         "heat_equation_data_es" + os.environ.get("PYTEST_XDIST_WORKER", "")
     )
-    monkeypatch.chdir(cache_path)
-    if not any(Path().iterdir()):
-        _run_heat_equation(source_root, ES_MDA_MODE, monkeypatch, "--single-update")
-    else:
-        monkeypatch.chdir("test_data")
-
-    return Path.cwd()
+    return _populate_cache_once(
+        cache_path,
+        monkeypatch,
+        lambda: _run_heat_equation(
+            source_root, ES_MDA_MODE, monkeypatch, "--single-update"
+        ),
+    )
 
 
 @pytest.fixture
@@ -538,13 +579,11 @@ def _shared_heat_equation_esmda(request, monkeypatch, source_root: Path):
     cache_path = request.config.cache.mkdir(
         "heat_equation_data_esmda" + os.environ.get("PYTEST_XDIST_WORKER", "")
     )
-    monkeypatch.chdir(cache_path)
-    if not any(Path().iterdir()):
-        _run_heat_equation(source_root, ES_MDA_MODE, monkeypatch)
-    else:
-        monkeypatch.chdir("test_data")
-
-    return Path.cwd()
+    return _populate_cache_once(
+        cache_path,
+        monkeypatch,
+        lambda: _run_heat_equation(source_root, ES_MDA_MODE, monkeypatch),
+    )
 
 
 @pytest.fixture
@@ -556,13 +595,11 @@ def _shared_heat_equation_enif(request, monkeypatch, source_root: Path):
     cache_path = request.config.cache.mkdir(
         "heat_equation_data_enif" + os.environ.get("PYTEST_XDIST_WORKER", "")
     )
-    monkeypatch.chdir(cache_path)
-    if not any(Path().iterdir()):
-        _run_heat_equation(source_root, ENIF_MODE, monkeypatch)
-    else:
-        monkeypatch.chdir("test_data")
-
-    return Path.cwd()
+    return _populate_cache_once(
+        cache_path,
+        monkeypatch,
+        lambda: _run_heat_equation(source_root, ENIF_MODE, monkeypatch),
+    )
 
 
 @pytest.fixture
