@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from textwrap import dedent
 from unittest.mock import MagicMock, PropertyMock, patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import hypothesis.strategies as st
 import numpy as np
@@ -34,6 +34,7 @@ from ert.storage import (
     RealizationStorageState,
     open_storage,
 )
+from ert.storage.blob_data import BlobType
 from ert.storage.local_experiment import ExperimentState, ExperimentStatus
 from ert.storage.local_storage import _LOCAL_STORAGE_VERSION, LocalStorage
 from ert.storage.mode import ModeError
@@ -49,6 +50,34 @@ from tests.ert.unit_tests.storage._storage_test_helpers import (
 
 def _ensembles(storage):
     return sorted(x.name for x in storage.ensembles)
+
+
+@pytest.mark.parametrize(
+    ("directory", "filename"),
+    [
+        pytest.param(".", "12345678.blob", id="flat-blob"),
+        pytest.param(".", "12345678.blob.json", id="flat-sidecar"),
+        pytest.param(BlobType.SCALARS, "12345678.blob", id="typed-blob"),
+        pytest.param(BlobType.SCALARS, "12345678.blob.json", id="typed-sidecar"),
+    ],
+)
+def test_that_new_blob_uri_retries_existing_blob_and_sidecar_names(
+    tmp_path, monkeypatch, directory, filename
+):
+    blob_dir = tmp_path / directory if directory != "." else tmp_path
+    blob_dir.mkdir(parents=True, exist_ok=True)
+    (blob_dir / filename).write_bytes(b"existing")
+    generated_uuids = iter(
+        [
+            UUID("12345678-0000-0000-0000-000000000000"),
+            UUID("87654321-0000-0000-0000-000000000000"),
+        ]
+    )
+    monkeypatch.setattr(
+        "ert.storage.local_storage.uuid4", lambda: next(generated_uuids)
+    )
+
+    assert LocalStorage._new_blob_uri(tmp_path) == "87654321.blob"
 
 
 def test_create_experiment(tmp_path):

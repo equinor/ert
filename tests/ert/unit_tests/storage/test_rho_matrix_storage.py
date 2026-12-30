@@ -64,7 +64,7 @@ def test_that_rho_matrix_blob_files_are_written_to_disk(tmp_path):
         experiment = storage.create_experiment()
         experiment.save_blob(event)
 
-        blob_dir = experiment._path / "blobs"
+        blob_dir = experiment._path / "blobs" / BlobType.RHO_MATRIX
         assert blob_dir.is_dir()
 
         blob_files = list(blob_dir.glob("*.blob"))

@@ -11,7 +11,7 @@ from ert.analysis.waterfall_data import compute_waterfall_data
 from ert.server import json_schema as js
 from ert.server.common import get_storage, reraise_as_http_errors
 from ert.storage import Storage
-from ert.storage.blob_data import BlobStorageData
+from ert.storage.blob_data import BlobStorageData, BlobType, EverestBatchData
 
 router = APIRouter(tags=["ensemble"])
 logger = logging.getLogger(__name__)
@@ -27,6 +27,11 @@ def get_ensemble(
 ) -> js.EnsembleOut:
     with reraise_as_http_errors(logger):
         ensemble = storage.get_ensemble(ensemble_id)
+        batch_dataframe_names = {
+            blob.blob_info.dataframe_name
+            for blob in ensemble.load_blob_metadata(BlobType.EVEREST_BATCH_DATA)
+            if isinstance(blob.blob_info, EverestBatchData)
+        }
 
     return js.EnsembleOut(
         id=ensemble_id,
@@ -35,8 +40,8 @@ def get_ensemble(
             "name": ensemble.name,
             "experiment_name": ensemble.experiment.name,
             "started_at": ensemble.started_at,
-            "has_func_eval": ensemble.batch_objectives is not None,
-            "has_gradient": ensemble.batch_objective_gradient is not None,
+            "has_func_eval": "batch_objectives" in batch_dataframe_names,
+            "has_gradient": "batch_objective_gradient" in batch_dataframe_names,
         },
         size=ensemble.ensemble_size,
         realization_storage_states=Counter(
