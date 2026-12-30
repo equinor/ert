@@ -58,6 +58,7 @@ uv run pytest tests/everest/test_<file>.py::test_<name>
 
 ## Key repository conventions
 
+- Pull requests must follow `CONTRIBUTING.md` (test naming, type hints, commits, pull request scoping and process, docstrings). Read it before preparing a pull request.
 - Prefer `just` targets for standardized test groupings and CI parity (`rapid-tests`, `check-all`, `ert-*`, `everest-tests`).
 - Keep unit tests in `tests/ert/unit_tests` exceptionally fast; slower/broader cases should be marked with `@pytest.mark.slow` or moved.
 - Test naming convention in this repo is explicit behavior-driven names (often `test_that_...`), not vague names like `test_works`.
@@ -79,6 +80,7 @@ Focus on: correctness, clarity, reliability, and maintainability.
 
 ## Quick Checklist
 
+- [ ] The pull request follows `CONTRIBUTING.md`.
 - [ ] Code should not have any critical security flaws or bugs
 - [ ] All new or changed logic is covered by appropriate automated tests.
 - [ ] Test names follow the `test_that_<behavior_or_condition>` specification style.

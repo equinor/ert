@@ -85,6 +85,19 @@ Some tips and tricks:
 These fillers fail to add meaning. What does "working correctly" entail? What
 is "expected"? How is it "handled"?
 
+* Avoid articles ("a", "an", "the"). They make the name longer without adding
+  meaning:
+
+```
+            <Function test_that_an_unknown_queue_option_gives_an_error_message>
+```
+
+reads just as well without them:
+
+```
+            <Function test_that_unknown_queue_option_gives_error_message>
+```
+
 * Answers the question: what is correct behavior?
 
 ```
