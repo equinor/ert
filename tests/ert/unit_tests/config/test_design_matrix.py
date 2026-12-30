@@ -41,7 +41,7 @@ def test_that_analysis_config_with_design_matrix_survives_json_round_trip(tmp_pa
     assert restored.design_matrix == analysis_config.design_matrix
 
 
-def test_that_merged_design_matrices_can_be_restored_without_the_source_files(
+def test_that_merged_design_matrices_can_be_restored_without_source_files(
     tmp_path,
 ):
     _create_design_matrix(
@@ -325,7 +325,7 @@ def test_that_from_config_list_with_invalid_update_option_throws():
 
 
 @pytest.mark.parametrize("config_class", [DesignMatrixConfig, FmuDesignConfig])
-def test_that_sheet_options_pointing_to_the_same_sheet_raise_config_validation_error(
+def test_that_sheet_options_pointing_to_same_sheet_raise_config_validation_error(
     config_class, tmp_path
 ):
     design_file = tmp_path / "design.xlsx"
@@ -344,7 +344,7 @@ def test_that_sheet_options_pointing_to_the_same_sheet_raise_config_validation_e
         )
 
 
-def test_that_general_sheet_is_not_a_valid_design_matrix_option(tmp_path):
+def test_that_general_sheet_is_not_valid_design_matrix_option(tmp_path):
     design_file = tmp_path / "design.xlsx"
     design_file.touch()
     with pytest.raises(

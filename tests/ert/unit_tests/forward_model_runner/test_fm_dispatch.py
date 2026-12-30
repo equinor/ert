@@ -93,7 +93,7 @@ def job_dict(
 
 @pytest.mark.slow
 @pytest.mark.usefixtures("use_custom_setsid")
-def test_that_all_subprocesses_of_a_job_are_cleaned_up_on_fm_dispatch_termination(
+def test_that_all_subprocesses_of_job_are_cleaned_up_on_fm_dispatch_termination(
     tmp_path: Path,
 ):
     # Executes itself recursively and sleeps for 100 seconds
@@ -183,7 +183,7 @@ def test_memory_profile_is_logged_as_csv(
 
 @pytest.mark.slow
 @pytest.mark.usefixtures("use_custom_setsid")
-def test_that_a_subset_of_jobs_to_run_can_be_specified_as_cmdline_arguments(
+def test_that_subset_of_jobs_to_run_can_be_specified_as_cmdline_arguments(
     tmp_path: Path,
 ):
     executable = write_executable(

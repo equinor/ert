@@ -76,7 +76,7 @@ def test_that_run_workflow_runs_export_runpath_workflow_on_selected_ensemble(
     assert Path(".ert_runpath_list").is_file()
 
 
-def test_that_run_workflow_runs_without_a_selected_ensemble(
+def test_that_run_workflow_runs_without_selected_ensemble(
     qtbot, tmp_path, capsys, caplog, monkeypatch
 ):
     monkeypatch.chdir(tmp_path)

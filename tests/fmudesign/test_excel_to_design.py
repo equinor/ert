@@ -156,7 +156,7 @@ def test_that_first_design_input_row_without_sensname_raises_error(
         excel_to_config(input_path)
 
 
-def test_that_whitespace_only_sensname_continues_the_sensitivity_above(use_tmpdir):
+def test_that_whitespace_only_sensname_continues_sensitivity_above(use_tmpdir):
     design_input = pd.DataFrame(
         data=[
             ["sensname", "type", "param_name", "dist_name", "dist_param1"],
@@ -206,7 +206,7 @@ def test_that_whitespace_around_design_input_text_is_stripped(use_tmpdir):
     assert sensitivities["rms_seed"]["parameters"] == {"A": ["const", 1]}
 
 
-def test_that_whitespace_only_cell_in_a_populated_row_counts_as_empty(use_tmpdir):
+def test_that_whitespace_only_cell_in_populated_row_counts_as_empty(use_tmpdir):
     design_input = pd.DataFrame(
         data=[
             ["sensname", "type", "param_name", "dist_name", "dist_param1"],
@@ -445,7 +445,7 @@ def _write_background_workbook(path, background, corr_matrix, background_name):
         "gap-before-fourth",
     ],
 )
-def test_that_missing_distribution_fields_report_the_field_and_source(
+def test_that_missing_distribution_fields_report_field_and_source(
     sheet, missing_field, error
 ):
     row = {
@@ -830,7 +830,7 @@ def test_that_unnamed_dependency_columns_and_blank_rows_are_ignored(tmp_path):
         pytest.param(["middle", "#N/A"], "TARGET", id="excel-error"),
     ],
 )
-def test_that_incomplete_dependency_rows_raise_a_configuration_error(
+def test_that_incomplete_dependency_rows_raise_configuration_error(
     tmp_path, row, missing_parameter
 ):
     input_path = _write_dependency_workbook(

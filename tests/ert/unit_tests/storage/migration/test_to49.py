@@ -27,7 +27,7 @@ def _write_ensemble(storage_path, ensemble, experiment_id, response_files):
         (ensemble_path / response_file).touch()
 
 
-def test_that_migration_moves_finalized_keys_to_ensembles_with_responses_of_the_type(
+def test_that_migration_moves_finalized_keys_to_ensembles_with_responses_of_type(
     tmp_path,
 ):
     experiment_index = tmp_path / "experiments" / "exp-1" / "index.json"
@@ -76,7 +76,7 @@ def test_that_migration_moves_finalized_keys_to_ensembles_with_responses_of_the_
     ]
 
 
-def test_that_migration_finalizes_keys_only_in_ensembles_holding_responses_of_the_type(
+def test_that_migration_finalizes_keys_only_in_ensembles_holding_responses_of_type(
     tmp_path,
 ):
     experiment_index = tmp_path / "experiments" / "exp-1" / "index.json"

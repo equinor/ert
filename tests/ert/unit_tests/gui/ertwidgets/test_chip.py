@@ -13,7 +13,7 @@ def test_that_chip_shows_config_file_as_default_source(qtbot):
     assert not chip.toolTip()
 
 
-def test_that_chip_shows_the_name_of_the_selected_ensemble(qtbot):
+def test_that_chip_shows_name_of_selected_ensemble(qtbot):
     chip = SourceChip()
     qtbot.addWidget(chip)
 
@@ -23,7 +23,7 @@ def test_that_chip_shows_the_name_of_the_selected_ensemble(qtbot):
     assert chip.text() == "From experiment : iter-0"
 
 
-def test_that_chip_names_the_selected_ensemble_source_without_an_ensemble_name(qtbot):
+def test_that_chip_names_selected_ensemble_source_without_ensemble_name(qtbot):
     chip = SourceChip()
     qtbot.addWidget(chip)
 
@@ -32,7 +32,7 @@ def test_that_chip_names_the_selected_ensemble_source_without_an_ensemble_name(q
     assert chip.text() == "From selected ensemble"
 
 
-def test_that_chip_shows_html_in_an_ensemble_name_literally(qtbot):
+def test_that_chip_shows_html_in_ensemble_name_literally(qtbot):
     chip = SourceChip()
     qtbot.addWidget(chip)
 
@@ -42,7 +42,7 @@ def test_that_chip_shows_html_in_an_ensemble_name_literally(qtbot):
     assert chip.text() == "From <b>case"
 
 
-def test_that_a_long_ensemble_name_is_elided_and_given_in_full_in_the_tooltip(qtbot):
+def test_that_long_ensemble_name_is_elided_and_given_in_full_in_tooltip(qtbot):
     chip = SourceChip()
     qtbot.addWidget(chip)
     long_name = "experiment_" + "x" * 200

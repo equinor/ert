@@ -96,7 +96,7 @@ def test_that_migration_leaves_experiment_with_only_known_fields_untouched(tmp_p
     assert updated == index_data
 
 
-def test_that_migration_logs_the_stripped_keys(tmp_path, caplog):
+def test_that_migration_logs_stripped_keys(tmp_path, caplog):
     root = tmp_path / "project"
     root.mkdir()
 

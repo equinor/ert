@@ -18,7 +18,7 @@ def _button_in_central_widget(qtbot) -> tuple[QFrame, QPushButton]:
     return frame, button
 
 
-def test_that_push_buttons_in_the_central_widget_have_a_primary_outline(qtbot):
+def test_that_push_buttons_in_central_widget_have_primary_outline(qtbot):
     _, button = _button_in_central_widget(qtbot)
 
     pixel = button.grab().toImage().pixelColor(button.width() // 2, 0)
@@ -26,7 +26,7 @@ def test_that_push_buttons_in_the_central_widget_have_a_primary_outline(qtbot):
     assert pixel == QColor(eds_colors.MEDIUM_GREEN)
 
 
-def test_that_disabled_push_buttons_in_the_central_widget_have_a_grey_outline(
+def test_that_disabled_push_buttons_in_central_widget_have_grey_outline(
     qtbot,
 ):
     _, button = _button_in_central_widget(qtbot)
@@ -37,7 +37,7 @@ def test_that_disabled_push_buttons_in_the_central_widget_have_a_grey_outline(
     assert pixel == QColor(eds_colors.HEAVY_GREY)
 
 
-def test_that_plot_side_panels_use_the_light_grey_canvas(qtbot):
+def test_that_plot_side_panels_use_light_grey_canvas(qtbot):
     window = QMainWindow()
     panel = PlotSidePanel("Plot controls", QLabel("content"), window, on_right=True)
     window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, panel)

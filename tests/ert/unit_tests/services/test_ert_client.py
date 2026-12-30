@@ -124,7 +124,7 @@ def test_that_registration_serializes_parameter_configs_in_arguments():
         (423, "Storage is locked"),
     ],
 )
-def test_that_registration_rejected_by_the_server_raises_the_reason_as_the_message(
+def test_that_registration_rejected_by_server_raises_reason_as_message(
     status_code: int, reason: str
 ):
     config = MagicMock(spec=ErtConfig)
@@ -173,7 +173,7 @@ def test_that_registration_rejected_by_the_server_raises_the_reason_as_the_messa
         ),
     ],
 )
-def test_that_registered_ert_requests_send_config_id_as_a_query_parameter(
+def test_that_registered_ert_requests_send_config_id_as_query_parameter(
     method_name: str,
     http_method: str,
     endpoint: str,
@@ -197,7 +197,7 @@ def test_that_registered_ert_requests_send_config_id_as_a_query_parameter(
     )
 
 
-def test_that_runpath_delete_raises_permission_error_with_the_server_detail():
+def test_that_runpath_delete_raises_permission_error_with_server_detail():
     transport = MagicMock(spec=SharedClient)
     transport.conn_info.auth_token = "token"
     transport.request.return_value = httpx.Response(
@@ -222,7 +222,7 @@ def test_that_runpath_delete_raises_request_error_on_other_server_errors(
         ErtClient(transport).runpath_delete("registered-config")
 
 
-def test_that_active_event_streams_reads_the_server_stream_count():
+def test_that_active_event_streams_reads_server_stream_count():
     transport = MagicMock(spec=SharedClient)
     transport.conn_info.auth_token = "token"
     transport.request.return_value = httpx.Response(200, json={"active_streams": 2})
@@ -238,7 +238,7 @@ def test_that_active_event_streams_reads_the_server_stream_count():
     )
 
 
-def test_that_pending_status_events_reads_the_server_pending_event_count():
+def test_that_pending_status_events_reads_server_pending_event_count():
     transport = MagicMock(spec=SharedClient)
     transport.conn_info.auth_token = "token"
     transport.request.return_value = httpx.Response(
@@ -256,7 +256,7 @@ def test_that_pending_status_events_reads_the_server_pending_event_count():
     )
 
 
-def test_that_rerun_requests_send_the_flag_and_accept_an_empty_response():
+def test_that_rerun_requests_send_flag_and_accept_empty_response():
     transport = MagicMock(spec=SharedClient)
     transport.conn_info.auth_token = "token"
     transport.request.return_value = httpx.Response(200)
@@ -276,7 +276,7 @@ def test_that_rerun_requests_send_the_flag_and_accept_an_empty_response():
     )
 
 
-def test_that_repeated_parameter_calls_issue_a_single_request(api, client):
+def test_that_repeated_parameter_calls_issue_single_request(api, client):
     for _ in range(5):
         api.parameter("1", "2")
 
@@ -292,14 +292,14 @@ def test_that_experiments_are_cached_separately_per_experiment_id(api, client):
     assert client.count_requests("/experiments/2/observations") == 1
 
 
-def test_that_ert_response_calls_always_reach_the_server(api, client):
+def test_that_ert_response_calls_always_reach_server(api, client):
     for _ in range(3):
         api.ert_response("ens_1", "FOPR")
 
     assert client.count_requests("/responses/") == 3
 
 
-def test_that_ert_response_observations_always_reach_the_server(api, client):
+def test_that_ert_response_observations_always_reach_server(api, client):
     for _ in range(3):
         api.response_observations("ens_1", "FOPR")
 
@@ -324,7 +324,7 @@ def test_that_least_recently_used_entries_are_evicted_beyond_cache_size(client):
     )  # Evicted before second request.
 
 
-def test_that_mutating_a_returned_parameter_frame_leaves_the_cache_intact(api, client):
+def test_that_mutating_returned_parameter_frame_leaves_cache_intact(api, client):
     frame = api.parameter("ens_1", "gen_kw")
 
     # Assert that request was cached
@@ -387,7 +387,7 @@ def test_that_failure_to_close_websocket_does_not_mask_generator_exit(event_clie
     events.close()
 
 
-def test_that_receive_timeout_does_not_end_the_event_stream(event_client):
+def test_that_receive_timeout_does_not_end_event_stream(event_client):
     api, connection, connect = event_client
     event = EndEvent(failed=False, msg="completed")
     connection.recv.side_effect = [
@@ -402,7 +402,7 @@ def test_that_receive_timeout_does_not_end_the_event_stream(event_client):
     connection.close.assert_awaited_once()
 
 
-def test_that_event_stream_connects_without_a_message_size_limit(event_client):
+def test_that_event_stream_connects_without_message_size_limit(event_client):
     api, connection, connect = event_client
     connection.recv.side_effect = ConnectionClosedOK(
         Close(1000, ""), Close(1000, ""), True
@@ -482,7 +482,7 @@ def test_that_monitor_thread_reports_connection_loss_when_connecting_fails(
     assert event_queue.empty()
 
 
-def test_that_transient_handshake_failure_is_retried_instead_of_ending_the_stream(
+def test_that_transient_handshake_failure_is_retried_instead_of_ending_stream(
     event_client,
 ):
     api, connection, connect = event_client
@@ -612,7 +612,7 @@ def test_that_stop_server_backs_off_with_increasing_delays_between_attempts(
     assert sleeps.call_args_list == [call(n) for n in range(1, 6)]
 
 
-def test_that_stop_server_returns_true_when_a_retry_gets_an_ok_response(stop_client):
+def test_that_stop_server_returns_true_when_retry_gets_ok_response(stop_client):
     api, _ = stop_client
     _respond_with(api, 503, 404, 200)
 
@@ -621,7 +621,7 @@ def test_that_stop_server_returns_true_when_a_retry_gets_an_ok_response(stop_cli
     assert api.client.request.call_count == 3
 
 
-def test_that_stop_server_limits_attempts_to_the_requested_retries(stop_client):
+def test_that_stop_server_limits_attempts_to_requested_retries(stop_client):
     api, _ = stop_client
     _respond_with(api, 503, 503)
 

@@ -73,9 +73,7 @@ def _expand(section: CollapsibleSection) -> None:
         "log_scale_checkbox",
     ],
 )
-def test_that_toggling_a_general_option_invokes_the_connection_point(
-    qtbot, checkbox_name
-):
+def test_that_toggling_general_option_invokes_connection_point(qtbot, checkbox_name):
     connection_point = Mock()
     options = GeneralPlotOptions(connection_point)
     widget = options.get_widget()
@@ -104,7 +102,7 @@ def test_that_toggling_a_general_option_invokes_the_connection_point(
         ("log_scale_checkbox", "Log scale"),
     ],
 )
-def test_that_toggling_a_general_option_logs_sidebar_usage_once(
+def test_that_toggling_general_option_logs_sidebar_usage_once(
     qtbot, caplog, checkbox_name, option_name
 ):
     options = GeneralPlotOptions(Mock())
@@ -207,7 +205,7 @@ def test_that_everest_general_options_omit_history_and_observations(
     assert not options._toggle_observations.isVisible()
 
 
-def test_that_legend_grid_and_color_cycle_are_written_to_the_plot_config(qtbot):
+def test_that_legend_grid_and_color_cycle_are_written_to_plot_config(qtbot):
     options = GeneralPlotOptions(Mock())
     qtbot.addWidget(options.get_widget())
     options._toggle_grid.setChecked(False)
@@ -228,7 +226,7 @@ def test_that_legend_grid_and_color_cycle_are_written_to_the_plot_config(qtbot):
         pytest.param(False, False, id="tab-does-not-support-log-scale"),
     ],
 )
-def test_that_log_scale_is_applied_only_when_the_current_tab_supports_it(
+def test_that_log_scale_is_applied_only_when_current_tab_supports_it(
     qtbot, log_scale_available, expected_log_scale
 ):
     options = GeneralPlotOptions(Mock())
@@ -243,7 +241,7 @@ def test_that_log_scale_is_applied_only_when_the_current_tab_supports_it(
     assert plot_context.log_scale is expected_log_scale
 
 
-def test_that_history_and_observations_stay_disabled_when_the_key_has_neither(qtbot):
+def test_that_history_and_observations_stay_disabled_when_key_has_neither(qtbot):
     options = GeneralPlotOptions(Mock())
     qtbot.addWidget(options.get_widget())
     plot_context = _create_plot_context()
@@ -286,7 +284,7 @@ def test_that_everest_general_options_leave_history_and_observations_untouched(
     )
 
 
-def test_that_palette_selector_returns_the_correct_color_cycle(qtbot):
+def test_that_palette_selector_returns_correct_color_cycle(qtbot):
     options = GeneralPlotOptions(Mock())
     qtbot.addWidget(options.get_widget())
 

@@ -146,7 +146,7 @@ def test_that_render_template_creates_missing_output_directory():
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_render_template_accepts_a_tuple_of_input_files():
+def test_that_render_template_accepts_tuple_of_input_files():
     Path("template").write_text(dual_input, encoding="utf-8")
     north = {"PROD1": 0.2}
     south = {"PROD1": 0.8}

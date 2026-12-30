@@ -132,7 +132,7 @@ os.close(fd)
 time.sleep(10)
 """
 )
-def test_that_shutdown_closes_the_shared_client(server, monkeypatch):
+def test_that_shutdown_closes_shared_client(server, monkeypatch):
     client = Client(ErtClientConnectionInfo(base_url="https://localhost"))
     monkeypatch.setattr(SharedClient, "_instance", SharedClient(Path(), client))
     server.shutdown()
@@ -372,7 +372,7 @@ def test_that_waiting_for_status_events_stops_polling_once_none_are_pending():
     assert client.pending_status_events.call_count == 3
 
 
-def test_that_waiting_for_status_events_logs_the_pending_count_after_timeout(
+def test_that_waiting_for_status_events_logs_pending_count_after_timeout(
     caplog: pytest.LogCaptureFixture,
 ):
     client = MagicMock()

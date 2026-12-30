@@ -277,7 +277,7 @@ def _build_full_snapshot_event() -> FullSnapshotEvent:
     )
 
 
-def test_that_persisted_snapshot_is_loaded_back_into_a_full_snapshot_event(tmp_path):
+def test_that_persisted_snapshot_is_loaded_back_into_full_snapshot_event(tmp_path):
     event = _build_full_snapshot_event()
     path = tmp_path / "snapshot_0.json"
     path.write_bytes(event.model_dump_json().encode("utf-8"))
@@ -287,11 +287,11 @@ def test_that_persisted_snapshot_is_loaded_back_into_a_full_snapshot_event(tmp_p
     assert loaded == event
 
 
-def test_that_loading_a_missing_snapshot_returns_none(tmp_path):
+def test_that_loading_missing_snapshot_returns_none(tmp_path):
     assert load_status_snapshot_event(tmp_path / "does_not_exist.json") is None
 
 
-def test_that_loading_an_unparseable_snapshot_raises_corrupt_error(tmp_path):
+def test_that_loading_unparseable_snapshot_raises_corrupt_error(tmp_path):
     path = tmp_path / "snapshot_0.json"
     path.write_text("not valid json", encoding="utf-8")
 
@@ -299,7 +299,7 @@ def test_that_loading_an_unparseable_snapshot_raises_corrupt_error(tmp_path):
         load_status_snapshot_event(path)
 
 
-def test_that_loading_a_snapshot_of_the_wrong_event_type_raises_corrupt_error(tmp_path):
+def test_that_loading_snapshot_of_wrong_event_type_raises_corrupt_error(tmp_path):
     path = tmp_path / "snapshot_0.json"
     path.write_text(
         EndEvent(failed=False, msg="done").model_dump_json(), encoding="utf-8"

@@ -98,7 +98,7 @@ def test_non_range_report_step_gives_validation_error(not_a_range):
         )
 
 
-def test_report_step_option_sets_the_report_steps_property():
+def test_report_step_option_sets_report_steps_property():
     gen_data = GenDataConfig.from_config_dict(
         {"GEN_DATA": [["NAME", {"RESULT_FILE": "%d", "REPORT_STEPS": "1-2,5-8"}]]}
     )

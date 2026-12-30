@@ -132,7 +132,7 @@ def make_refcase_observations(
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_when_history_source_is_history_the_history_summary_vector_is_used():
+def test_that_when_history_source_is_history_history_summary_vector_is_used():
     obs_config_contents = "HISTORY_OBSERVATION FOPR {};"
     observations = make_refcase_observations(
         obs_config_contents, extra_config="HISTORY_SOURCE REFCASE_HISTORY"
@@ -141,7 +141,7 @@ def test_that_when_history_source_is_history_the_history_summary_vector_is_used(
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_the_key_of_an_history_observation_must_be_in_the_refcase():
+def test_that_key_of_history_observation_must_be_in_refcase():
     with pytest.raises(
         ConfigValidationError, match="Key 'MISSINGH' is not present in refcase"
     ):
@@ -151,7 +151,7 @@ def test_that_the_key_of_an_history_observation_must_be_in_the_refcase():
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_when_history_source_is_simulated_the_summary_vector_is_used():
+def test_that_when_history_source_is_simulated_summary_vector_is_used():
     obs_config_contents = "HISTORY_OBSERVATION FOPR {};"
     observations = make_refcase_observations(
         obs_config_contents, extra_config="HISTORY_SOURCE REFCASE_SIMULATED"
@@ -426,7 +426,7 @@ def test_that_rft_config_requires_eclbase_to_be_created_from_observations():
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_the_date_keyword_sets_the_summary_index_without_time_map_or_refcase():
+def test_that_date_keyword_sets_summary_index_without_time_map_or_refcase():
     date = "2020-01-01"
 
     # Write a legacy obs config using DATE for SUMMARY_OBSERVATION and
@@ -499,7 +499,7 @@ def test_that_general_observations_can_use_restart_even_without_refcase_and_time
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_the_date_keyword_sets_the_general_index_by_looking_up_time_map():
+def test_that_date_keyword_sets_general_index_by_looking_up_time_map():
     restart = 1
     time_map = ["2024-01-01", "2024-02-02"]
     # Write a legacy obs config using DATE for GENERAL_OBSERVATION and
@@ -551,7 +551,7 @@ def test_that_the_date_keyword_sets_the_general_index_by_looking_up_time_map():
     ),
 )
 @pytest.mark.slow
-def test_that_the_date_keyword_sets_the_report_step_by_looking_up_refcase(
+def test_that_date_keyword_sets_report_step_by_looking_up_refcase(
     tmp_path_factory: pytest.TempPathFactory, data, summary
 ):
     smspec, unsmry = summary
@@ -1030,7 +1030,7 @@ def test_that_non_numbers_in_obs_file_shows_informative_error_message(
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_the_number_of_columns_in_obs_file_cannot_change(file_context_token):
+def test_that_number_of_columns_in_obs_file_cannot_change(file_context_token):
     with Path("obs_data.txt").open("w", encoding="utf-8") as fh:
         fh.writelines(f"{float(i)} 0.1\n" for i in range(5))
         fh.writelines("0.1\n")
@@ -1057,7 +1057,7 @@ def test_that_the_number_of_columns_in_obs_file_cannot_change(file_context_token
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_the_number_of_values_in_obs_file_must_be_even(file_context_token):
+def test_that_number_of_values_in_obs_file_must_be_even(file_context_token):
     with Path("obs_data.txt").open("w", encoding="utf-8") as fh:
         fh.writelines(f"{float(i)} 0.1 0.1\n" for i in range(5))
     with pytest.raises(ConfigValidationError, match="Expected even number of values"):
@@ -1080,7 +1080,7 @@ def test_that_the_number_of_values_in_obs_file_must_be_even(file_context_token):
         )
 
 
-def test_that_giving_both_index_file_and_index_list_raises_an_exception(
+def test_that_giving_both_index_file_and_index_list_raises_exception(
     tmpdir, file_context_token
 ):
     with tmpdir.as_cwd():
@@ -1351,7 +1351,7 @@ def test_that_history_observations_values_are_fetched_from_refcase(
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_obs_file_must_have_the_same_number_of_lines_as_the_index_file(
+def test_that_obs_file_must_have_same_number_of_lines_as_index_file(
     file_context_token,
 ):
     Path("obs_idx.txt").write_text("0\n2\n4\n6", encoding="utf-8")
@@ -1383,7 +1383,7 @@ def test_that_obs_file_must_have_the_same_number_of_lines_as_the_index_file(
         )
 
 
-def test_that_obs_file_must_have_the_same_number_of_lines_as_the_length_of_index_list(
+def test_that_obs_file_must_have_same_number_of_lines_as_length_of_index_list(
     tmpdir, file_context_token
 ):
     with tmpdir.as_cwd():
@@ -1418,7 +1418,7 @@ def test_that_obs_file_must_have_the_same_number_of_lines_as_the_length_of_index
             )
 
 
-def test_that_general_observations_data_must_match_a_gen_datas_name(file_context_token):
+def test_that_general_observations_data_must_match_gen_datas_name(file_context_token):
     with pytest.raises(
         ConfigValidationError,
         match="No GEN_DATA with name 'RES' found",
@@ -1626,7 +1626,7 @@ def test_that_summary_default_error_min_is_applied():
     ],
 )
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_properties_are_valid_in_a_segment(segment_property, value, error_msg):
+def test_that_properties_are_valid_in_segment(segment_property, value, error_msg):
     obsconf = dedent(
         f"""
         HISTORY_OBSERVATION FOPR {{
@@ -1721,7 +1721,7 @@ def test_that_data_must_be_set_in_general_observation():
     ["ERROR", "ERROR_MIN"],
 )
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_error_variants_must_be_a_positive_number_in_history_observation(
+def test_that_error_variants_must_be_positive_number_in_history_observation(
     error_variant,
 ):
     obsconf = f"""HISTORY_OBSERVATION FOPR {{ {error_variant} = -1; }};"""
@@ -1774,7 +1774,7 @@ def test_that_history_observations_can_omit_body():
     assert list(obs["summary"]["response_key"]) == ["FOPR"]
 
 
-def test_that_error_min_must_be_a_positive_number_in_summary_observation():
+def test_that_error_min_must_be_positive_number_in_summary_observation():
     with pytest.raises(ConfigValidationError, match='Failed to validate "-1"'):
         ert_config_from_parser("""
             SUMMARY_OBSERVATION FOPR
@@ -1808,7 +1808,7 @@ def test_that_error_mode_must_be_one_of_rel_abs_relmin_in_summary_observation():
     ["DAYS", "HOURS"],
 )
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_property_must_be_a_positive_number_in_general_observation(
+def test_that_property_must_be_positive_number_in_general_observation(
     general_property,
 ):
     obsconf = dedent(
@@ -1836,7 +1836,7 @@ def test_that_property_must_be_a_positive_number_in_general_observation(
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_date_must_be_a_date_in_general_observation():
+def test_that_date_must_be_date_in_general_observation():
     obsconf = dedent(
         """
         GENERAL_OBSERVATION FOPR
@@ -1867,7 +1867,7 @@ def test_that_date_must_be_a_date_in_general_observation():
         convert_history_to_summary("config.ert")
 
 
-def test_that_value_must_be_a_number_in_general_observation():
+def test_that_value_must_be_number_in_general_observation():
     with pytest.raises(ConfigValidationError, match='Failed to validate "exactly_1"'):
         ert_config_from_parser("""
             GENERAL_OBSERVATION FOPR
@@ -1895,7 +1895,7 @@ def test_that_error_must_be_set_in_general_observation():
     ["DAYS", "HOURS"],
 )
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_property_must_be_a_positive_number_in_summary_observation(
+def test_that_property_must_be_positive_number_in_summary_observation(
     summary_property,
 ):
     obsconf = dedent(
@@ -1922,7 +1922,7 @@ def test_that_property_must_be_a_positive_number_in_summary_observation(
         convert_history_to_summary("config.ert")
 
 
-def test_that_date_must_be_a_date_in_summary_observation():
+def test_that_date_must_be_date_in_summary_observation():
     with pytest.raises(ConfigValidationError, match="Please use ISO date format"):
         ert_config_from_parser("""
             SUMMARY_OBSERVATION FOPR
@@ -1935,7 +1935,7 @@ def test_that_date_must_be_a_date_in_summary_observation():
         """)
 
 
-def test_that_value_must_be_a_number_in_summary_observation():
+def test_that_value_must_be_number_in_summary_observation():
     with pytest.raises(ConfigValidationError, match='Failed to validate "exactly_1"'):
         ert_config_from_parser("""
             SUMMARY_OBSERVATION FOPR
@@ -1963,7 +1963,7 @@ def test_that_error_must_be_set_in_summary_observation():
 )
 @pytest.mark.parametrize("unknown_key", ["SMERROR", "name", "type", "segments"])
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_setting_an_unknown_key_is_not_valid(observation_type, unknown_key):
+def test_that_setting_unknown_key_is_not_valid(observation_type, unknown_key):
     if observation_type == "HISTORY_OBSERVATION":
         # HISTORY_OBSERVATION is deprecated; write legacy obs file and run migration
         obsconf = f"{observation_type} FOPR {{{unknown_key}=0.1;DATA=key;}};"

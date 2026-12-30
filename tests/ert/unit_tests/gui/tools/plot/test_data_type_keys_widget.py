@@ -88,7 +88,7 @@ def widget_with_separator(
     return widget
 
 
-def test_that_clicking_a_separator_does_not_clear_selection_highlight(
+def test_that_clicking_separator_does_not_clear_selection_highlight(
     qtbot: QtBot,
     widget_with_separator: DataTypeKeysWidget,
     key_defs: list[PlotApiKeyDefinition],
@@ -125,7 +125,7 @@ def test_that_clicking_a_separator_does_not_clear_selection_highlight(
     assert widget.getSelectedItem() == key_defs[1]
 
 
-def test_that_dragging_over_a_separator_does_not_change_current_item(
+def test_that_dragging_over_separator_does_not_change_current_item(
     qtbot: QtBot,
     widget_with_separator: DataTypeKeysWidget,
     key_defs: list[PlotApiKeyDefinition],

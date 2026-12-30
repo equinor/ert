@@ -27,7 +27,7 @@ from ert.sample_prior import sample_prior
 @pytest.mark.slow
 @pytest.mark.filterwarnings("ignore:Config contains a SUMMARY key")
 @pytest.mark.filterwarnings("ignore:EGrid file given with numres < 1")
-def test_write_to_runpath_produces_the_transformed_field_in_storage(
+def test_write_to_runpath_produces_transformed_field_in_storage(
     snake_oil_field_example, storage
 ):
     ensemble_config = snake_oil_field_example.ensemble_config
@@ -273,7 +273,7 @@ def parse_field_line(ertbox_params, egrid_file):
     return make_field
 
 
-def test_field_dimensions_are_gotten_from_the_grid(parse_field_line, grid_shape):
+def test_field_dimensions_are_gotten_from_grid(parse_field_line, grid_shape):
     field = parse_field_line(
         "FIELD PERMX PARAMETER permx.grdecl INIT_FILES:fields/perms%d.grdecl"
     )
@@ -295,7 +295,7 @@ def test_field_dimensions_are_gotten_from_the_grid(parse_field_line, grid_shape)
         "BGRDECL",
     ],
 )
-def test_file_format_is_gotten_from_the_output_file(parse_field_line, ext):
+def test_file_format_is_gotten_from_output_file(parse_field_line, ext):
     field = parse_field_line(f"FIELD f PARAMETER f.{ext} INIT_FILES:f%d.grdecl")
     assert field.file_format.name == ext.upper()
     assert field.output_file == Path(f"f.{ext}")
@@ -338,7 +338,7 @@ def test_init_transform_is_gotten_from_keyword(parse_field_line, transform):
 
 
 @pytest.mark.parametrize("transform", ["INIT_TRANSFORM", "OUTPUT_TRANSFORM"])
-def test_unknown_transform_functions_raises_a_config_error(parse_field_line, transform):
+def test_unknown_transform_functions_raises_config_error(parse_field_line, transform):
     with pytest.raises(
         expected_exception=ConfigValidationError,
         match=f"Line 3.*FIELD {transform}:silly is an invalid function",
@@ -357,7 +357,7 @@ def test_forward_init_is_gotten_from_keyword(parse_field_line, boolean):
 
 
 @pytest.mark.parametrize("invalid", ["not_right", "uhum"])
-def test_invalid_forward_init_gives_a_user_error_message(parse_field_line, invalid):
+def test_invalid_forward_init_gives_user_error_message(parse_field_line, invalid):
     with pytest.raises(
         ConfigValidationError,
         match=f"Invalid boolean value '{invalid}'",
@@ -367,7 +367,7 @@ def test_invalid_forward_init_gives_a_user_error_message(parse_field_line, inval
         )
 
 
-def test_missing_init_files_gives_a_user_error_message(parse_field_line):
+def test_missing_init_files_gives_user_error_message(parse_field_line):
     with pytest.raises(
         ConfigValidationError,
         match=r"Line 3.*Missing required INIT_FILES for field 'foo'",
@@ -375,7 +375,7 @@ def test_missing_init_files_gives_a_user_error_message(parse_field_line):
         _ = parse_field_line("FIELD foo parameter bar.roff")
 
 
-def test_the_user_gets_a_warning_about_input_transform_usage(parse_field_line):
+def test_user_gets_warning_about_input_transform_usage(parse_field_line):
     with pytest.warns(
         ConfigWarning,
         match="Got INPUT_TRANSFORM for FIELD: f, this has no effect and can be removed",
@@ -388,9 +388,7 @@ def test_the_user_gets_a_warning_about_input_transform_usage(parse_field_line):
 @pytest.mark.parametrize(
     "invalid_argument", ["doesnthavecolon", "colonafter:", ":colonbefore"]
 )
-def test_invalid_keyvalue_gives_a_user_error_message(
-    parse_field_line, invalid_argument
-):
+def test_invalid_keyvalue_gives_user_error_message(parse_field_line, invalid_argument):
     with pytest.raises(
         ConfigValidationError,
         match=f"Line 3.*Option argument should be .* '{invalid_argument}'",

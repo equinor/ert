@@ -36,7 +36,7 @@ def _create_panel(qtbot: QtBot, num_realizations: int = 3) -> EnsembleSmootherPa
     return panel
 
 
-def test_that_ensemble_smoother_panel_runs_es_mda_with_a_single_unit_weight(
+def test_that_ensemble_smoother_panel_runs_es_mda_with_single_unit_weight(
     qtbot: QtBot,
 ):
     arguments = _create_panel(qtbot).get_experiment_arguments()
@@ -77,7 +77,7 @@ def test_that_default_correlation_threshold_follows_typed_active_realizations(
     assert panel.get_experiment_arguments().realizations == "0-24"
 
 
-def test_that_invalid_active_realizations_keep_the_last_default_correlation_threshold(
+def test_that_invalid_active_realizations_keep_last_default_correlation_threshold(
     qtbot: QtBot,
 ):
     panel = _create_panel(qtbot, num_realizations=100)
@@ -89,7 +89,7 @@ def test_that_invalid_active_realizations_keep_the_last_default_correlation_thre
     assert calculation.text() == "Use auto threshold: 0.6 for N=25"
 
 
-def test_that_configuration_is_invalid_while_truncation_text_is_outside_the_range(
+def test_that_configuration_is_invalid_while_truncation_text_is_outside_range(
     qtbot: QtBot,
 ):
     panel = _create_panel(qtbot)
@@ -108,7 +108,7 @@ def test_that_configuration_is_invalid_while_truncation_text_is_outside_the_rang
     assert panel.isConfigurationValid()
 
 
-def test_that_an_experiment_name_in_use_is_valid_and_sent_as_typed(qtbot: QtBot):
+def test_that_experiment_name_in_use_is_valid_and_sent_as_typed(qtbot: QtBot):
     panel = _create_panel(qtbot)
     panel.notifier.storage._setup_mocked_run("ensemble", "name_in_use", [])
 

@@ -129,7 +129,7 @@ def test_that_load_rho_matrix_validates_observation_ids(tmp_path):
         assert result is None
 
 
-def test_that_load_rho_matrix_is_cut_down_to_the_active_observations(tmp_path):
+def test_that_load_rho_matrix_is_cut_down_to_active_observations(tmp_path):
     """One column per active observation, in the order they are assimilated.
 
     Observations are deactivated between the assimilations of an ES-MDA, so a

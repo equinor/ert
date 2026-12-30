@@ -38,7 +38,7 @@ def test_that_copy_button_shows_check_icon_after_copy_and_restores_copy_icon(
     assert loaded_icons == ["copy.svg", "check.svg", "copy.svg"]
 
 
-def test_that_copy_button_icon_has_the_text_colors_of_the_style_sheet(
+def test_that_copy_button_icon_has_text_colors_of_style_sheet(
     qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
 ):
     icon_colors: list[dict[str, str]] = []

@@ -219,7 +219,7 @@ def _write_continue_from_source(
             experiment.save_everest_config(config.model_dump(mode="json"))
 
 
-def test_that_the_experiment_records_the_everest_config(create_runmodel: Callable):
+def test_that_experiment_records_everest_config(create_runmodel: Callable):
     runmodel = create_runmodel()
 
     with open_storage(runmodel.storage_path, mode="w") as storage:
@@ -231,7 +231,7 @@ def test_that_the_experiment_records_the_everest_config(create_runmodel: Callabl
     assert config["controls"][0]["name"] == "my_control"
 
 
-def test_that_continue_from_reuses_the_recorded_random_seed(
+def test_that_continue_from_reuses_recorded_random_seed(
     create_runmodel: Callable, min_config: dict, tmp_path: Path
 ):
     source_config = EverestConfig(
@@ -261,7 +261,7 @@ def test_that_continue_from_reuses_the_recorded_random_seed(
         ),
     ],
 )
-def test_that_continue_from_rejects_a_changed_config(
+def test_that_continue_from_rejects_changed_config(
     create_runmodel: Callable,
     min_config: dict,
     tmp_path: Path,
@@ -281,7 +281,7 @@ def test_that_continue_from_rejects_a_changed_config(
         )
 
 
-def test_that_continue_from_requires_a_recorded_everest_config(
+def test_that_continue_from_requires_recorded_everest_config(
     create_runmodel: Callable, tmp_path: Path
 ):
     _write_continue_from_source(tmp_path / "source")

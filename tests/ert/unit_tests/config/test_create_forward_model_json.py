@@ -557,7 +557,7 @@ def test_forward_model_job(job, forward_model, expected_args):
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_config_path_is_the_directory_of_the_main_ert_config():
+def test_that_config_path_is_directory_of_main_ert_config():
     Path("jobdir").mkdir()
     Path("jobdir/job_file").write_text(
         dedent(

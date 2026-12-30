@@ -322,7 +322,7 @@ def test_that_polygon_shape_raises_when_geometry_is_empty(mocked_files):
         PolygonShapeConfig.from_file("polygon.pol")
 
 
-def test_that_polygon_shape_raises_when_geometry_not_a_polygon(mocked_files):
+def test_that_polygon_shape_raises_when_geometry_not_polygon(mocked_files):
     mocked_files["polygon.pol"] = dedent(
         """
         0.000000 0.000000 0.000000

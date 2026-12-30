@@ -185,7 +185,7 @@ def test_surface_without_base_surface_gives_config_error():
     ("forward_init_option", "expected_forward_init"),
     [({"FORWARD_INIT": "False"}, False), ({"FORWARD_INIT": "True"}, True), ({}, False)],
 )
-def test_config_file_line_sets_the_corresponding_properties(
+def test_config_file_line_sets_corresponding_properties(
     forward_init_option, expected_forward_init
 ):
     xtgeo.RegularSurface(
@@ -309,7 +309,7 @@ def test_surface_parameter_graph(shape, expected_nodes, expected_links):
     assert data["links"] == expected_links
 
 
-def test_surface_create_storage_datasets_raises_surface_mismatch_error_when_the_number_of_surface_parameters_is_different_than_base_surface_size():  # ruff: ignore[line-too-long]
+def test_surface_create_storage_datasets_raises_surface_mismatch_error_when_number_of_surface_parameters_is_different_than_base_surface_size():  # ruff: ignore[line-too-long]
     surface_name = "foo_surface"
     realization = 13
     surface_parameters = 10
@@ -428,7 +428,7 @@ def test_that_ert_warns_if_ascii_surface_is_used(tmp_path, is_ascii_surface, cap
 
 
 @pytest.mark.parametrize("is_ascii_surface", [True, False])
-async def test_that_ert_writes_surface_in_same_the_format_that_was_read(
+async def test_that_ert_writes_surface_in_same_format_that_was_read(
     is_ascii_surface, use_tmpdir
 ):
     surf = IrapSurface(

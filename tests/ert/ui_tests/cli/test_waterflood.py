@@ -110,7 +110,7 @@ def unlocalized_field_errors(waterflood_case) -> tuple[float, float]:
 
 @pytest.mark.timeout(1200)
 @pytest.mark.slow
-def test_that_the_unlocalized_update_leaves_the_field_further_from_the_truth(
+def test_that_unlocalized_update_leaves_field_further_from_truth(
     unlocalized_field_errors,
 ):
     """Twenty realizations against 2500 cells is the regime localization exists for.
@@ -125,7 +125,7 @@ def test_that_the_unlocalized_update_leaves_the_field_further_from_the_truth(
 @pytest.mark.timeout(1200)
 @pytest.mark.usefixtures("copy_waterflood")
 @pytest.mark.slow
-def test_that_both_localization_strategies_repair_the_unlocalized_update(
+def test_that_both_localization_strategies_repair_unlocalized_update(
     unlocalized_field_errors,
 ):
     """Which taper is *better* is not asserted: tuned, they are hard to separate on
@@ -152,7 +152,7 @@ def test_that_both_localization_strategies_repair_the_unlocalized_update(
 @pytest.mark.timeout(1200)
 @pytest.mark.usefixtures("copy_waterflood")
 @pytest.mark.slow
-def test_that_assimilating_the_waterflood_history_improves_the_forecast():
+def test_that_assimilating_waterflood_history_improves_forecast():
     """The wells are observed over the first 16 of 40 report steps; the truth's water
     cut over the other 24 -- during which a third producer breaks through and a
     fourth stays dry throughout -- ships with the case. Fitting the history is not

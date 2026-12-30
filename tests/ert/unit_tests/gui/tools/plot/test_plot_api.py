@@ -45,7 +45,7 @@ def _autouse_patch_ertclient_to_testclient(patch_ertclient_to_testclient):
         (404, [], False),
     ],
 )
-def test_that_has_kalman_gain_requires_a_matrix_k_blob(
+def test_that_has_kalman_gain_requires_matrix_k_blob(
     api: PlotApi, monkeypatch, status_code, blobs, expected
 ):
     monkeypatch.setattr(
@@ -249,7 +249,7 @@ def create_seismic_ensemble_with_boundary(
     return experiment.create_ensemble(ensemble_size=1, name="ensemble")
 
 
-def test_that_observation_boundaries_contain_a_shared_boundary_once(api_and_storage):
+def test_that_observation_boundaries_contain_shared_boundary_once(api_and_storage):
     api, storage, _ = api_and_storage
     ensemble = create_seismic_ensemble_with_boundary(
         storage=storage,
@@ -942,7 +942,7 @@ def _summary(*keys, has_finalized_keys=True):
 
 
 @pytest.mark.parametrize("evaluated_experiment_is_first", [True, False])
-def test_that_a_finalized_key_stays_finalized_when_another_experiment_declares_it(
+def test_that_finalized_key_stays_finalized_when_another_experiment_declares_it(
     evaluated_experiment_is_first,
 ):
     experiments = [
@@ -967,7 +967,7 @@ def test_that_a_finalized_key_stays_finalized_when_another_experiment_declares_i
     assert fopr.ensemble_ids == {"ens_1", "ens_2"}
 
 
-def test_that_a_key_defined_alike_by_experiments_is_listed_once_without_their_names():
+def test_that_key_defined_alike_by_experiments_is_listed_once_without_their_names():
     api = _plot_api_for_experiments(
         _experiment("first", ["ens_1"], _summary("FOPR", "FOPT")),
         _experiment("second", ["ens_2"], _summary("FOPR", "FGPR")),
@@ -983,7 +983,7 @@ def test_that_a_key_defined_alike_by_experiments_is_listed_once_without_their_na
     }
 
 
-def test_that_a_key_defined_as_different_response_types_names_its_first_experiment():
+def test_that_key_defined_as_different_response_types_names_its_first_experiment():
     seismic = SeismicConfig(
         keys=["AMPLITUDE"], input_files=["AMPLITUDE.csv"], has_finalized_keys=True
     )

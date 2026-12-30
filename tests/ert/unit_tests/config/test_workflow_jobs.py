@@ -247,7 +247,7 @@ def test_that_site_and_user_installed_fm_steps_are_serialized_differently():
         assert Workflow(**workflow.model_dump(mode="json")) == workflow
 
 
-def test_that_argument_types_returns_the_schema_types_as_python_types(mocked_files):
+def test_that_argument_types_returns_schema_types_as_python_types(mocked_files):
     filename = "/tmp/does_not_exist/my_wf_job.wf"
     mocked_files[filename] = """
        ARG_TYPE    0  BOOL
@@ -271,7 +271,7 @@ def test_that_user_installed_ertscript_from_source_without_ertscript_raises():
         UserInstalledErtScriptWorkflow(name="Script1", source="script.py")
 
 
-def test_that_site_installed_ertscript_without_a_script_class_raises():
+def test_that_site_installed_ertscript_without_script_class_raises():
     with pytest.raises(
         ValidationError,
         match="Failed to load Script1, ert_script is instance, expected type",

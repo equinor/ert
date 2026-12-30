@@ -70,7 +70,7 @@ def _everest2ropt(ever_config):
     return ropt_config
 
 
-def test_that_control_scales_map_the_bounds_onto_the_scaled_range(ever_config):
+def test_that_control_scales_map_bounds_onto_scaled_range(ever_config):
     ropt_config = _everest2ropt(ever_config)
     variables = ropt_config["variables"]
     scales = np.asarray(variables["scales"])
@@ -83,14 +83,14 @@ def test_that_control_scales_map_the_bounds_onto_the_scaled_range(ever_config):
     assert np.allclose((upper_bounds - offsets) / scales, 0.7)
 
 
-def test_that_an_integer_control_is_not_scaled(ever_config):
+def test_that_integer_control_is_not_scaled(ever_config):
     ever_config.controls[0].control_type = "integer"
     ropt_config = _everest2ropt(ever_config)
     assert np.allclose(ropt_config["variables"]["scales"], 1.0)
     assert np.allclose(ropt_config["variables"]["offsets"], 0.0)
 
 
-def test_that_a_disabled_control_is_scaled_like_any_other(ever_config):
+def test_that_disabled_control_is_scaled_like_any_other(ever_config):
     ever_config.controls[0].variables[1].enabled = False
     ropt_config = _everest2ropt(ever_config)
     scales = np.asarray(ropt_config["variables"]["scales"])
@@ -117,7 +117,7 @@ def test_that_auto_scale_enables_it_for_input_constraints(ever_config):
     assert ropt_config["linear_constraints"]["auto_scale"]
 
 
-def test_that_auto_scale_replaces_a_configured_input_constraint_scale(ever_config):
+def test_that_auto_scale_replaces_configured_input_constraint_scale(ever_config):
     ever_config.input_constraints[1].scale = 2.0
     ever_config.optimization.auto_scale = True
     ropt_config = _everest2ropt(ever_config)
@@ -161,7 +161,7 @@ def test_that_objective_offsets_are_passed_to_ropt(ever_config):
     assert ropt_config["objectives"]["offsets"] == [2.0, 0.0]
 
 
-def test_that_auto_scale_removes_a_configured_objective_offset(ever_config):
+def test_that_auto_scale_removes_configured_objective_offset(ever_config):
     ever_config.objective_functions[0].offset = 2.0
     ever_config.optimization.auto_scale = True
     ropt_config = _ropt_config(ever_config)
@@ -173,7 +173,7 @@ def test_that_mean_objectives_are_maximized(ever_config):
     assert ropt_config["objectives"]["maximize"] == [True, True]
 
 
-def test_that_a_spread_objective_is_minimized(ever_config):
+def test_that_spread_objective_is_minimized(ever_config):
     objectives_config = ever_config.create_ert_objectives_config()
     objectives_config.objective_types[1] = "stddev"
     ropt_config = _ropt_config(ever_config, objectives=objectives_config)
@@ -197,7 +197,7 @@ def test_that_output_constraint_scales_are_passed_to_ropt(ever_config):
     assert not ropt_config["nonlinear_constraints"]["auto_scale"]
 
 
-def test_that_auto_scale_replaces_a_configured_objective_scale(ever_config):
+def test_that_auto_scale_replaces_configured_objective_scale(ever_config):
     objectives_config = ever_config.create_ert_objectives_config()
     objectives_config.scales[0] = 2.0
     ever_config.optimization.auto_scale = True
@@ -205,7 +205,7 @@ def test_that_auto_scale_replaces_a_configured_objective_scale(ever_config):
     assert ropt_config["objectives"]["scales"] == [1.0, 1.0]
 
 
-def test_that_auto_scale_replaces_a_configured_output_constraint_scale(ever_config):
+def test_that_auto_scale_replaces_configured_output_constraint_scale(ever_config):
     constraints_config = ever_config.create_ert_output_constraints_config()
     constraints_config.scales[0] = 2.0
     ever_config.optimization.auto_scale = True

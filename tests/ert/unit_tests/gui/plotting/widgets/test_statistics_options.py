@@ -20,7 +20,7 @@ def test_that_statistics_options_have_expected_default_toggle_states(qtbot):
     assert options._std_dev_factor.value() == 1
 
 
-def test_that_unchecked_statistics_are_hidden_in_the_plot_config(qtbot):
+def test_that_unchecked_statistics_are_hidden_in_plot_config(qtbot):
     options = StatisticsOptions(Mock())
     qtbot.addWidget(options.get_widget())
     plot_config = PlotConfig()
@@ -35,7 +35,7 @@ def test_that_unchecked_statistics_are_hidden_in_the_plot_config(qtbot):
             assert not style.is_visible()
 
 
-def test_that_enabling_area_switches_band_statistics_to_a_filled_style(qtbot):
+def test_that_enabling_area_switches_band_statistics_to_filled_style(qtbot):
     options = StatisticsOptions(Mock())
     qtbot.addWidget(options.get_widget())
 
@@ -49,7 +49,7 @@ def test_that_enabling_area_switches_band_statistics_to_a_filled_style(qtbot):
     assert area_config.get_statistics_style("p10-p90").line_style == "#"
 
 
-def test_that_the_std_dev_multiplier_is_applied_to_the_plot_config(qtbot):
+def test_that_std_dev_multiplier_is_applied_to_plot_config(qtbot):
     options = StatisticsOptions(Mock())
     qtbot.addWidget(options.get_widget())
     options._std_dev_factor.setValue(3)
@@ -60,7 +60,7 @@ def test_that_the_std_dev_multiplier_is_applied_to_the_plot_config(qtbot):
     assert plot_config.get_standard_deviation_factor() == 3
 
 
-def test_that_toggling_a_statistic_invokes_the_connection_point(qtbot):
+def test_that_toggling_statistic_invokes_connection_point(qtbot):
     connection_point = Mock()
     options = StatisticsOptions(connection_point)
     qtbot.addWidget(options.get_widget())
@@ -70,7 +70,7 @@ def test_that_toggling_a_statistic_invokes_the_connection_point(qtbot):
     connection_point.assert_called()
 
 
-def test_that_applying_options_does_not_invoke_the_connection_point(qtbot):
+def test_that_applying_options_does_not_invoke_connection_point(qtbot):
     connection_point = Mock()
     options = StatisticsOptions(connection_point)
     qtbot.addWidget(options.get_widget())

@@ -443,7 +443,7 @@ class SurfaceParameter(Parameter):
 @pytest.mark.slow
 @pytest.mark.skip_mac_ci  # test is slow
 @pytest.mark.fuzzing
-def test_that_parameters_are_placed_in_the_runpath_as_expected(
+def test_that_parameters_are_placed_in_runpath_as_expected(
     io_source: IoProvider,
     grid_format: Literal["grid", "egrid"],
     summary,

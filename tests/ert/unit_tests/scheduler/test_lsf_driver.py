@@ -340,7 +340,7 @@ async def test_faulty_bsub(monkeypatch, tmp_path, bsub_script, expectation):
         await driver.submit(0, "sleep")
 
 
-async def test_that_when_bsub_has_exit_code_1_its_output_is_in_the_error_message(
+async def test_that_when_bsub_has_exit_code_1_its_output_is_in_error_message(
     monkeypatch, tmp_path
 ):
     out = "THIS_IS_OUTPUT"

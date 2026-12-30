@@ -405,7 +405,7 @@ def test_that_stdout_paths_inside_runpath_are_accepted(path):
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_installing_two_forward_model_steps_with_the_same_name_warn():
+def test_that_installing_two_forward_model_steps_with_same_name_warn():
     test_config_file_name = "test.ert"
     Path("job").write_text("EXECUTABLE echo\n", encoding="utf-8")
     test_config_contents = dedent(
@@ -454,7 +454,7 @@ def test_that_forward_model_substitution_does_not_warn_about_reaching_max_iterat
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_installing_two_forward_model_steps_with_the_same_name_warn_with_dir():
+def test_that_installing_two_forward_model_steps_with_same_name_warn_with_dir():
     test_config_file_name = "test.ert"
     Path("jobs").mkdir()
     Path("jobs/job").write_text("EXECUTABLE echo\n", encoding="utf-8")
@@ -556,7 +556,7 @@ def test_that_eclipse_fm_step_check_version_availability(eclipse_v, plugins_ert_
 
 @pytest.mark.parametrize("eclipse_v", ["ECLIPSE100", "ECLIPSE300"])
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_we_can_point_to_a_custom_eclrun_when_checking_versions(
+def test_that_we_can_point_to_custom_eclrun_when_checking_versions(
     eclipse_v, plugins_ert_config
 ):
     eclrun_bin = Path("bin/eclrun")

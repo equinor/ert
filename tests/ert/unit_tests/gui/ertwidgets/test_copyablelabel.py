@@ -33,7 +33,7 @@ def test_copy_clickbtn(qtbot, label_testcase):
     assert QApplication.clipboard().text() == label
 
 
-def test_that_html_in_the_text_is_shown_literally(qtbot):
+def test_that_html_in_text_is_shown_literally(qtbot):
     copyable_label = CopyableLabel("<i>/path/<IENS></i>")
 
     assert copyable_label.label.textFormat() == Qt.TextFormat.PlainText
@@ -56,7 +56,7 @@ def test_runpath_stripped(runpath, expected):
     assert strip_runpath_magic_keywords(runpath) == expected
 
 
-def test_that_a_wrapped_label_breaks_a_long_path_without_altering_its_text(qtbot):
+def test_that_wrapped_label_breaks_long_path_without_altering_its_text(qtbot):
     path = "/aaaaaaaa/bbbbbbbb/cccccccc/dddddddd"
     copyable_label = CopyableLabel(path, wrap=True)
     wrapper_widget = QWidget()
@@ -70,7 +70,7 @@ def test_that_a_wrapped_label_breaks_a_long_path_without_altering_its_text(qtbot
     assert label.text() == path
 
 
-def test_that_a_wrapped_label_shows_all_its_lines_when_narrower_than_its_size_hint(
+def test_that_wrapped_label_shows_all_its_lines_when_narrower_than_its_size_hint(
     qtbot,
 ):
     copyable_label = CopyableLabel("/a/b/c/d/e/f/g/h/i/j/k/l", wrap=True)

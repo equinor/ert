@@ -304,7 +304,7 @@ def test_that_localization_can_be_gathered_from_breakthrough(capsys):
 
 
 @pytest.mark.usefixtures("patched_csv_writer")
-def test_that_multiple_breakthrough_observations_for_the_same_well_raises_cli_error(
+def test_that_multiple_breakthrough_observations_for_same_well_raises_cli_error(
     monkeypatch,
 ):
     brt1 = _make_breakthrough_obs("OP1", date="2010-02-27")
@@ -319,7 +319,7 @@ def test_that_multiple_breakthrough_observations_for_the_same_well_raises_cli_er
 
 
 @pytest.mark.usefixtures("patched_csv_writer")
-def test_that_the_correct_number_of_observations_are_mentioned_in_helper_text(capsys):
+def test_that_correct_number_of_observations_are_mentioned_in_helper_text(capsys):
     observations = [
         _make_summary_obs(well="OP1"),
         _make_summary_obs(well="OP1"),

@@ -44,7 +44,7 @@ def test_that_setenv_does_not_expand_envvar():
     assert config["SETENV"] == [["PATH", "$PATH:added"]]
 
 
-def test_that_realisation_is_a_alias_of_realization():
+def test_that_realisation_is_alias_of_realization():
     config = parse_contents(
         "NUM_REALIZATIONS 1", file_name="config.ert", schema=USER_CONFIG_SCHEMA
     )
@@ -108,7 +108,7 @@ def test_that_redefine_overwrites_existing_defines_in_subsequent_lines():
     assert ["C", "3"] in defines
 
 
-def test_that_including_a_non_existing_file_raises_config_validation_error():
+def test_that_including_non_existing_file_raises_config_validation_error():
     with pytest.raises(ConfigValidationError, match=r"No such file or directory"):
         parse_contents(
             """
@@ -121,7 +121,7 @@ def test_that_including_a_non_existing_file_raises_config_validation_error():
         )
 
 
-def test_that_parsing_a_non_existing_file_raises_config_validation_error():
+def test_that_parsing_non_existing_file_raises_config_validation_error():
     with pytest.raises(ConfigValidationError):
         _ = parse("this/is/not/a/file", schema=USER_CONFIG_SCHEMA)
 
@@ -230,7 +230,7 @@ def test_that_file_without_read_access_raises_config_validation_error(
     "keyword",
     ["GRID", "DATA_FILE"],
 )
-def test_keyword_value_not_a_file_raises_config_validation_error(keyword):
+def test_keyword_value_not_file_raises_config_validation_error(keyword):
     with pytest.raises(ConfigValidationError, match=f"{keyword} .* is not a file"):
         _ = parse_contents(
             f"""

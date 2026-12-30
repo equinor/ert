@@ -250,7 +250,7 @@ def test_that_single_ensemble_selection_mode_swaps_selection_on_click(qtbot: QtB
     assert len(list_widget.available_colors) == list_widget._palette_size - 1
 
 
-def test_that_ensemble_item_tooltips_reflect_the_current_maximum_selection_limit(
+def test_that_ensemble_item_tooltips_reflect_current_maximum_selection_limit(
     qtbot: QtBot,
 ):
     _, list_widget = setup_ensemble_widget_with_ensembles(qtbot, 5)

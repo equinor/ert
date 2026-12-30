@@ -1038,7 +1038,7 @@ def test_that_correlation_one_between_identical_distributions_gives_identical_va
     np.testing.assert_array_equal(_col(result, "A"), _col(result, "C"))
 
 
-def test_that_correlation_one_gives_identical_values_in_an_inconsistent_matrix(
+def test_that_correlation_one_gives_identical_values_in_inconsistent_matrix(
     tmp_path,
 ):
     params = dict.fromkeys(["A", "B", "C", "D", "E"], ("normal", ["0", "1"], "corr1"))
@@ -1360,7 +1360,7 @@ def test_that_invalid_distribution_parameter_errors_label_each_value():
     ],
 )
 @pytest.mark.filterwarnings("ignore:overflow encountered in exp")
-def test_that_sampling_errors_raise_fmudesign_error_naming_the_sampled_unit(
+def test_that_sampling_errors_raise_fmudesign_error_naming_sampled_unit(
     tmp_path, strategy, corr_sheet, sampled_unit
 ):
     path = tmp_path / "corr.xlsx"

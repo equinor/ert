@@ -55,7 +55,7 @@ def test_that_run_workflow_is_invalid_when_no_workflows_are_loaded(qtbot, notifi
     assert not make_panel(qtbot, notifier, []).isConfigurationValid()
 
 
-def test_that_the_summary_is_updated_with_the_selected_ensemble(qtbot, notifier):
+def test_that_summary_is_updated_with_selected_ensemble(qtbot, notifier):
     with notifier.write_storage() as storage:
         experiment = storage.create_experiment(name="my_experiment")
         for name in ("first", "second"):
@@ -108,7 +108,7 @@ def test_that_run_workflow_lists_workflows_in_case_insensitive_alphabetical_orde
     assert not result.warnings
 
 
-def test_that_failed_jobs_of_a_completed_workflow_are_warnings(qtbot, notifier):
+def test_that_failed_jobs_of_completed_workflow_are_warnings(qtbot, notifier):
     result = run_task(qtbot, notifier, make_runner(failed_jobs=[("JOB", "boom")]))
     assert result is not None
     assert result.warnings == ["JOB: boom"]
@@ -122,7 +122,7 @@ def test_that_failed_jobs_of_a_completed_workflow_are_warnings(qtbot, notifier):
         ([], ["The workflow 'workflow' failed"]),
     ],
 )
-def test_that_a_failed_workflow_gives_errors(
+def test_that_failed_workflow_gives_errors(
     qtbot, notifier, failed_jobs, expected_errors
 ):
     result = run_task(
@@ -133,7 +133,7 @@ def test_that_a_failed_workflow_gives_errors(
     assert result.errors == expected_errors
 
 
-def test_that_a_cancelled_workflow_gives_no_result(qtbot, notifier):
+def test_that_cancelled_workflow_gives_no_result(qtbot, notifier):
     runner = make_runner()
     runner.isCancelled.return_value = True
 

@@ -249,7 +249,7 @@ async def test_realization_memory_is_propagated_to_driver(realization: Realizati
 
 @pytest.mark.asyncio
 @pytest.mark.slow
-async def test_when_waiting_for_disk_sync_times_out_an_error_is_logged(
+async def test_when_waiting_for_disk_sync_times_out_error_is_logged(
     realization: Realization,
 ):
     scheduler = create_scheduler()
@@ -292,7 +292,7 @@ async def test_when_waiting_for_disk_sync_times_out_an_error_is_logged(
 
 
 @pytest.mark.asyncio
-async def test_when_files_in_manifest_are_not_created_an_error_is_logged(
+async def test_when_files_in_manifest_are_not_created_error_is_logged(
     realization: Realization,
 ):
     scheduler = create_scheduler()
@@ -326,7 +326,7 @@ async def test_when_files_in_manifest_are_not_created_an_error_is_logged(
 
 @pytest.mark.usefixtures("use_tmpdir")
 @pytest.mark.asyncio
-async def test_when_checksums_do_not_match_a_warning_is_logged(
+async def test_when_checksums_do_not_match_warning_is_logged(
     realization: Realization,
 ):
     scheduler = create_scheduler()
@@ -463,7 +463,7 @@ async def test_that_checksum_from_failed_attempt_is_not_used_after_retry(
 
 
 @pytest.mark.asyncio
-async def test_when_no_checksum_info_is_received_a_warning_is_logged(
+async def test_when_no_checksum_info_is_received_warning_is_logged(
     realization: Realization, mocker
 ):
     scheduler = create_scheduler()

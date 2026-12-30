@@ -12,7 +12,7 @@ async def _current_trace_id() -> str:
     return trace.format_trace_id(trace.get_current_span().get_span_context().trace_id)
 
 
-def test_that_requests_are_handled_in_the_trace_context_of_the_server():
+def test_that_requests_are_handled_in_trace_context_of_server():
     async def request_trace_id() -> str:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(

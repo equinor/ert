@@ -82,7 +82,7 @@ UTILITIES_HEADER_INDEX = 9
 
 
 @pytest.mark.usefixtures("qtbot")
-def test_that_gui_context_destroys_the_window_before_returning(tmp_path: Path):
+def test_that_gui_context_destroys_window_before_returning(tmp_path: Path):
     config_path = tmp_path / "config.ert"
     config_path.write_text("NUM_REALIZATIONS 1\n", encoding="utf-8")
     destroyed = Mock()
@@ -93,7 +93,7 @@ def test_that_gui_context_destroys_the_window_before_returning(tmp_path: Path):
     destroyed.assert_called_once()
 
 
-def test_that_runpath_callback_is_cancelled_when_start_returns_without_a_dialog(
+def test_that_runpath_callback_is_cancelled_when_start_returns_without_dialog(
     qtbot, tmp_path, run_experiment
 ):
     config_path = tmp_path / "config.ert"
@@ -180,7 +180,7 @@ def test_that_selected_ecosystem_plugins_are_notified_on_gui_startup(qapp, tmp_p
     assert ecosystem.startup_calls == 1
 
 
-def test_that_gui_startup_is_skipped_when_the_selected_ecosystem_is_not_installed():
+def test_that_gui_startup_is_skipped_when_selected_ecosystem_is_not_installed():
     plugin = Mock(spec=EcosystemPlugin)
     config = Mock(
         spec=ErtConfig,
@@ -263,7 +263,7 @@ def test_that_run_gui_reports_error_and_exits_when_server_is_already_running(cap
 
 
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_the_ui_show_no_errors_and_enables_update_for_poly_example(qapp):
+def test_that_ui_show_no_errors_and_enables_update_for_poly_example(qapp):
     args = Mock()
     args.config = "poly.ert"
     with add_gui_log_handler() as log_handler:
@@ -282,7 +282,7 @@ def test_that_the_ui_show_no_errors_and_enables_update_for_poly_example(qapp):
 
 
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
-def test_gui_shows_a_warning_and_disables_update_when_there_are_no_observations(
+def test_gui_shows_warning_and_disables_update_when_there_are_no_observations(
     qapp, tmp_path
 ):
     config_file = tmp_path / "config.ert"
@@ -340,7 +340,7 @@ def test_that_esmda_remains_selectable_when_parameters_are_missing(qapp):
 
 
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
-def test_that_there_is_a_link_to_github_in_the_suggester(tmp_path, qtbot):
+def test_that_there_is_link_to_github_in_suggester(tmp_path, qtbot):
     """
     WHEN I am shown an error in the gui
     THEN the suggester gui comes up
@@ -464,7 +464,7 @@ def test_that_ert_changes_to_config_directory(qtbot, monkeypatch):
 
 
 @pytest.mark.skip_mac_ci
-def test_that_the_plot_window_contains_the_expected_elements(
+def test_that_plot_window_contains_expected_elements(
     esmda_has_run: ErtMainWindow, qtbot
 ):
     gui = esmda_has_run
@@ -609,7 +609,7 @@ def test_that_the_plot_window_contains_the_expected_elements(
         plot_window.close()
 
 
-def test_that_the_manage_experiments_tool_can_be_used(esmda_has_run, qtbot):
+def test_that_manage_experiments_tool_can_be_used(esmda_has_run, qtbot):
     gui = esmda_has_run
     button_manage_experiments = gui.findChild(QToolButton, "button_Manage_experiments")
     assert button_manage_experiments
@@ -624,7 +624,7 @@ def test_that_the_manage_experiments_tool_can_be_used(esmda_has_run, qtbot):
     assert tree_view.model().rowCount(tree_view.model().index(0, 0)) == 4
 
 
-def test_that_the_manage_experiments_tool_can_be_used_with_clean_storage(
+def test_that_manage_experiments_tool_can_be_used_with_clean_storage(
     opened_main_window_poly, qtbot
 ):
     gui = opened_main_window_poly
@@ -652,7 +652,7 @@ def test_that_the_manage_experiments_tool_can_be_used_with_clean_storage(
     ).data(0)
 
 
-def test_that_sample_parameters_creates_an_experiment_with_sampled_parameters(
+def test_that_sample_parameters_creates_experiment_with_sampled_parameters(
     opened_main_window_poly, qtbot, monkeypatch
 ):
     gui = opened_main_window_poly
@@ -694,7 +694,7 @@ def test_that_load_results_manually_can_be_run_after_esmda(esmda_has_run, qtbot)
     load_results_manually(qtbot, esmda_has_run)
 
 
-def test_that_a_failing_job_shows_error_message_with_context(
+def test_that_failing_job_shows_error_message_with_context(
     opened_main_window_poly, qtbot, use_tmpdir
 ):
     gui = opened_main_window_poly
@@ -883,7 +883,7 @@ def test_that_es_mda_select_prior_run_box_is_disabled_when_there_are_no_valid_ca
 
 
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_the_help_menu_contains_the_about_dialog(qtbot):
+def test_that_help_menu_contains_about_dialog(qtbot):
     args = Mock()
     args.config = "poly.ert"
     gui, *_ = ert.gui.main._start_initial_gui_window(args, GUILogHandler())
@@ -908,7 +908,7 @@ def test_that_the_help_menu_contains_the_about_dialog(qtbot):
         (MultipleDataAssimilation, "ES_MDA_panel"),
     ],
 )
-def test_that_the_run_experiment_button_is_disabled_when_the_experiment_name_is_invalid(
+def test_that_run_experiment_button_is_disabled_when_experiment_name_is_invalid(
     opened_main_window_poly, qtbot, exp_type, panel_name
 ):
     gui = opened_main_window_poly
@@ -1097,7 +1097,7 @@ def test_that_visible_experiment_label_matches_bold_simulation_menu_action(
     verify_clicking_on_action_changes_bold_action_and_visible_dialog()
 
 
-def test_that_run_dialogs_added_within_the_same_second_get_distinct_names(
+def test_that_run_dialogs_added_within_same_second_get_distinct_names(
     opened_main_window_poly, qtbot
 ):
     gui = opened_main_window_poly
@@ -1315,7 +1315,7 @@ def test_that_run_action_registers_once_and_reuses_config_id(
 
 
 @pytest.mark.parametrize("failing_method", ["get_runmodel_data", "runpath_exists"])
-def test_that_preflight_errors_discard_the_registration(
+def test_that_preflight_errors_discard_registration(
     opened_main_window_poly, failing_method
 ):
     panel = get_child(opened_main_window_poly, ExperimentPanel)
@@ -1337,7 +1337,7 @@ def test_that_preflight_errors_discard_the_registration(
 @pytest.mark.parametrize(
     "failing_method", ["get_runmodel_data", "start_experiment_ert"]
 )
-def test_that_request_errors_when_starting_show_a_warning_and_discard_the_registration(
+def test_that_request_errors_when_starting_show_warning_and_discard_registration(
     opened_main_window_poly, failing_method
 ):
     panel = get_child(opened_main_window_poly, ExperimentPanel)
@@ -1358,7 +1358,7 @@ def test_that_request_errors_when_starting_show_a_warning_and_discard_the_regist
     assert panel.run_button.isEnabled()
 
 
-def test_that_failing_to_discard_the_registration_shows_both_errors(
+def test_that_failing_to_discard_registration_shows_both_errors(
     opened_main_window_poly,
 ):
     panel = get_child(opened_main_window_poly, ExperimentPanel)

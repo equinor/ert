@@ -43,7 +43,7 @@ def test_argparse_exec_test_run_valid_case():
 
 
 @pytest.mark.parametrize("value", ["-1", "65536"])
-def test_that_convert_port_rejects_values_outside_the_port_range(value: str):
+def test_that_convert_port_rejects_values_outside_port_range(value: str):
     with pytest.raises(ArgumentTypeError, match="valid port range 0-65535"):
         convert_port(value)
 

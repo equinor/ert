@@ -6,7 +6,7 @@ from ert.gui.plotting.widgets.plot_controls.custom_palette_dialog import (
 )
 
 
-def test_that_dialog_seeds_color_boxes_from_the_given_cycle(qtbot):
+def test_that_dialog_seeds_color_boxes_from_given_cycle(qtbot):
     color_cycle = [("#ff0000", 1.0), ("#00ff00", 1.0), ("#0000ff", 1.0)]
     dialog = CustomPaletteDialog(color_cycle)
     qtbot.addWidget(dialog)
@@ -23,7 +23,7 @@ def test_that_dialog_exposes_default_amount_of_color_boxes(qtbot):
     assert len(dialog.get_color_cycle()) == MINIMUM_COLOR_CYCLE_LENGTH
 
 
-def test_that_accepting_the_dialog_logs_sidebar_usage_once(qtbot, caplog):
+def test_that_accepting_dialog_logs_sidebar_usage_once(qtbot, caplog):
     dialog = CustomPaletteDialog([])
     qtbot.addWidget(dialog)
 

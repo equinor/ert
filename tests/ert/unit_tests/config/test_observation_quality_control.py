@@ -64,7 +64,7 @@ def get_observation_metadata(
     }
 
 
-def test_that_if_an_rft_observation_is_outside_the_zone_then_it_is_deactivated():
+def test_that_if_rft_observation_is_outside_zone_then_it_is_deactivated():
     observations = pl.DataFrame(
         [
             get_rft_observation(zone="zone2"),

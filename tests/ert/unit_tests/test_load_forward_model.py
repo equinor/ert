@@ -267,7 +267,7 @@ async def test_loading_gen_data_without_restart(storage, run_args):
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-async def test_that_the_states_are_set_correctly(storage):
+async def test_that_states_are_set_correctly(storage):
     """
     When creating a new ensemble and loading results manually (load_from_forward_model)
     we expect only summary and gen_data to be copied and not parameters.

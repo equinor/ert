@@ -199,7 +199,7 @@ def test_that_summary_observations_raises_error_given_unknown_localization_key(
 
 @pytest.mark.usefixtures("use_tmpdir")
 @pytest.mark.filterwarnings("ignore:Config contains a SUMMARY key but no forward model")
-def test_that_localization_on_one_summary_observation_does_not_localize_the_others():
+def test_that_localization_on_one_summary_observation_does_not_localize_others():
     summary = create_observations(
         "NUM_REALIZATIONS 1\nECLBASE ECLIPSE_CASE\nOBS_CONFIG observations\n",
         dedent(

@@ -22,7 +22,7 @@ from ert.plugins import ErtRuntimePlugins
 from ert.scheduler import LocalDriver, LsfDriver, OpenPBSDriver, SlurmDriver
 
 
-def test_create_local_copy_is_a_copy_with_local_queue_system():
+def test_create_local_copy_is_copy_with_local_queue_system():
     queue_config = QueueConfig(queue_system=QueueSystem.LSF)
     assert queue_config.queue_system == QueueSystem.LSF
     local_queue_config = queue_config.create_local_copy()
@@ -73,7 +73,7 @@ def test_project_code_is_not_overwritten_if_set_in_config(queue_system):
 
 
 @pytest.mark.parametrize("invalid_queue_system", ["VOID", "BLABLA", "*"])
-def test_that_the_first_argument_to_queue_option_must_be_a_known_queue_system(
+def test_that_first_argument_to_queue_option_must_be_known_queue_system(
     invalid_queue_system,
 ):
     with pytest.raises(
@@ -91,7 +91,7 @@ def test_that_the_first_argument_to_queue_option_must_be_a_known_queue_system(
     ("queue_system", "invalid_option"),
     [(QueueSystem.LOCAL, "BSUB_CMD"), (QueueSystem.TORQUE, "BOGUS")],
 )
-def test_that_the_second_argument_to_queue_option_must_be_a_known_option_for_the_system(
+def test_that_second_argument_to_queue_option_must_be_known_option_for_system(
     queue_system, invalid_option
 ):
     with pytest.raises(
@@ -482,7 +482,7 @@ def test_that_site_queue_options_are_ignored_with_differing_user_queue_system_ar
         ),
     ],
 )
-def test_that_queue_config_records_whether_realization_memory_is_the_site_default(
+def test_that_queue_config_records_whether_realization_memory_is_site_default(
     user_config, expected_is_site_default
 ):
     config = ErtConfig.with_plugins(

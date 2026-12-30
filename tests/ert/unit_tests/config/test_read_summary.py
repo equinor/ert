@@ -16,7 +16,7 @@ from .summary_generator import simple_smspec, simple_unsmry
 
 
 @given(summaries(), st.sampled_from(resfo.Format))
-def test_that_reading_summaries_returns_the_contents_of_the_file(
+def test_that_reading_summaries_returns_contents_of_file(
     tmp_path_factory, summary, format_
 ):
     tmp_path = tmp_path_factory.mktemp("summary")
@@ -207,7 +207,7 @@ def test_unknown_date_unit_in_summary_files_raises_informative_errors(
 
 
 @pytest.mark.filterwarnings("ignore:SMSPEC did not contain num_keyword")
-def test_missing_units_in_summary_files_raises_an_informative_error(
+def test_missing_units_in_summary_files_raises_informative_error(
     tmp_path,
 ):
     resfo.write(
@@ -227,7 +227,7 @@ def test_missing_units_in_summary_files_raises_an_informative_error(
 
 
 @pytest.mark.filterwarnings("ignore:SMSPEC did not contain num_keyword")
-def test_missing_date_units_in_summary_files_raises_an_informative_error(
+def test_missing_date_units_in_summary_files_raises_informative_error(
     tmp_path,
 ):
     resfo.write(
@@ -248,7 +248,7 @@ def test_missing_date_units_in_summary_files_raises_an_informative_error(
 
 
 @pytest.mark.filterwarnings("ignore:SMSPEC did not contain num_keyword")
-def test_missing_time_keyword_in_summary_files_raises_an_informative_error(
+def test_missing_time_keyword_in_summary_files_raises_informative_error(
     tmp_path,
 ):
     resfo.write(

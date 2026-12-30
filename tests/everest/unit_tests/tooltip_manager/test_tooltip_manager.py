@@ -5,7 +5,7 @@ from ert.gui.plotting.utils.plot_context import PlotType
 from ert.gui.plotting.utils.plot_tools import PlotTools
 
 
-def test_that_tooltip_manager_catches_wrong_data_type_for_the_plot_type_selected(
+def test_that_tooltip_manager_catches_wrong_data_type_for_plot_type_selected(
     plot_data_1D, caplog
 ):
     caplog.set_level("WARNING")

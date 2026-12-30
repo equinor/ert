@@ -186,7 +186,7 @@ def test_that_control_variables_not_matching_any_well_name_is_invalid(min_config
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_controls_ordering_is_the_same_for_ropt_and_everest_control():
+def test_that_controls_ordering_is_same_for_ropt_and_everest_control():
     index_wise = ControlConfig(
         name="well_priorities",
         variables=[
@@ -336,7 +336,7 @@ def test_that_controls_ordering_disregards_index():
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_setting_initial_guess_in_a_list_is_the_same_as_one_per_index():
+def test_that_setting_initial_guess_in_list_is_same_as_one_per_index():
     controls1 = ControlConfig(
         name="controls",
         variables=[

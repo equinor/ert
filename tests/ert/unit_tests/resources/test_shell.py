@@ -291,7 +291,7 @@ def test_that_delete_directory_does_not_follow_symlinks():
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_delete_directory_on_a_symlink_to_file_fails():
+def test_that_delete_directory_on_symlink_to_file_fails():
     Path("link_target").write_text("hei", encoding="utf-8")
     symlink("link_target", "link")
     with pytest.raises(IOError, match="is not a directory"):
@@ -301,7 +301,7 @@ def test_that_delete_directory_on_a_symlink_to_file_fails():
 
 
 @pytest.mark.usefixtures("use_tmpdir")
-def test_that_delete_directory_on_a_symlink_to_a_directory_only_deletes_link():
+def test_that_delete_directory_on_symlink_to_directory_only_deletes_link():
     mkdir("link_target")
     Path("link_target/file").write_text("hei", encoding="utf-8")
     symlink("link_target", "link")
@@ -312,7 +312,7 @@ def test_that_delete_directory_on_a_symlink_to_a_directory_only_deletes_link():
 
 @pytest.mark.usefixtures("use_tmpdir")
 @pytest.mark.parametrize("trailing", ["", "/"])
-def test_that_delete_directory_on_a_symlink_to_a_directory_is_conditionally_ignored(
+def test_that_delete_directory_on_symlink_to_directory_is_conditionally_ignored(
     trailing,
 ):
     """The documentation states a warning for the DELETE_DIRECTORY job:

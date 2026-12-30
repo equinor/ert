@@ -5,7 +5,7 @@ import pytest
 
 
 @pytest.mark.slow
-def test_that_importing_ert_gui_does_not_crash_with_a_stale_display():
+def test_that_importing_ert_gui_does_not_crash_with_stale_display():
     """Regression test for #14584: a DISPLAY that is set but unreachable must
     not crash when importing ert.gui, even if matplotlib.pyplot was already
     imported elsewhere in the process beforehand.

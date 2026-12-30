@@ -63,7 +63,7 @@ def test_that_monitor_delivers_events_after_end_event(monitor_client):
     assert end_event is events[-1]
 
 
-async def test_that_async_monitor_delivers_events_on_the_callers_event_loop(
+async def test_that_async_monitor_delivers_events_on_callers_event_loop(
     monitor_client,
 ):
     loop = asyncio.get_running_loop()
@@ -305,7 +305,7 @@ def snapshot_update_event_with_fm_message():
     return json.dumps(jsonable_encoder(event))
 
 
-def test_that_the_monitor_shows_failed_jobs(
+def test_that_monitor_shows_failed_jobs(
     monitor_client, full_snapshot_event, snapshot_update_failure_event, capsys
 ):
     monitor_client.iter_events.return_value = (
@@ -336,7 +336,7 @@ def test_that_the_monitor_shows_failed_jobs(
     )
 
 
-def test_that_the_monitor_shows_running_jobs(
+def test_that_monitor_shows_running_jobs(
     monitor_client, full_snapshot_event, snapshot_update_event, capsys
 ):
     monitor_client.iter_events.return_value = (
@@ -365,7 +365,7 @@ def test_that_the_monitor_shows_running_jobs(
     assert end_event.msg == "Experiment completed"
 
 
-def test_that_a_forward_model_message_reaches_the_cli(
+def test_that_forward_model_message_reaches_cli(
     monitor_client, full_snapshot_event, snapshot_update_event_with_fm_message, capsys
 ):
     monitor_client.iter_events.return_value = (
@@ -401,7 +401,7 @@ def test_that_a_forward_model_message_reaches_the_cli(
     ).translate({ord(c): None for c in string.whitespace})
 
 
-def test_that_a_failed_everest_batch_result_event_is_shown(
+def test_that_failed_everest_batch_result_event_is_shown(
     monitor_client, everest_batch_result_event, capsys
 ):
     monitor_client.iter_events.return_value = (

@@ -47,7 +47,7 @@ def _migrate_status_snapshot(root: Path, snapshot: dict) -> dict | None:
     return json.loads(snapshot_path.read_text(encoding="utf-8"))
 
 
-def test_that_migration_adds_id_of_ensemble_at_the_snapshot_iteration(tmp_path):
+def test_that_migration_adds_id_of_ensemble_at_snapshot_iteration(tmp_path):
     _write_ensemble(tmp_path, OTHER_ENSEMBLE_ID, iteration=0)
     _write_ensemble(tmp_path, ENSEMBLE_ID, iteration=10)
 

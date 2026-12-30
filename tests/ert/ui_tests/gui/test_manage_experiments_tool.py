@@ -909,7 +909,7 @@ def test_that_switching_posterior_ensembles_shows_their_own_updates(qtbot, seque
     )
 
 
-def test_that_export_parameters_button_opens_the_export_dialog(
+def test_that_export_parameters_button_opens_export_dialog(
     qtbot, snake_oil_case_storage: ErtConfig, snake_oil_storage: Storage
 ):
     config = snake_oil_case_storage

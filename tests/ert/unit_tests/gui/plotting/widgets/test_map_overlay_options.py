@@ -14,7 +14,7 @@ def test_that_polygon_outline_is_disabled_by_default(qtbot):
     assert options.polygon_outline_checkbox_state is False
 
 
-def test_that_toggling_the_polygon_outline_invokes_the_connection_point(qtbot):
+def test_that_toggling_polygon_outline_invokes_connection_point(qtbot):
     connection_point = Mock()
     options = MapOverlayOptions(connection_point)
     widget = options.get_widget()
@@ -30,7 +30,7 @@ def test_that_toggling_the_polygon_outline_invokes_the_connection_point(qtbot):
     connection_point.assert_called_once()
 
 
-def test_that_polygon_outline_checkbox_state_is_written_to_the_plot_context(qtbot):
+def test_that_polygon_outline_checkbox_state_is_written_to_plot_context(qtbot):
     options = MapOverlayOptions(Mock())
     qtbot.addWidget(options.get_widget())
     widget = options.get_widget()

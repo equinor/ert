@@ -20,7 +20,7 @@ def test_that_everest_controls_plot_options_initializes_with_expected_default_st
     assert options.get_widget()._toggle_button.isChecked() is DEFAULT_EXPANDED_STATE
 
 
-def test_that_the_selected_x_axis_is_written_to_the_plot_context(qtbot):
+def test_that_selected_x_axis_is_written_to_plot_context(qtbot):
     options = EverestControlsPlotOptions(Mock())
     qtbot.addWidget(options.get_widget())
     options._display_over_controls_radio.setChecked(True)
@@ -31,7 +31,7 @@ def test_that_the_selected_x_axis_is_written_to_the_plot_context(qtbot):
     assert plot_context.by_batch is False
 
 
-def test_that_toggling_everest_controls_plot_options_invokes_the_connection_point(
+def test_that_toggling_everest_controls_plot_options_invokes_connection_point(
     qtbot,
 ):
     connection_point = Mock()

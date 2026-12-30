@@ -71,7 +71,7 @@ def test_that_adaptive_localization_with_cutoff_1_equals_ensemble_prior():
 
 @pytest.mark.timeout(600)
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_adaptive_localization_works_with_a_single_observation():
+def test_that_adaptive_localization_works_with_single_observation():
     """This is a regression test as ert would crash if adaptive localization
     was run with a single observation.
     """

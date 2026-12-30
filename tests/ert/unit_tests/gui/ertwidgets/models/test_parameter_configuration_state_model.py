@@ -90,7 +90,7 @@ def test_that_applying_update_strategies_with_prior_selected_raises_and_emits_no
     assert state.parameters == prior
 
 
-def test_that_selecting_an_empty_prior_gives_no_parameters():
+def test_that_selecting_empty_prior_gives_no_parameters():
     state = ParameterConfigurationStateModel([_parameter("configured")])
 
     state.select_prior([])
@@ -112,7 +112,7 @@ def test_that_parameters_without_update_strategy_keep_none_strategy():
     ]
 
 
-def test_that_update_strategies_only_include_parameters_with_a_strategy():
+def test_that_update_strategies_only_include_parameters_with_strategy():
     state = ParameterConfigurationStateModel(
         [_parameter("without", update_strategy=None), _parameter("with")]
     )

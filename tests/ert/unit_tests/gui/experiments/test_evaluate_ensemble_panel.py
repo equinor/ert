@@ -22,7 +22,7 @@ from .conftest import (
 
 
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_the_run_experiments_button_is_disabled(qtbot):
+def test_that_run_experiments_button_is_disabled(qtbot):
     args = Mock()
     args.config = "poly.ert"
     gui, *_ = ert.gui.main._start_initial_gui_window(args, GUILogHandler())
@@ -33,7 +33,7 @@ def test_that_the_run_experiments_button_is_disabled(qtbot):
 
 @pytest.mark.slow
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_the_summary_lists_all_config_parameters_for_panels_without_parameter_rows(
+def test_that_summary_lists_all_config_parameters_for_panels_without_parameter_rows(
     qtbot,
 ):
     args = Mock()
@@ -92,7 +92,7 @@ def test_that_ensemble_select_contains_only_leaf_ensembles(qtbot: QtBot):
     assert ensemble_selector.itemText(0) == "mock_experiment : mock_ensemble_leaf"
 
 
-def test_that_experiment_name_shows_the_experiment_of_the_selected_ensemble(
+def test_that_experiment_name_shows_experiment_of_selected_ensemble(
     qtbot: QtBot,
 ):
     notifier = ErtNotifier()

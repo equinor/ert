@@ -57,7 +57,7 @@ def test_model_config_jobname_and_eclbase(extra_config, expected):
     assert ModelConfig.from_dict(config_dict).jobname_format_string == expected
 
 
-def test_that_runpath_validation_raises_error_when_static_prefix_is_not_a_dir(tmp_path):
+def test_that_runpath_validation_raises_error_when_static_prefix_is_not_dir(tmp_path):
     file = tmp_path / "not_a_dir"
     file.write_text("This is a file")
 
@@ -65,7 +65,7 @@ def test_that_runpath_validation_raises_error_when_static_prefix_is_not_a_dir(tm
         ModelConfig(runpath_format_string=str(file / "<IENS>" / "<ITER>"))
 
 
-def test_that_runpath_validation_does_not_raise_error_when_static_prefix_is_a_dir(
+def test_that_runpath_validation_does_not_raise_error_when_static_prefix_is_dir(
     tmp_path,
 ):
     static_dir = tmp_path / "dir"
@@ -109,7 +109,7 @@ def test_that_runpath_validation_does_not_raise_error_when_static_prefix_is_a_di
         ),
     ],
 )
-def test_that_when_the_runpath_disk_is_full_a_warning_is_given(
+def test_that_when_runpath_disk_is_full_warning_is_given(
     tmp_path: Path, recwarn, total_space, used_space, to_warn, expected_warning
 ):
     (tmp_path / "simulations").mkdir()

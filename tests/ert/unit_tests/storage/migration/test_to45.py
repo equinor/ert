@@ -12,7 +12,7 @@ from ert.storage.migration.to45 import migrate
         pytest.param(["batch_objectives"], False, id="gradient_missing"),
     ],
 )
-def test_that_migration_sets_batch_success_from_the_stored_batch_results(
+def test_that_migration_sets_batch_success_from_stored_batch_results(
     tmp_path, stored_dataframes, expected
 ):
     ensemble_dir = tmp_path / "ensembles" / "ens-1"
