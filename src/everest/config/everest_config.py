@@ -1049,6 +1049,21 @@ to read summary data from forward model, do:
         return config_path
 
     @model_validator(mode="after")
+    def validate_simulation_dir_has_no_whitespace(self) -> Self:
+        if any(char.isspace() for char in self.simulation_dir):
+            msg = (
+                f"Simulation folder path '{self.simulation_dir}' cannot contain "
+                "whitespace"
+            )
+            if self.definitions:
+                msg += (
+                    ". Check that all definitions have 'r' in front, "
+                    "e.g. path/to/r{{ case }}"
+                )
+            raise ValueError(msg)
+        return self
+
+    @model_validator(mode="after")
     def validate_simulation_folder_is_writeable(self) -> Self:
         simulation_folder = Path(self.simulation_dir)
         try:
