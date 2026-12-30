@@ -4,10 +4,12 @@ from typing import Any, ParamSpec
 
 from ert.config.ert_plugin import CancelPluginException, ErtPlugin
 
+from .gui_message import GuiMessage, MessageSeverity
 from .plugin_manager import (
     ErtPluginManager,
     ErtRuntimePlugins,
     JobDoc,
+    get_gui_startup_messages,
     get_site_plugins,
     hook_implementation,
     setup_site_logging,
@@ -51,7 +53,10 @@ __all__ = [
     "ErtPlugin",
     "ErtPluginManager",
     "ErtRuntimePlugins",
+    "GuiMessage",
     "JobDoc",
+    "MessageSeverity",
+    "get_gui_startup_messages",
     "get_site_plugins",
     "plugin",
     "setup_site_logging",

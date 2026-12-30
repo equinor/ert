@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
+    QFrame,
     QLabel,
     QMenuBar,
     QMessageBox,
@@ -52,7 +53,7 @@ from ert.gui.plotting.widgets.collapsible_section import CollapsibleSection
 from ert.gui.tools.event_viewer import add_gui_log_handler
 from ert.gui.tools.manage_experiments import ManageExperimentsPanel
 from ert.gui.tools.manage_experiments.storage_widget import StorageWidget
-from ert.plugins import get_site_plugins
+from ert.plugins import GuiMessage, MessageSeverity, get_site_plugins
 from ert.run_models import (
     EnsembleExperiment,
     EnsembleInformationFilter,
@@ -148,6 +149,33 @@ def test_both_errors_and_warning_can_be_shown_in_suggestor(
         assert all(
             e in m for m, e in zip(shown_messages, expected_message_types, strict=False)
         )
+
+
+def test_that_gui_startup_messages_are_shown_in_dismissable_rows(qtbot, tmp_path):
+    config_file = tmp_path / "config.ert"
+    config_file.write_text("NUM_REALIZATIONS 1\n")
+    args = Mock()
+    args.config = str(config_file)
+    gui = _setup_main_window(
+        ErtConfig.from_file(str(config_file)),
+        args,
+        GUILogHandler(),
+        str(tmp_path / "storage"),
+        plugin_messages=[
+            GuiMessage("Upgrade now", MessageSeverity.CRITICAL),
+            GuiMessage("Maintenance", MessageSeverity.WARNING, url="https://a.b"),
+        ],
+    )
+    qtbot.addWidget(gui)
+    gui.show()
+    critical = get_child(gui, QFrame, name="plugin_message_critical")
+    warning = get_child(gui, QFrame, name="plugin_message_warning")
+    assert "Upgrade now" in get_child(critical, QLabel).text()
+    assert '<a href="https://a.b"' in get_child(warning, QLabel).text()
+
+    qtbot.mouseClick(get_child(warning, QToolButton), Qt.MouseButton.LeftButton)
+    assert not warning.isVisible()
+    assert critical.isVisible()
 
 
 class _GuiStartupEcosystem(EcosystemPlugin):

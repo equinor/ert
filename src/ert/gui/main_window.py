@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import functools
+import html
 import logging
 import webbrowser
 from pathlib import Path
@@ -20,6 +21,7 @@ from PyQt6.QtWidgets import (
     QButtonGroup,
     QFrame,
     QHBoxLayout,
+    QLabel,
     QMainWindow,
     QMenu,
     QToolButton,
@@ -29,13 +31,21 @@ from PyQt6.QtWidgets import (
 
 from ert.config import ErtConfig, ErtScriptWorkflow
 from ert.gui.about_dialog import AboutDialog
+from ert.gui.eds_colors import (
+    BLUE_BACKGROUND,
+    BLUE_TEXT,
+    RED_BACKGROUND,
+    RED_TEXT,
+    YELLOW_BACKGROUND,
+    YELLOW_TEXT,
+)
 from ert.gui.ertnotifier import ErtNotifier
 from ert.gui.find_ert_info import find_ert_info
 from ert.gui.plotting.plot_window import PlotWindow
 from ert.gui.tools.event_viewer import EventViewerTool, GUILogHandler
 from ert.gui.tools.manage_experiments import ManageExperimentsPanel
 from ert.gui.tools.plugins import PluginHandler, PluginsTool
-from ert.plugins import ErtRuntimePlugins
+from ert.plugins import ErtRuntimePlugins, GuiMessage, MessageSeverity
 from ert.trace import get_trace_id
 
 from .eds_theme import theme_colors
@@ -43,6 +53,13 @@ from .experiments import ExperimentPanel, RunDialog
 from .icon_utils import load_stateful_icon
 
 logger = logging.getLogger(__name__)
+
+
+_MESSAGE_COLORS = {
+    MessageSeverity.INFO: (BLUE_BACKGROUND, BLUE_TEXT),
+    MessageSeverity.WARNING: (YELLOW_BACKGROUND, YELLOW_TEXT),
+    MessageSeverity.CRITICAL: (RED_BACKGROUND, RED_TEXT),
+}
 
 
 def _clicked_help_link(menu_label: str, link: str) -> None:
@@ -69,6 +86,7 @@ class ErtMainWindow(QMainWindow):
         ert_config: ErtConfig,
         runtime_plugins: ErtRuntimePlugins | None = None,
         log_handler: GUILogHandler | None = None,
+        plugin_messages: list[GuiMessage] | None = None,
     ) -> None:
         QMainWindow.__init__(self)
         self.notifier = ErtNotifier()
@@ -123,10 +141,40 @@ class ErtMainWindow(QMainWindow):
 
         self.central_widget.setMinimumWidth(1500)
         self.central_widget.setMinimumHeight(800)
-        self.setCentralWidget(self.central_widget)
+
+        root_widget = QWidget(self)
+        root_layout = QVBoxLayout(root_widget)
+        root_layout.setContentsMargins(0, 0, 0, 0)
+        root_layout.setSpacing(0)
+        for message in plugin_messages or []:
+            root_layout.addWidget(self._plugin_message_row(message))
+        root_layout.addWidget(self.central_widget)
+        self.setCentralWidget(root_widget)
 
         self.__add_tools_menu()
         self.__add_help_menu()
+
+    def _plugin_message_row(self, message: GuiMessage) -> QFrame:
+        background, color = _MESSAGE_COLORS[message.severity]
+        row = QFrame(self)
+        row.setObjectName(f"plugin_message_{message.severity}")
+        row.setStyleSheet(f"background-color: {background}; color: {color};")
+        text = f"<b>{message.severity.upper()}</b> {html.escape(message.text)}"
+        if message.url:
+            url = html.escape(message.url)
+            text += f' <a href="{url}" style="color: {color};">{url}</a>'
+        label = QLabel(text)
+        label.setTextFormat(Qt.TextFormat.RichText)
+        label.setWordWrap(True)
+        label.setOpenExternalLinks(True)
+        dismiss_button = QToolButton(row)
+        dismiss_button.setObjectName("dismiss_plugin_message")
+        dismiss_button.setText("\N{MULTIPLICATION X}")
+        dismiss_button.clicked.connect(row.hide)
+        layout = QHBoxLayout(row)
+        layout.addWidget(label, stretch=1)
+        layout.addWidget(dismiss_button)
+        return row
 
     def right_clicked(self) -> None:
         actor = self.sender()

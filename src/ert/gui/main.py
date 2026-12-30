@@ -28,7 +28,12 @@ from ert.gui.tools.event_viewer import (
     add_gui_log_handler,
 )
 from ert.namespace import Namespace
-from ert.plugins import ErtRuntimePlugins, get_site_plugins
+from ert.plugins import (
+    ErtRuntimePlugins,
+    GuiMessage,
+    get_gui_startup_messages,
+    get_site_plugins,
+)
 from ert.services import ErtServerController
 from ert.services.ert_server_controller import ServerAlreadyRunningError
 from ert.storage import (
@@ -250,7 +255,12 @@ def _start_initial_gui_window(
     assert storage_path is not None
     _run_ecosystem_gui_startup(ert_config, logger)
     main_window = _setup_main_window(
-        ert_config, args, log_handler, storage_path, runtime_plugins
+        ert_config,
+        args,
+        log_handler,
+        storage_path,
+        runtime_plugins,
+        get_gui_startup_messages(),
     )
 
     if validation_messages.warnings or validation_messages.deprecations:
@@ -303,9 +313,12 @@ def _setup_main_window(
     log_handler: GUILogHandler,
     storage_path: str,
     runtime_plugins: ErtRuntimePlugins | None = None,
+    plugin_messages: list[GuiMessage] | None = None,
 ) -> ErtMainWindow:
     # window reference must be kept until app.exec returns:
-    window = ErtMainWindow(args.config, ert_config, runtime_plugins, log_handler)
+    window = ErtMainWindow(
+        args.config, ert_config, runtime_plugins, log_handler, plugin_messages
+    )
     window.notifier.set_storage(storage_path)
     window.post_init()
     window.adjustSize()
