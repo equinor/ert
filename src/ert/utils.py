@@ -1,4 +1,7 @@
+import codecs
+import io
 import logging
+import re
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -15,6 +18,50 @@ P = ParamSpec("P")
 R = TypeVar("R")
 
 DEFAULT_TARGET_ENSEMBLE_FORMAT = "iter-%d"
+
+# UTF-32 comes first because its little-endian mark starts with the UTF-16 one.
+_BYTE_ORDER_MARK_ENCODINGS = (
+    (codecs.BOM_UTF32_LE, "utf-32"),
+    (codecs.BOM_UTF32_BE, "utf-32"),
+    (codecs.BOM_UTF16_LE, "utf-16"),
+    (codecs.BOM_UTF16_BE, "utf-16"),
+)
+_NON_TEXT_CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0e-\x1a\x1c-\x1f\x7f]")
+
+
+def is_binary_file(path: Path) -> bool:
+    """Heuristically detect binary content.
+
+    UTF-8, legacy 8-bit encodings such as Latin-1, and UTF-16 or UTF-32 with a
+    byte order mark are treated as text. A file is binary if it contains
+    control characters that do not occur in text, or if it has a byte order
+    mark but cannot be decoded accordingly.
+
+    UTF-16 and UTF-32 without a byte order mark are reported as binary, and
+    binary data without such control characters is reported as text. File
+    access errors propagate to the caller.
+    """
+    with path.open("rb") as file:
+        start = file.read(4)
+        file.seek(0)
+        # Latin-1 decodes every byte, so without a byte order mark only the
+        # control characters decide.
+        encoding = next(
+            (
+                encoding
+                for byte_order_mark, encoding in _BYTE_ORDER_MARK_ENCODINGS
+                if start.startswith(byte_order_mark)
+            ),
+            "latin-1",
+        )
+        text = io.TextIOWrapper(file, encoding=encoding, newline="")
+        try:
+            while chunk := text.read(65536):
+                if _NON_TEXT_CONTROL_CHARACTERS.search(chunk):
+                    return True
+        except UnicodeDecodeError:
+            return True
+    return False
 
 
 def log_duration(
