@@ -66,8 +66,10 @@ class SharedClient:
     def close_client(cls) -> None:
         with cls._instance_lock:
             if cls._instance is not None:
-                cls._instance._client.close()
-                cls._instance = None
+                try:
+                    cls._instance._client.close()
+                finally:
+                    cls._instance = None
 
     @property
     def project(self) -> Path:
