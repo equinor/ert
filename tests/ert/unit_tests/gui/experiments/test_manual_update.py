@@ -367,6 +367,73 @@ def test_that_run_uses_parameter_configuration_of_selected_ensemble(qtbot: QtBot
         assert panel.get_experiment_arguments().parameter_configuration == [parameter]
 
 
+def test_that_only_ensembles_with_updatable_stored_parameters_can_be_updated(
+    qtbot: QtBot,
+):
+    notifier = ErtNotifier()
+    notifier._storage = MockStorage()
+    for ensemble_name, strategy in {
+        "updatable": LocalizationType.GLOBAL,
+        "non_updatable": None,
+    }.items():
+        notifier._storage._setup_mocked_run(
+            ensemble_name,
+            "experiment",
+            [REALIZATION_FINISHED_SUCCESSFULLY],
+            parameter_configuration={
+                "stored": GenKwConfig(
+                    name="stored",
+                    distribution=RawSettings(),
+                    update_strategy=strategy,
+                )
+            },
+        )
+    panel = ManualUpdatePanel(
+        analysis_config=AnalysisConfig(minimum_required_realizations=1),
+        runpath="",
+        notifier=notifier,
+        parameter_configuration=[
+            GenKwConfig(
+                name="configured", distribution=RawSettings(), update_strategy=None
+            )
+        ],
+    )
+    qtbot.addWidget(panel)
+    ensemble_selector = panel.findChild(EnsembleSelector)
+    assert ensemble_selector is not None
+
+    ensemble_selector.setCurrentIndex(
+        ensemble_selector.findText("experiment : updatable")
+    )
+    assert panel.isConfigurationValid()
+
+    ensemble_selector.setCurrentIndex(
+        ensemble_selector.findText("experiment : non_updatable")
+    )
+    assert not panel.isConfigurationValid()
+
+
+def test_that_ensemble_without_stored_observations_cannot_be_updated(qtbot: QtBot):
+    notifier = ErtNotifier()
+    notifier._storage = MockStorage()
+    notifier._storage._setup_mocked_run(
+        "mock_ensemble",
+        "mock_experiment",
+        [REALIZATION_FINISHED_SUCCESSFULLY],
+        observation_keys=[],
+    )
+    panel = ManualUpdatePanel(
+        analysis_config=AnalysisConfig(minimum_required_realizations=1),
+        runpath="",
+        notifier=notifier,
+        parameter_configuration=[],
+    )
+    qtbot.addWidget(panel)
+
+    assert panel._ensemble_selector.currentText() == "mock_experiment : mock_ensemble"
+    assert not panel.isConfigurationValid()
+
+
 def test_that_prior_ensemble_strategies_cannot_be_changed_in_the_summary(
     qtbot: QtBot,
 ):

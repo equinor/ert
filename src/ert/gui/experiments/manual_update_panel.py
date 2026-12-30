@@ -9,6 +9,7 @@ from PyQt6.QtCore import pyqtSlot as Slot
 from PyQt6.QtWidgets import QComboBox, QLabel, QWidget
 
 from ert.config import AnalysisConfig, ErrorInfo, ParameterConfig
+from ert.config.parameter_config import has_updatable_parameters
 from ert.gui.ertnotifier import ErtNotifier
 from ert.gui.ertwidgets import (
     ActiveRealizationsModel,
@@ -208,11 +209,20 @@ class ManualUpdatePanel(ExperimentConfigPanel):
     def get_selected_ensemble(self) -> Ensemble | None:
         return self._ensemble_selector.selected_ensemble
 
+    def _selected_ensemble_is_updatable(self) -> bool:
+        ensemble = self._ensemble_selector.selected_ensemble
+        if ensemble is None:
+            return False
+        experiment = ensemble.experiment
+        return has_updatable_parameters(
+            experiment.parameter_configuration.values()
+        ) and bool(experiment.observation_keys)
+
     @override
     def isConfigurationValid(self) -> bool:
         return (
             self._active_realizations_field.isValid()
-            and self._ensemble_selector.currentIndex() != -1
+            and self._selected_ensemble_is_updatable()
             and (
                 self.selected_update_method != "ES Update"
                 or self._analysis_module_edit.isValid()

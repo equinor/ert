@@ -25,9 +25,7 @@ from tests.ert.ui_tests.gui.conftest import (
 )
 
 
-@pytest.mark.usefixtures("copy_poly_case")
-# Prior should be selectable from es-mda even with invalid current config
-def test_that_esmda_remains_selectable_when_parameters_are_not_updatable(qtbot):
+def _disable_update_of_gen_kw_in_poly_config():
     with fileinput.input("poly.ert", inplace=True) as fin:
         for line in fin:
             if "GEN_KW COEFFS coeff_priors" in line:
@@ -35,12 +33,42 @@ def test_that_esmda_remains_selectable_when_parameters_are_not_updatable(qtbot):
             else:
                 print(line, end="")
 
+
+@pytest.mark.usefixtures("copy_poly_case")
+# Stored ensembles can be updated even with invalid current config
+def test_that_esmda_and_manual_update_stay_selectable_when_parameters_are_not_updatable(
+    qtbot,
+):
+    _disable_update_of_gen_kw_in_poly_config()
+
     with open_gui_with_config("poly.ert") as gui:
         experiment_panel = get_child(gui, ExperimentPanel)
         simulation_mode_combo = get_child(experiment_panel, QComboBox)
-        for run_model in (MultipleDataAssimilation, EnsembleExperiment):
+        for run_model in (MultipleDataAssimilation, ManualUpdate, EnsembleExperiment):
             idx = simulation_mode_combo.findText(run_model.display_name())
             assert simulation_mode_combo.model().item(idx).isEnabled()
+
+
+def test_that_stored_updatable_ensemble_can_be_updated_after_disabling_update_in_config(
+    qtbot, source_root, tmp_path, monkeypatch, run_experiment
+):
+    monkeypatch.chdir(tmp_path)
+    _new_poly_example(source_root, tmp_path, 2)
+    with open_gui_with_config(tmp_path / "poly.ert") as gui:
+        run_experiment(EnsembleExperiment, gui)
+
+    _disable_update_of_gen_kw_in_poly_config()
+
+    with open_gui_with_config(tmp_path / "poly.ert") as gui:
+        simulation_mode_combo = get_child(get_child(gui, ExperimentPanel), QComboBox)
+        idx = simulation_mode_combo.findText(ManualUpdate.display_name())
+        assert simulation_mode_combo.model().item(idx).isEnabled()
+
+        run_experiment(ManualUpdate, gui, check_realizations=False)
+
+        assert sorted(
+            ensemble.iteration for ensemble in gui.notifier.storage.ensembles
+        ) == [0, 1]
 
 
 @pytest.mark.usefixtures("copy_poly_case")

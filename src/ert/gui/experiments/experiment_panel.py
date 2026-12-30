@@ -265,8 +265,7 @@ class ExperimentPanel(QWidget):
                 analysis_config,
                 config.ensemble_config.parameter_configuration,
             ),
-            has_observation_declarations and has_updatable_parameters,
-            disabled_reason=UPDATE_DISABLED_REASON,
+            True,
         )
         self.addExperimentConfigPanel(SampleParametersPanel(config, notifier), True)
         self.addExperimentConfigPanel(

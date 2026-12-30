@@ -55,7 +55,11 @@ class MockEnsemble(LocalEnsemble):
 
 class MockExperiment(LocalExperiment):
     def __init__(
-        self, experiment_name, experiment_type, parameter_configuration=None
+        self,
+        experiment_name,
+        experiment_type,
+        parameter_configuration=None,
+        observation_keys=None,
     ) -> None:
         self._index = _ExperimentIndex(id=uuid4(), name=experiment_name)
         self._type = experiment_type
@@ -63,6 +67,9 @@ class MockExperiment(LocalExperiment):
             _default_parameter_configuration()
             if parameter_configuration is None
             else parameter_configuration
+        )
+        self._mocked_observation_keys = (
+            ["OBSERVATION"] if observation_keys is None else observation_keys
         )
 
     @property
@@ -79,6 +86,10 @@ class MockExperiment(LocalExperiment):
     def parameter_configuration(self):
         return self._mocked_parameter_configuration
 
+    @property
+    def observation_keys(self):
+        return self._mocked_observation_keys
+
 
 class MockStorage(LocalStorage):
     def __init__(self) -> None:
@@ -94,9 +105,13 @@ class MockStorage(LocalStorage):
         iteration=0,
         experiment_type=ExperimentType.UNDEFINED,
         parameter_configuration=None,
+        observation_keys=None,
     ) -> None:
         mock_experiment = MockExperiment(
-            experiment_name, experiment_type, parameter_configuration
+            experiment_name,
+            experiment_type,
+            parameter_configuration,
+            observation_keys,
         )
         mock_ensemble2 = MockEnsemble(
             ensemble_name,

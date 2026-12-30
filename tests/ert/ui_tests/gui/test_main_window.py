@@ -79,6 +79,7 @@ from .conftest import (
 NUMBER_OF_PANELS = 13
 RUN_WORKFLOW_INDEX = 12
 UTILITIES_HEADER_INDEX = 9
+MANUAL_UPDATE_INDEX = 8
 
 
 @pytest.mark.usefixtures("qtbot")
@@ -282,7 +283,7 @@ def test_that_the_ui_show_no_errors_and_enables_update_for_poly_example(qapp):
 
 
 @pytest.mark.usefixtures("use_site_configurations_with_no_queue_options")
-def test_gui_shows_a_warning_and_disables_update_when_there_are_no_observations(
+def test_that_manual_update_is_the_only_selectable_update_without_observations(
     qapp, tmp_path
 ):
     config_file = tmp_path / "config.ert"
@@ -295,16 +296,27 @@ def test_gui_shows_a_warning_and_disables_update_when_there_are_no_observations(
         combo_box = get_child(gui, QComboBox, name="experiment_type")
         assert combo_box.count() == NUMBER_OF_PANELS
 
-        for i in (*range(1, 4), *range(UTILITIES_HEADER_INDEX + 1, RUN_WORKFLOW_INDEX)):
+        for i in (
+            *range(1, 4),
+            MANUAL_UPDATE_INDEX,
+            *range(UTILITIES_HEADER_INDEX + 1, RUN_WORKFLOW_INDEX),
+        ):
             assert combo_box.model().item(i).isEnabled()
-        for i in (0, *range(4, UTILITIES_HEADER_INDEX + 1), RUN_WORKFLOW_INDEX):
+        for i in (
+            0,
+            *range(4, MANUAL_UPDATE_INDEX),
+            UTILITIES_HEADER_INDEX,
+            RUN_WORKFLOW_INDEX,
+        ):
             assert not combo_box.model().item(i).isEnabled()
 
         assert gui.windowTitle().startswith("ERT - config.ert")
 
 
 @pytest.mark.usefixtures("copy_poly_case")
-def test_that_esmda_remains_selectable_when_parameters_are_missing(qapp):
+def test_that_esmda_and_manual_update_stay_selectable_when_parameters_are_missing(
+    qapp,
+):
     with (
         Path("poly.ert").open(encoding="utf-8") as fin,
         Path("poly-no-gen-kw.ert").open("w", encoding="utf-8") as fout,
@@ -325,13 +337,15 @@ def test_that_esmda_remains_selectable_when_parameters_are_missing(qapp):
         for i in (
             *range(1, 4),
             esmda_index,
+            MANUAL_UPDATE_INDEX,
             *range(UTILITIES_HEADER_INDEX + 1, RUN_WORKFLOW_INDEX),
         ):
             assert combo_box.model().item(i).isEnabled()
         for i in (
             0,
             4,
-            *range(esmda_index + 1, UTILITIES_HEADER_INDEX + 1),
+            *range(esmda_index + 1, MANUAL_UPDATE_INDEX),
+            UTILITIES_HEADER_INDEX,
             RUN_WORKFLOW_INDEX,
         ):
             assert not combo_box.model().item(i).isEnabled()
