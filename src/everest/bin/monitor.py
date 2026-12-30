@@ -16,7 +16,7 @@ from ert.ensemble_evaluator import (
     FullSnapshotEvent,
     SnapshotUpdateEvent,
 )
-from ert.ensemble_evaluator.event import EndEvent
+from ert.ensemble_evaluator.event import EndEvent, WarningEvent
 from ert.run_models.event import StatusEvents
 from ert.services.ert_client import ErtClient
 from everest.strings import EVEREST, OPT_PROGRESS_ID, SIM_PROGRESS_ID
@@ -87,6 +87,9 @@ class _ServerMonitor:
                 match status[SIM_PROGRESS_ID]:
                     case EndEvent(msg=msg):
                         return
+                    case WarningEvent(msg=msg):
+                        ansi.ansi_print(f"{ansi.YELLOW}Warning: {msg}{ansi.RESET}\n")
+                        self._clear_lines = 0
                     case FullSnapshotEvent(snapshot=snapshot, iteration=batch):
                         if snapshot is not None:
                             self._snapshots[batch] = snapshot
@@ -125,7 +128,8 @@ class _ServerMonitor:
         if batch == self._last_reported_opt_progress:
             return ""
 
-        lines = [self._make_header(f"Optimization progress (Batch #{batch})")]
+        reused = ", reused" if cli_monitor_data.get("replayed") else ""
+        lines = [self._make_header(f"Optimization progress (Batch #{batch}{reused})")]
 
         def mkline(data: dict[str, Any], width: int) -> str:
             width = _get_max_width(data.keys())
@@ -280,6 +284,7 @@ def get_opt_status_from_batch_result_event(
         "result_type": event.result_type,
         "batch": event.batch,
         "failures": event.failures,
+        "replayed": event.replayed,
     }
     if event.results and event.result_type == "FunctionResult":
         status.update(

@@ -15,6 +15,7 @@
       "event_type": "EverestBatchResultEvent",
       "everest_event": "OPTIMIZATION_RESULT",
       "failures": {},
+      "replayed": false,
       "result_type": "FunctionResult",
       "results": {
         "controls": {
@@ -57,6 +58,7 @@
       "event_type": "EverestBatchResultEvent",
       "everest_event": "OPTIMIZATION_RESULT",
       "failures": {},
+      "replayed": false,
       "result_type": "GradientResult",
       "results": {
         "constraint_gradient": [
@@ -231,6 +233,7 @@
       "event_type": "EverestBatchResultEvent",
       "everest_event": "OPTIMIZATION_RESULT",
       "failures": {},
+      "replayed": false,
       "result_type": "FunctionResult",
       "results": {
         "controls": {
@@ -273,6 +276,7 @@
       "event_type": "EverestBatchResultEvent",
       "everest_event": "OPTIMIZATION_RESULT",
       "failures": {},
+      "replayed": false,
       "result_type": "GradientResult",
       "results": {
         "constraint_gradient": [
@@ -447,6 +451,7 @@
       "event_type": "EverestBatchResultEvent",
       "everest_event": "OPTIMIZATION_RESULT",
       "failures": {},
+      "replayed": false,
       "result_type": "FunctionResult",
       "results": {
         "controls": {
@@ -489,6 +494,7 @@
       "event_type": "EverestBatchResultEvent",
       "everest_event": "OPTIMIZATION_RESULT",
       "failures": {},
+      "replayed": false,
       "result_type": "GradientResult",
       "results": {
         "constraint_gradient": [
@@ -663,6 +669,7 @@
       "event_type": "EverestBatchResultEvent",
       "everest_event": "OPTIMIZATION_RESULT",
       "failures": {},
+      "replayed": false,
       "result_type": "FunctionResult",
       "results": {
         "controls": {
@@ -705,6 +712,7 @@
       "event_type": "EverestBatchResultEvent",
       "everest_event": "OPTIMIZATION_RESULT",
       "failures": {},
+      "replayed": false,
       "result_type": "GradientResult",
       "results": {
         "constraint_gradient": [
@@ -879,6 +887,7 @@
       "event_type": "EverestBatchResultEvent",
       "everest_event": "OPTIMIZATION_RESULT",
       "failures": {},
+      "replayed": false,
       "result_type": "FunctionResult",
       "results": {
         "controls": {
@@ -921,6 +930,7 @@
       "event_type": "EverestBatchResultEvent",
       "everest_event": "OPTIMIZATION_RESULT",
       "failures": {},
+      "replayed": false,
       "result_type": "GradientResult",
       "results": {
         "constraint_gradient": [
