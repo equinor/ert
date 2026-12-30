@@ -33,6 +33,7 @@ RED_BACKGROUND = "#ffd2d1"
 RED_TEXT = "#90042c"
 YELLOW_BACKGROUND = "#ffe7d6"
 YELLOW_TEXT = "#7f4600"
+WARNING_CARD_BORDER_WIDTH = "0px"
 
 # Name of the drop-down arrow that contrasts with the select background
 ARROW_DROP_DOWN_ICON = "arrow_drop_down.svg"
@@ -68,4 +69,5 @@ DARK_COLORS = {
     "RED_TEXT": "#ffacab",
     "YELLOW_BACKGROUND": "#1d1916",
     "YELLOW_TEXT": "#ffc68d",
+    "WARNING_CARD_BORDER_WIDTH": "1px",
 }
