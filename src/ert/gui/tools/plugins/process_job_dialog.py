@@ -26,7 +26,6 @@ class ProcessJobDialog(QDialog):
     def __init__(self, title: str, parent: QWidget | None = None) -> None:
         QDialog.__init__(self, parent)
 
-        self.__parent = parent
         self.setWindowTitle(title)
         self.setModal(True)
         self.setWindowFlag(Qt.WindowType.WindowContextHelpButtonHint, False)

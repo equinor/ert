@@ -33,7 +33,7 @@ from ert.gui.experiments.sample_parameters_panel import (
     SampleParametersPanel,
 )
 from ert.gui.experiments.view import RealizationWidget
-from ert.gui.main import ErtMainWindow, _setup_main_window, add_gui_log_handler
+from ert.gui.main import ErtMainWindow, _setup_main_window
 from ert.plugins import get_site_plugins
 from ert.run_models import EnsembleExperiment, MultipleDataAssimilation
 from ert.services import ErtServerController, SharedClient
@@ -116,10 +116,9 @@ def _open_main_window(path) -> Generator[tuple[ErtMainWindow, Storage, ErtConfig
         config = ErtConfig.with_plugins(site_plugins).from_file(str(path))
         SharedClient.close_client()
         with (
-            add_gui_log_handler() as log_handler,
             ErtServerController.init_service(project=Path(config.ens_path)),
         ):
-            gui = _setup_main_window(config, args_mock, log_handler, config.ens_path)
+            gui = _setup_main_window(config, args_mock, config.ens_path)
             try:
                 yield gui, config.ens_path, config
             finally:

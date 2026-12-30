@@ -10,7 +10,6 @@ from ert.config import ErtConfig
 from ert.gui.experiments import ExperimentPanel, RunDialog
 from ert.gui.experiments.ensemble_experiment_panel import EnsembleExperimentPanel
 from ert.gui.main import _setup_main_window
-from ert.gui.tools.event_viewer.panel import GUILogHandler
 from ert.run_models.ensemble_experiment import EnsembleExperiment
 from ert.services import ErtClient, ErtServerController, SharedClient
 from tests.ert.handle_runpath_dialog import handle_runpath_dialog
@@ -39,9 +38,7 @@ def test_that_runpaths_are_preserved_when_deletion_fails(
     args_mock = Mock()
     args_mock.config = "snake_oil.ert"
 
-    gui = _setup_main_window(
-        snake_oil_case, args_mock, GUILogHandler(), snake_oil_case.ens_path
-    )
+    gui = _setup_main_window(snake_oil_case, args_mock, snake_oil_case.ens_path)
     experiment_panel = gui.findChild(ExperimentPanel)
 
     assert isinstance(experiment_panel, ExperimentPanel)
@@ -94,9 +91,7 @@ def test_that_runpaths_are_deleted_when_confirmed(
     args_mock = Mock()
     args_mock.config = "snake_oil.ert"
 
-    gui = _setup_main_window(
-        snake_oil_case, args_mock, GUILogHandler(), snake_oil_case.ens_path
-    )
+    gui = _setup_main_window(snake_oil_case, args_mock, snake_oil_case.ens_path)
     experiment_panel = gui.findChild(ExperimentPanel)
 
     assert isinstance(experiment_panel, ExperimentPanel)
@@ -139,9 +134,7 @@ def test_that_runpaths_are_preserved_when_deletion_is_unchecked(
     args_mock = Mock()
     args_mock.config = "snake_oil.ert"
 
-    gui = _setup_main_window(
-        snake_oil_case, args_mock, GUILogHandler(), snake_oil_case.ens_path
-    )
+    gui = _setup_main_window(snake_oil_case, args_mock, snake_oil_case.ens_path)
     experiment_panel = gui.findChild(ExperimentPanel)
 
     assert isinstance(experiment_panel, ExperimentPanel)

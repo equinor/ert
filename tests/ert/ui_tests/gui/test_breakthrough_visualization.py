@@ -18,7 +18,6 @@ from ert.gui.plotting.utils.plot_maps import (
     STD_DEV,
 )
 from ert.gui.plotting.widgets import DataTypeKeysWidget
-from ert.gui.tools.event_viewer import GUILogHandler
 from ert.services import ErtServerController
 from ert.storage import open_storage
 
@@ -106,11 +105,10 @@ def summary_response(realization: int) -> pl.DataFrame:
 
 @contextmanager
 def open_plotter(config: ErtConfig, qtbot: QtBot):
-    log_handler = GUILogHandler()
     with ErtServerController.init_service(project=Path(config.ens_path)):
         args_mock = Mock()
         args_mock.config = "breakthrough.ert"
-        gui = _setup_main_window(config, args_mock, log_handler, config.ens_path)
+        gui = _setup_main_window(config, args_mock, config.ens_path)
         qtbot.addWidget(gui)
 
         button_plot_tool = get_child(gui, QToolButton, name="button_Create_plot")
