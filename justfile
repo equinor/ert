@@ -101,13 +101,13 @@ check-types:
     mypy src
 
 test-all:
-    parallel -j4 ::: 'just ert-gui-tests' 'just ert-cli-tests 1' 'just ert-unit-tests 1' 'just everest-tests 1' 'just fmudesign-tests 1'
+    parallel -j5 ::: 'just ert-gui-tests' 'just ert-cli-tests 1' 'just ert-unit-tests 1' 'just everest-tests 1' 'just fmudesign-tests 1'
 
 ert-tests:
     parallel -j4 ::: 'just ert-gui-tests' 'just ert-cli-tests 1' 'just ert-unit-tests 1'
 
 check-all:
-    parallel -j8 ::: 'just ert-gui-tests' 'just ert-cli-tests 1' 'just ert-unit-tests 1' 'just ert-doc-tests' 'just everest-tests 1' 'just fmudesign-tests 1' 'just check-types' 'just build-everest-docs' 'just build-ert-docs'
+    parallel -j9 ::: 'just ert-gui-tests' 'just ert-cli-tests 1' 'just ert-unit-tests 1' 'just ert-doc-tests' 'just everest-tests 1' 'just fmudesign-tests 1' 'just check-types' 'just build-everest-docs' 'just build-ert-docs'
 
 
 update-ert-snapshots:
