@@ -236,6 +236,7 @@ class EverestRunModelConfig(RunModelConfig):
     keep_run_path: bool
     experiment_name: str
     target_ensemble: str
+    continue_from_storage_path: str | None = None
     shape_registry: ShapeRegistry | None = None
 
     def to_experiment_config(self) -> ExperimentConfig:
