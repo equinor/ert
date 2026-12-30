@@ -1382,7 +1382,7 @@ runpath called: ``parameters.json``.
 
 
         {
-        "A" : {"value" : 0.88},
+            "A": {"value": 0.88}
         }
 
 
@@ -1401,8 +1401,7 @@ This can then be used in a forward model, an example from python below:
 
 
 .. note::
-    A file named ``parameters.txt`` is also create which contains the same information,
-    but it is recommended to use ``parameters.json``.
+    ERT also creates ``parameters.txt``. We recommend using ``parameters.json``.
 
 :code:`GEN_KW` also has an optional templating functionality, an example
 of the specification is as follows;
