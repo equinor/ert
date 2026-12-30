@@ -4,6 +4,7 @@ import json
 import logging
 import math
 from datetime import datetime
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -691,7 +692,6 @@ def test_that_summary_log_reports_usage_of_design_features(tmp_path, caplog):
     config.sensitivities = {
         "seed": {
             "senstype": "seed",
-            "seedname": "RMS_SEED",
             "parameters": {"B": ["const", 1]},
             "dependencies": {},
         },
@@ -857,7 +857,6 @@ def _sample_mc(
     sens.generate(
         size=size,
         parameters=params,
-        seedvalues=None,
         corrdict=corrdict,
         rng=np.random.default_rng(0),
         correlation_iterations=correlation_iterations,
@@ -917,7 +916,6 @@ def test_that_omitted_seed_strategy_uses_joint_sampling():
         sens.generate(
             size=8,
             parameters=params,
-            seedvalues=None,
             corrdict=None,
             rng=np.random.default_rng(7),
             correlation_iterations=0,
@@ -1452,5 +1450,35 @@ def test_that_extern_sensitivity_reports_duplicate_parameter_names_with_counts(
             size=1,
             filename="unused.csv",
             parameters=["PARAM1", "PARAM2", "PARAM1", "PARAM3", "PARAM3", "PARAM3"],
-            seedvalues=None,
         )
+
+
+def test_that_scenario_configured_rms_seed_takes_precedence_over_global_rms_seed():
+    config = minimal_configuration()
+    config.rms_seeds = [1000]
+    config.sensitivities = {
+        "scenario": {"senstype": "scenario", "cases": {"case": {"RMS_SEED": 2000}}}
+    }
+
+    scenario_rms_seed = DesignMatrix(config).designvalues["RMS_SEED"].tolist()
+
+    assert scenario_rms_seed == [2000]
+
+
+def test_that_extern_configured_rms_seed_takes_precedence_over_global_rms_seed(
+    use_tmpdir,
+):
+    Path("extern.csv").write_text("RMS_SEED\n2000", encoding="utf-8")
+    config = minimal_configuration()
+    config.rms_seeds = [1000]
+    config.sensitivities = {
+        "extern": {
+            "senstype": "extern",
+            "extern_file": "extern.csv",
+            "parameters": ["RMS_SEED"],
+        }
+    }
+
+    extern_rms_seed = DesignMatrix(config).designvalues["RMS_SEED"].tolist()
+
+    assert extern_rms_seed == [2000]

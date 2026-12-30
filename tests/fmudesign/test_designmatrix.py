@@ -22,7 +22,6 @@ def test_that_design_matrix_generates_seed_sensitivity_for_each_repeat():
     config.rms_seeds = "default"
     config.sensitivities = {
         "rms_seed": {
-            "seedname": "RMS_SEED",
             "senstype": "seed",
             "parameters": None,
             "dependencies": {},

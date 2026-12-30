@@ -82,7 +82,6 @@ def test_that_excel_to_design_parses_workbook_into_configuration_dictionary(use_
     assert isinstance(design_config.sensitivities, dict)
 
     sens = design_config.sensitivities
-    assert sens["rms_seed"]["seedname"] == "RMS_SEED"
     assert sens["rms_seed"]["senstype"] == "seed"
 
     alternate_path = _write_config_workbook(
@@ -97,7 +96,6 @@ def test_that_excel_to_design_parses_workbook_into_configuration_dictionary(use_
 
     yaml_file = "dictdesign.yaml"
     config_to_yaml(design_config, yaml_file)
-    assert "RMS_SEED" in Path(yaml_file).read_text(encoding="utf-8")
 
 
 def test_that_duplicate_sensitivity_names_raise_value_error(use_tmpdir):
