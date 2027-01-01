@@ -28,12 +28,12 @@ jobs:
           fetch-depth: 0
       - name: Generate token
         id: generate-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.SCOUT_TEAM_APP_ID }}
           private-key: ${{ secrets.SCOUT_TEAM_APP_PRIVATE_KEY }}
       - name: Create backport pull requests
-        uses: korthout/backport-action@ad272ff24e4a8593bf18a951a154ae6af93b26b8 # v5.0.0
+        uses: korthout/backport-action@9dce6d167545b056008566103faa694b173d3b3f # v5.1.0
         with:
           add_author_as_assignee: true
           copy_labels_pattern: release-notes:.*
