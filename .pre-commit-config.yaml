@@ -17,7 +17,7 @@ repos:
     - id: actionlint
 
 -   repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+    rev: v0.17.8
     hooks:
     - id: ruff-check
       args: [ --fix ]
@@ -32,7 +32,7 @@ repos:
       stages: [manual] # only run in CI
 
 -   repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.13.9
+    rev: 0.14.0
     hooks:
       - id: uv-lock
 
